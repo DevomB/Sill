@@ -1,0 +1,1 @@
+The three directions that were explored, on the same mock desktop and sample selection. A, the shelf, is the recommended one and the only one developed further. B and C are static sketches kept for comparison. The reasoning is in the Directions and recommendation section.
