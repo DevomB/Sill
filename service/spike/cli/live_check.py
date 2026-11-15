@@ -2,8 +2,9 @@
 
 Usage: python3 live_check.py <claude|codex> <ok|signed-out>
 
-The user allowed about four live model requests in phase 1. This script makes one attempt per
-run so each is a deliberate act, and it refuses once the ledger holds LIMIT attempts for the day.
+A live attempt needs the user's allowance. This script makes one attempt per run so each is a
+deliberate act. It refuses unless an allowance is written into ALLOWANCE below, and once the
+ledger holds that many attempts made since the allowance was given.
 
   ok          the real request, with the user's own login. The article is synthetic.
   signed-out  the same request with the CLI pointed at an empty configuration directory, to see
@@ -36,7 +37,13 @@ import core  # noqa: E402
 import mem  # noqa: E402
 from ledger import Ledger  # noqa: E402
 
-LIMIT = 6   # counted attempts a day in this ledger: about four requests, plus the signed-out probes
+# The user's allowance for live attempts. None means none is open, and the script refuses.
+# To open one once the user has given it, write the day it was given and the number of attempts:
+#     ALLOWANCE = {"given": "2026-11-15", "attempts": 4}
+# Attempts are counted from the ledger from that day on. Set it back to None when it is used.
+#
+# 2026-11-15: about four allowed, four made (ledger ids 1 to 4, profile dev-a). Used.
+ALLOWANCE: dict | None = None
 
 SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["headline", "summary", "context", "notes"],
@@ -153,12 +160,19 @@ def main() -> int:
         print(__doc__)
         return 2
     provider, mode = sys.argv[1], sys.argv[2]
+    if ALLOWANCE is None:
+        print("refused: no allowance for live attempts is open. Ask the user, then write it into ALLOWANCE.")
+        return 3
     adapter = A.ClaudeAdapter() if provider == "claude" else A.CodexAdapter()
-    ledger = Ledger(core.data_dir() / "ledger.db", limit=LIMIT)
+    ledger = Ledger(core.data_dir() / "ledger.db", limit=ALLOWANCE["attempts"])
     try:
-        call_id = ledger.reserve(provider, f"phase1-{mode}", len(PROMPT.encode()))
+        made = ledger.db.execute("select count(*) from call_ledger where local_day >= ?",
+                                 (ALLOWANCE["given"],)).fetchone()[0]
+        call_id = None if made >= ALLOWANCE["attempts"] else \
+            ledger.reserve(provider, f"phase1-{mode}", len(PROMPT.encode()))
         if call_id is None:
-            print(f"refused: the ledger already holds {LIMIT} attempts today: {ledger.used()}")
+            print(f"refused: the allowance of {ALLOWANCE['attempts']} given on {ALLOWANCE['given']} is used "
+                  f"({made} made since; today {ledger.used()})")
             return 3
         sampler = Sampler()
         with tempfile.TemporaryDirectory(prefix="sill-empty-config-") as empty:

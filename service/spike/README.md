@@ -13,7 +13,7 @@ Setup for every figure: Fedora 44, kernel 7.3.3, Python 3.14.10, SQLite 3.51.2, 
 | `python3 serve_dbus.py --replay` | A stand-in service that answers over the session bus from `contract/vectors`, for client tests. Uses no data directory |
 | `python3 memlimit.py <scratch>` | Behaviour at a memory limit. Sets no limit and shows nothing on the desktop. Read its docstring before using `--kernel-oom` |
 | `cd cli && python3 -W error::ResourceWarning -m unittest test_adapters` | Adapter and ledger rules against a fake CLI, 15 tests |
-| `cd cli && SILL_PROFILE=dev-a systemd-run --user --scope --quiet --collect python3 live_check.py <claude\|codex> <ok\|signed-out>` | One live attempt, counted in the ledger first. **Makes a real model request.** The user allowed about four in phase 1 and four were made; ask before running it again |
+| `cd cli && SILL_PROFILE=dev-a systemd-run --user --scope --quiet --collect python3 live_check.py <claude\|codex> <ok\|signed-out>` | One live attempt, counted in the ledger first. **Makes a real model request.** The user allowed about four in phase 1 and four were made. It now refuses until a new allowance from the user is written into it |
 | `cd sources && python3 check_sources.py` | Fetches every candidate feed and two pages each; rewrites `checked.json` |
 | `cd sources && python3 check_explainers.py` | Fetches the explainer indexes; rewrites `checked-explainers.json` |
 | `cd sources && python3 check_robots.py` | Reads `robots.txt` for each proposed feed's host and for the host of its first three article links; rewrites `checked-robots.json` |
