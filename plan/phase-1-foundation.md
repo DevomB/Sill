@@ -26,6 +26,8 @@ Each needs a proposed answer in the phase report, for the user's review.
 10. **Explainers.** Feeds do not carry evergreen material. Where does the explainer index come from, how is one matched to a current story, and which phase builds it?
 11. **Second client.** A GJS shelf needs its own client beside the Rust one. How are both held to the same contract tests, and does that settle the transport?
 12. **Content model.** How are tables, charts, math, code and source corrections represented so the reader shows them accurately?
+13. **Excerpt-only cap.** The brief leaves the exact number of excerpt-only articles per selection to this phase. What is the cap, and what does the selector do when too few fully readable candidates exist?
+14. **Reset and export.** The brief has this phase define both. What does a reset clear and what does it keep, what does an export contain and in which format, and does either need a control the design does not have?
 
 ## Environment, checked 2026-11-15
 
