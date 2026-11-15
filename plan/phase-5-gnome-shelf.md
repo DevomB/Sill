@@ -1,8 +1,6 @@
 # Phase 5: desktop shelf and GNOME integration
 
-Both workers stay in phase 5 until the shared gate passes.
-
-Agent A: implement the phase-1 selected minimal GNOME bridge, true desktop-layer placement, focus shortcut, monitor/work-area handling and lifecycle cleanup.
+Agent A: implement the GNOME integration for the route chosen in phase 1: true desktop-layer placement, focus shortcut, monitor/work-area handling and lifecycle cleanup.
 
 Agent B: implement shelf UI and client state on the route the user chose from the phase-1 comparison; GJS is explicitly permitted. Implement disclosure, scoped feedback/Undo, Keep, the Library button, freshness/seen state and pending selection behavior, and the rows and states without AI text: opening lines, Preparing, summaries off and first launch.
 

@@ -1,11 +1,41 @@
 # Phase 1: architecture and feasibility
 
-Status: draft, awaiting user instruction. Both user-created workers work in this phase together.
+Status: awaiting the user's instruction.
 
-Agent A: assess Python service, storage, source and Claude/Codex CLI constraints and IPC options; trace approved design behavior to required state/data; propose a starter source list from the allowed types for the user's review.
+Agent A: assess the Python service, storage, sources, the Claude and Codex CLIs and the IPC options. Trace the approved design's behavior to the state and data it needs. Propose a starter source list from the allowed types.
 
-Agent B: assess Rust GTK4/libadwaita reader/settings and feasible shelf technologies, including GJS where better suited; prove wallpaper/window layering and input behavior on GNOME 50 Wayland; identify supported native notes/accessibility patterns.
+Agent B: assess the Rust GTK4/libadwaita reader, library and settings, and the feasible shelf routes, including GJS. Prove wallpaper and window layering, input and focus on GNOME 50 Wayland. Identify native patterns for margin notes and accessibility.
 
-Together: compare the feasible approaches, finalize schemas/transport, file ownership, test strategy, source/access defaults and phase gates. Compare the feasible shelf routes on memory, cleanup, crash isolation, GNOME-upgrade breakage and portability, for the user's decision. Establish peak-memory accounting for Sill's own processes against the provisional tiers (idle 250 MB, reader/settings open 400 MB, update peak 500 MB) and for the at-most-2-GB future classifier cap, including runtime overhead and shared GNOME Shell attribution. Measure the model CLIs separately and report all figures so the user can set final numbers. Propose an answer to each review finding listed in README.md. Test lifecycle cleanup without applying a destructive memory limit to the whole GNOME session. Initial ranking is rules/feedback; do not add a classifier just because it has a memory allowance. Cross-review and refine. Preserve approved visual design and user requirements.
+Together: compare the shelf routes on the brief's five criteria, for the user's decision. Settle schemas, transport, file ownership and the test strategy, recording the tradeoffs. Define how memory is measured and attributed, including an in-shell shelf's share of GNOME Shell; measure against the provisional tiers, measure the model CLIs separately, and report the figures so the user can set final numbers. Define safe behavior at a memory limit and test lifecycle cleanup. Answer the open questions below. Cross-review.
 
-Gate: user-reviewed architecture decision, demonstrated desktop-layer feasibility, stable initial contract and explicit phase-2 task ownership. Do not silently select a Python frontend or replace the desktop shelf with an ordinary overlay/browser page.
+Gate: the user's architecture decision, layering demonstrated on the real desktop, a stable first contract, a proposed answer to each open question, and agreed phase-2 ownership. Do not choose a Python frontend or replace the shelf with an ordinary overlay or browser page.
+
+## Open questions
+
+Each needs a proposed answer in the phase report, for the user's review.
+
+1. **Ranking labels.** More and Less by subject and difficulty, reading level, stretch reading, added topics, neighbouring subjects, Go deeper and the why-this line all need each candidate's subject, difficulty and math level before ranking, with no model. The design's sample why-lines also assume links between stories. Where do the labels come from, and which why-line templates can the ranker honestly fill?
+2. **Calls per update.** The daily limit of sixteen and the pool of forty candidates were sized for two calls per update, and AI text is now written per article. How many calls does an update make, how many spare articles are prepared for Different selection, and what should both numbers be?
+3. **Sign-in status.** The Claude CLI has reported "signed in" with an expired token. How does Sill know a CLI can write, does Check again cost a counted call, and how does it avoid spending a day's attempts on a dead login?
+4. **Window focus.** The shelf opens the reader, library, search and settings in another process. Do those windows take focus, with no "is ready" notification from GNOME?
+5. **Testing shell code.** On Wayland, new extension code loads only after logging out, which ends the workers' own sessions. What is the nested test setup, and when is the live session used?
+6. **Shared singletons.** The two workers share one live shell, extension id, service address, data directory, call ledger and CLI logins. What do development builds use instead?
+7. **Live model output.** "Reject a rewrite more certain than the original" cannot be checked by a schema, and prompts can only be tuned on real output. Should working CLI logins be a precondition for phase 3?
+8. **First usable version.** Ranking rules need the user's judgment on real selections, and the shelf arrives in phase 5. Can the feasibility spike grow into a bare shelf showing real articles by the end of phase 3?
+9. **Selection slots.** The explainer, the stretch article and the neighbouring-subject article each claim one of five slots. What is the combined rule?
+10. **Explainers.** Feeds do not carry evergreen material. Where does the explainer index come from, how is one matched to a current story, and which phase builds it?
+11. **Second client.** A GJS shelf needs its own client beside the Rust one. How are both held to the same contract tests, and does that settle the transport?
+12. **Content model.** How are tables, charts, math, code and source corrections represented so the reader shows them accurately?
+
+## Environment, checked 2026-11-15
+
+- GNOME Shell 50.6 on Wayland. Mutter has no layer-shell support, so every shelf route needs a Shell extension. `gnome-shell --devkit` exists, but `mutter-devkit` is not installed.
+- Rust 1.100, Python 3.14.10, GJS 1.88.1. GTK4 4.22.5 and libadwaita 1.9.4 are installed without their `-devel` packages, so the Rust application cannot be compiled yet.
+- Claude Code CLI 2.1.325 and Codex CLI 0.169.0, which lists `gpt-6.1-terra`. Neither login is verified; an earlier Claude request returned an expired token.
+- IBM Plex and Newsreader fonts are not installed.
+- Memory seen: GNOME Shell about 326 MB resident, the Claude CLI about 275 MB in an interactive session, the Codex CLI about 120 MB. A one-shot Claude request has not been measured.
+
+## Needed from the user before or during this phase
+
+- Install `gtk4-devel` and `libadwaita-devel`, and decide on `mutter-devkit`. Workers do not install system packages themselves.
+- Sign in to the Claude CLI again, confirm the Codex login, and say when live requests may be made.

@@ -1,15 +1,44 @@
-# Project roles and authorization
+# Project rules
 
-The user manages this project and creates the implementation agents.
+Sill is a desktop reading tool for GNOME, planned and not yet built. The user manages the project and creates every agent.
 
-The advisor agent may maintain plans, requirements, design traceability, review findings, acceptance criteria, and repository administration explicitly requested by the user. The advisor does not implement application code, launch worker agents, or begin a build phase on its own.
+## Roles
 
-Two user-created worker agents implement the application. Both work on the same numbered phase concurrently, with explicit task ownership inside that phase, then integrate, review, test and refine together before advancing. A change of phase requires the user's instruction. Plans are drafts until reviewed by the user; their existence does not authorize development.
+- **Workers.** Agent A and Agent B, created by the user, implement the application. Both work on the same numbered phase at once, on separate tasks, then integrate, review, test and refine together before the phase ends.
+- **Advisor.** Maintains the brief, the plans, the acceptance matrix and review findings, and does the repository administration the user asks for. It does not write application code, merge worker changes, launch agents or start a phase.
+- **Claude Design** owns the visual design. Workers build only what it has approved.
 
-Follow plan/AGENT_TASKS.md: confirm each worker's intersession tools/session ID, agree the common contract and owned paths, designate a worker integration owner, and acknowledge shared-interface changes. Chat messages do not lock files, synchronize worktrees, or authorize a new phase. The advisor does not act as an implementation worker.
+## Authorization
 
-Preserve the approved Claude Design export in design/sill-design. Do not ship its invented stories or mock desktop controls as production features. Ask before deleting plans or user-supplied design materials. Preserve unrelated user work.
+- A phase starts and ends on the user's instruction. A plan's existence authorizes nothing.
+- No model or runtime download and no training is authorized.
+- Loading shell code into the live GNOME session needs the user's go-ahead. Never apply a memory limit to the GNOME session or otherwise put it at risk.
+- Live model requests wait until the user says the CLI logins are ready.
 
-Preferred architecture: Rust for reader/settings and performance-sensitive client logic; Python for the background service and article/Claude orchestration. The user picks the shelf technology from a phase-1 comparison of memory, cleanup, crash isolation, GNOME-upgrade breakage and portability; GJS is explicitly permitted where it works better on GNOME. The language preference must not override those priorities. No Python frontend is planned.
+## What to read
 
-Confirmed resource ceilings, for Sill's own processes (shelf, reader, settings, service): provisional tiers of 250 MB idle, 400 MB with the reader or settings open and 500 MB peak during an update, which the user finalizes after phase 1 reports measurements. The model CLIs are measured and reported separately. Any future classifier at most 2 GB including its runtime overhead, not only weights. Initial ranking uses simple rules and explicit feedback; no classification model or custom training is required. Phase gates must verify peak memory and lifecycle cleanup, including shared-process attribution without risking the GNOME session.
+1. `PRODUCT_BRIEF.md`: the requirements.
+2. The file in `plan/` for the authorized phase: your tasks and the gate.
+3. `design/sill-design/START-HERE.md` and the documents it lists. `plan/DESIGN_REQUESTS.md` says where the brief overrides the design and which cases are still undefined.
+4. `plan/ACCEPTANCE.md`: the evidence each requirement needs.
+
+## How workers coordinate
+
+Both workers share one checkout, on the phase branch (`phase-1` for phase 1). `main` changes only when the user accepts a phase.
+
+1. Before editing, exchange a handshake over intersession messaging and agree each worker's owned paths, the shared contract and one integration owner.
+2. Edit and stage only your own paths. Serialize Git operations and builds, and never switch branches, stash, rebase or reset under the other worker.
+3. The integration owner owns shared schemas, manifests, lockfiles, exports and tokens. The other worker reviews.
+4. A change to a shared interface needs the other worker's acknowledgment first. A message does not lock a file or authorize a phase.
+5. Integrate small complete paths early. Each handoff names the commit, the files, the contract revision and the checks run with their results. Send defects to their owner, cross-review fixes and rerun the integrated checks.
+6. Report the joint gate and open concerns. The user decides whether to advance.
+
+Keep one short phase record at the end of the phase file: the user's authorization, both session IDs, owned paths, contract revision, integration owner and checkpoints, ready commits and reviews, checks, defects, advisor findings and the user's completion decision.
+
+Without messaging, use that record and messages through the user, and pause dependent changes until the contract is agreed. Do not spawn replacement agents, overwrite the other worker's changes or build a chat service. Avoid status-only messages.
+
+## Always
+
+- Preserve `design/sill-design`. Ask before deleting plans or design materials, and preserve unrelated user work.
+- State each requirement once, in the brief. Other files point to it and do not repeat it.
+- Add a document only when no existing file can hold the content.

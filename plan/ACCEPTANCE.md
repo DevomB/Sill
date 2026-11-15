@@ -1,43 +1,43 @@
 # Acceptance matrix
 
-Restored and revised on 2026-11-15 for the answers in [DECISIONS.md](DECISIONS.md). All implementation evidence is currently pending. Both workers cover the relevant items together in each phase. The advisor records evidence and gaps; the user decides completion.
+What must be shown before Sill is called done. The requirements themselves are in `PRODUCT_BRIEF.md` and the approved design; this table names the evidence and does not repeat their values. All evidence is pending. Workers gather it phase by phase, the advisor records it and the gaps, and the user decides completion.
 
-| ID | Requirement | Primary phase | Required evidence |
-|---|---|---|---|
-| A01 | Shelf route chosen by the user from the phase-1 comparison (memory, cleanup, crash isolation, GNOME-upgrade breakage, portability); Rust reader/settings; Python service | 1 | Written comparison, the user's decision, and actual GNOME feasibility proof |
-| A02 | Approved 380px Shelf on the left or right edge without mirroring, typography/tokens, Ink/Paper, fonts/licenses | 4/5 | Visual comparison and packaged-asset review |
-| A03 | Above wallpaper, below ordinary windows, primary monitor work area, all workspaces | 5 | Live GNOME stacking check, not only mock screenshots |
-| A04 | No focus stealing, notifications, sounds or badges, including when summaries are off | 5 | Lifecycle and live interaction checks |
-| A05 | Ordinary local reader/settings windows, responsive during I/O | 4 | Native Rust application and blocking-I/O checks |
-| A06 | One cached disclosure at a time; correct original/AI labeling | 4/5 | Interaction and provenance checks |
-| A07 | Scoped More/Less, confirmation and Undo | 2/4/5 | Persistence and UI round trips |
-| A08 | Hide/Undo without topic penalty; no future hidden items | 2/3/5 | Selector and interaction tests |
-| A09 | Seen/new markers and mild read-completion feedback | 2/4/5 | Persisted state tests |
-| A10 | Different selection prefers unseen cache and excludes recent items | 3/5 | Zero-model-call rotation tests |
-| A11 | Four-hour updates, one wake catch-up, no overlaps/retry storms | 3 | Fake-clock and concurrency tests |
-| A12 | Ready selection stages during pointer/focus/disclosure use | 3/5 | End-to-end pending/commit tests |
-| A13 | Ready, updating, pending, no-new, offline, limit, interrupted, preparing, summaries-off and first-launch states, one footer line at a time in the designed order | 3/4/5 | Honest-state and preserved-reading tests |
-| A14 | Offline cold restart retains selection, summaries and source bodies | 2/6 | Restart test without network or model CLI |
-| A15 | Full/partial/none access, explicit boundary and real alternatives; excerpt-only articles capped per selection | 3/4 | Extraction, selector and reader checks |
-| A16 | No generated replacement for source text; no executable source HTML; source text handled as untrusted data in prompts and markup; an unprocessed headline is never labeled an AI rewrite | 3/4 | Provenance, sanitization and injection tests |
-| A17 | Max-two context points, correct term notes, narrow popovers, Notes off | 3/4 | Input/output and UI checks |
-| A18 | At most two deeper links to real available articles | 3/4 | Referential-integrity and rendering tests |
-| A19 | Five settings tabs with the designed controls and the defaults in DECISIONS.md; changes persist and affect behavior | 2/3/4 | Atomic validation and real behavior tests |
-| A20 | Claude CLI (Sonnet) first, Codex CLI (gpt-6.1-terra) on missing, signed-out or plan-limited Claude and not on one-off failures; originals with summaries off when neither works; validated structured output, bounded tool-free jobs; writing model recorded and shown once after the article, never in an AI well | 3/4 | Fake-CLI tests for both adapters and each fallback trigger, plus a bounded live request per provider when authenticated |
-| A21 | Durable local-day app call count across both CLIs, failures count, cap enforced | 3 | Transactional/concurrency/reset tests |
-| A22 | No account-wide quota claims or billing changes | 3/4 | UI and CLI-invocation review |
-| A23 | Real default sources from the allowed types (reporting, primary, labeled research and opinion); no educational blogs; no invented design stories in production | 3/7 | Source smokes and distribution inspection |
-| A24 | Private IPC, safe URLs, source size/time bounds and path isolation | 2/3/6 | Negative security and contract tests |
-| A25 | Full approved keyboard map including B, L and / and the library keys, focus visibility, target sizes | 4/5 | Keyboard-only and accessibility checks |
+| ID | Requirement | Phase | Evidence |
+| --- | --- | --- | --- |
+| A01 | Shelf route chosen by the user from the phase-1 comparison; Rust reader, library and settings; Python service | 1 | Written comparison, the user's decision, and layering shown on the real desktop |
+| A02 | Approved shelf, tokens, type, Ink and Paper, left or right edge without mirroring, fonts and licenses | 4/5 | Visual comparison and packaged-asset review |
+| A03 | Above the wallpaper, below ordinary windows, primary monitor work area, all workspaces | 5 | Live GNOME stacking check, not only mock screenshots |
+| A04 | No focus stealing, notifications, sounds or badges, in every state | 5 | Lifecycle and live interaction checks |
+| A05 | Ordinary reader, library and settings windows, responsive during I/O | 4 | Blocking-I/O checks on the native application |
+| A06 | One stored disclosure at a time; source and AI text correctly labeled | 4/5 | Interaction and provenance checks |
+| A07 | Scoped More and Less, confirmation and Undo | 2/4/5 | Persistence and UI round trips |
+| A08 | Hide and Undo without a topic penalty; hidden articles never return | 2/3/5 | Selector and interaction tests |
+| A09 | Seen and new markers, and the mild read-completion signal | 2/4/5 | Persisted state tests |
+| A10 | Different selection prefers unseen saved articles and excludes recent ones | 3/5 | Zero-model-call rotation tests |
+| A11 | Scheduled updates, one catch-up after sleep, no overlaps or retry storms | 3 | Fake-clock and concurrency tests |
+| A12 | A ready selection waits while the pointer, focus or an open disclosure is on the shelf | 3/5 | End-to-end pending and commit tests |
+| A13 | Every designed state, one footer line at a time in the designed order | 3/4/5 | Honest-state and preserved-reading tests |
+| A14 | Offline cold restart keeps the selection, summaries and article text | 2/6 | Restart test with no network and no model CLI |
+| A15 | Full, partial and unavailable access; explicit boundary; real alternatives; the excerpt-only cap | 3/4 | Extraction, selector and reader checks |
+| A16 | No generated text in place of source text; no executable source HTML; source text treated as untrusted; no unprocessed headline labeled AI | 3/4 | Provenance, sanitization and injection tests |
+| A17 | At most two context points, correct term notes, narrow-window popovers, Notes off | 3/4 | Input/output and UI checks |
+| A18 | At most two Go deeper links, each to a real available article | 3/4 | Referential-integrity and rendering tests |
+| A19 | The designed settings tabs and controls with the brief's defaults; changes persist and take effect | 2/3/4 | Atomic validation and real behavior tests |
+| A20 | The brief's model chain and fallback triggers; summaries off when neither CLI can write; validated output from bounded tool-free jobs; the writing model recorded and shown once, never in an AI well | 3/4 | Fake-CLI tests for both adapters and each trigger, plus one bounded live request per provider once signed in |
+| A21 | Durable local-day call count across both CLIs, failures counted, limit enforced | 3 | Transactional, concurrency and reset tests |
+| A22 | No plan-wide usage claims and no billing changes | 3/4 | UI and CLI-invocation review |
+| A23 | Real default sources of the allowed types only; no design sample stories | 3/7 | Source smoke tests and distribution inspection |
+| A24 | Private service interface, safe URLs, source size and time bounds, path isolation | 2/3/6 | Negative security and contract tests |
+| A25 | The full designed key map, visible focus, target sizes | 4/5 | Keyboard-only and accessibility checks |
 | A26 | System appearance, reader override and reduced motion | 4/5 | Both-theme and reduced-motion checks |
-| A27 | Reversible user install/startup/removal preserving user data; login startup is opt-in; no user- or machine-specific paths | 7 | Clean-install/removal and recovery test |
-| A28 | Documentation, diagnostics, retention and honest verification status | 6/7 | Reproducible commands and evidence ledger |
-| A29 | Rules and explicit-feedback ranking with no model call: four news plus one explainer, about one adjacent-discovery article, mostly 3–10 minute reads | 3 | Deterministic selector tests on fixtures |
-| A30 | Sill's own processes within the memory tiers the user finalizes after phase 1 (provisional: idle 250 MB, reader/settings open 400 MB, update peak 500 MB); model CLIs reported separately; no growth or orphans across repeated lifecycle runs | 1/5/6 | Peak measurements by one stated method on a named reference setup; repeated open/close and enable/disable runs |
-| A31 | Wallhop tried automatically after direct retrieval fails; a block page is never stored as article text; the settings switch turns it off | 3 | Fake-provider tests for success, block page and outage; switch check |
-| A32 | Keep/Kept toggle in the summary, reader and library; Library with Kept and All saved; local search that works offline with no model call | 2/4/5 | Persistence and UI checks against the design; offline search test |
-| A33 | One-week expiry for saved articles; explainers exempt; kept articles survive expiry and Clear; feedback and hidden-article records survive expiry | 2/3 | Fake-clock retention tests |
-| A34 | A scheduled selection swaps in only once written; Preparing rows appear only on first launch, a requested Different selection, or after summaries come back | 3/5 | End-to-end update tests with a slow fake CLI |
-| A35 | Without AI text, rows and reader show the publisher's headline in serif and opening lines of at most about 60 words, with nothing labelled AI; a publisher's headline is never in sans and a rewritten one never in serif | 4/5 | Rendering checks with both CLIs unavailable |
+| A27 | Reversible install, opt-in login startup and removal that preserve user data; no user- or machine-specific paths | 7 | Clean install, removal and recovery test |
+| A28 | Documentation, diagnostics, retention and honest verification status | 6/7 | Reproducible commands and an evidence ledger |
+| A29 | The brief's selection composition, from rules and explicit feedback with no model call | 3 | Deterministic selector tests on fixtures |
+| A30 | Sill's own processes within the finalized memory tiers; model CLIs reported separately; no growth or orphans over repeated lifecycle runs | 1/5/6 | Peak measurements by one stated method on a named setup; repeated open/close and enable/disable runs |
+| A31 | Wallhop tried automatically after direct retrieval fails; no block page stored as article text; the switch turns it off | 3 | Fake-provider tests for success, block page and outage; switch check |
+| A32 | Keep toggle in the summary, reader and library; Library with Kept and All saved; local search offline with no model call | 2/4/5 | Persistence and UI checks against the design; offline search test |
+| A33 | The brief's retention rules; kept articles survive Clear | 2/3 | Fake-clock retention tests |
+| A34 | A scheduled selection swaps in only once written; Preparing rows only in the brief's three cases | 3/5 | End-to-end update tests with a slow fake CLI |
+| A35 | Without AI text, rows and reader show only the source's words in the source type styles, with nothing labeled AI | 4/5 | Rendering checks with both CLIs unavailable |
 
-An untested host-dependent requirement remains unverified. Do not mark it complete because an implementation compiles.
+A requirement not tested on the real desktop or with a real model stays unverified. Do not mark it done because the code compiles.

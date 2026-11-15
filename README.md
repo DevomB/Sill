@@ -1,11 +1,23 @@
 # Sill / news-list-n-hop
 
-Planning repository for a personal GNOME desktop reading assistant. The approved Claude Design package is in [design/sill-design](design/sill-design/START-HERE.md).
+A personal GNOME desktop reading tool: five articles on a shelf behind your windows, with factual rewritten headlines, short summaries and a reader. Planned, not yet built.
 
-The intended stack is a Rust GTK4/libadwaita reader and settings application, a Python background service, and a desktop shelf whose technology the user picks from the phase-1 comparison. Desktop-layer feasibility is a phase-1 decision, not a completed implementation.
+| File | Holds |
+| --- | --- |
+| [AGENTS.md](AGENTS.md) | Roles, authorization and how the two workers coordinate |
+| [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md) | The confirmed requirements |
+| [plan/ACCEPTANCE.md](plan/ACCEPTANCE.md) | The evidence each requirement needs |
+| [plan/DESIGN_REQUESTS.md](plan/DESIGN_REQUESTS.md) | Where the brief overrides the design, and open requests to Claude Design |
+| [design/sill-design](design/sill-design/START-HERE.md) | The approved design |
 
-Start with [plan/README.md](plan/README.md), [task allocations](plan/AGENT_TASKS.md), and the [product brief](PRODUCT_BRIEF.md).
+## Phases
 
-The user manages the work and creates both implementation agents. They work together on one phase at a time. The advisor maintains planning/review materials and repository setup only. No application implementation is present, no workers are active, and development requires the user's instruction.
+1. [Architecture and feasibility](plan/phase-1-foundation.md)
+2. [Local data and service contract](plan/phase-2-local-service.md)
+3. [Sources, model processing and scheduling](plan/phase-3-article-pipeline.md)
+4. [Rust reader, library and settings](plan/phase-4-reader-settings.md)
+5. [Desktop shelf and GNOME integration](plan/phase-5-gnome-shelf.md)
+6. [Integrated refinement and acceptance](plan/phase-6-integration.md)
+7. [Packaging and delivery](plan/phase-7-delivery.md)
 
-`design/sill-design/` holds the approved design, revised on 2026-11-15 (archive: `design/sill-design-v2.zip`). The original export is preserved at `design/sill-design.zip` and in git history.
+Each phase starts and ends on the user's instruction.

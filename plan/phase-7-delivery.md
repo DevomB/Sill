@@ -1,7 +1,5 @@
 # Phase 7: packaging and delivery
 
-Both workers stay in phase 7 through a joint release check.
-
 Agent A: prepare service startup/shutdown with opt-in login startup, diagnostics, persistence/migration/retention documentation and backend packaging.
 
 Agent B: prepare Rust desktop/extension/assets packaging, approved font licensing, user installation and UI documentation.
