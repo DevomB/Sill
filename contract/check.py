@@ -69,6 +69,17 @@ def span_problems(text, spans, what: str) -> list[str]:
     return out
 
 
+def kept_spans(text: str, spans) -> list:
+    """What a client keeps of a span list it cannot trust: each span in the order given, unless it is
+    empty, out of range, splits a cluster, or starts before the end of a span already kept."""
+    kept, last = [], 0
+    for s, e in spans:
+        if 0 <= s < e <= len(text) and s >= last and not splits_cluster(text, s) and not splits_cluster(text, e):
+            kept.append([s, e])
+            last = e
+    return kept
+
+
 def control_chars(node, path: str = "$") -> list[str]:
     """No string carries a control character, so a client never guesses what a newline means."""
     if isinstance(node, str):
@@ -216,6 +227,8 @@ def main() -> int:
         for case in doc.get("bad_spans", []):
             if not span_problems(case["text"], case["spans"], case["name"]):
                 problems.append(f"bad span {case['name']} was accepted")
+            if kept_spans(case["text"], case["spans"]) != case["keep"]:
+                problems.append(f"bad span {case['name']}: keeps {kept_spans(case['text'], case['spans'])}")
         for bad in doc.get("invalid", []):
             if not errors(bad["value"], {"$ref": bad["schema"]}):
                 problems.append(f"invalid case {bad['name']} was accepted")

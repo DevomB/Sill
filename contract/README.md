@@ -1,6 +1,6 @@
 # Service contract
 
-Revision r4: the r1 draft with the amendments from Agent B's review (r2) and the advisor's read against the brief (r3) applied, and the `service.hello` documents added (r4). The phase record in `plan/phase-1-foundation.md` names the agreed revision.
+Revision r5: the r1 draft with the amendments from Agent B's review (r2) and the advisor's read against the brief (r3) applied, the `service.hello` documents added (r4), and a vector for every status state and the rule for which untrusted spans a client keeps (r5). The phase record in `plan/phase-1-foundation.md` names the agreed revision.
 
 The contract is a set of JSON documents and the rules for exchanging them. The transport is a thin envelope around them, so the Rust application and a shelf written in any language run the same vectors. Requirements are in `PRODUCT_BRIEF.md` and the approved design; this file says how the service exposes them and does not restate them.
 
@@ -49,7 +49,7 @@ The envelope does not depend on D-Bus. `service/spike` serves the same documents
 ## Units and identifiers
 
 - **Offsets.** Every span is `[start, end)` in Unicode code points of the text exactly as delivered. The service normalizes text to NFC before it stores it. A client that indexes by UTF-16 units or UTF-8 bytes converts; `vectors/offsets.json` gives all three for each case.
-- **Spans.** A span starts and ends on a grapheme-cluster boundary (UAX #29, extended), and the service rejects model output that would split one. Spans of one kind within one block are sorted, in range and do not overlap. Marks of different types may nest. A client drops a span that breaks a rule and never moves the others; `offsets.json` lists spans that must be dropped.
+- **Spans.** A span starts and ends on a grapheme-cluster boundary (UAX #29, extended), and the service rejects model output that would split one. Spans of one kind within one block are sorted, in range and do not overlap. Marks of different types may nest. The service never sends a span that breaks these rules. A client still checks: it reads the spans in the order given and drops one that is empty, out of range, splits a cluster, or starts before the end of a span it has already kept. It never moves a span. `offsets.json` gives the spans kept for each case.
 - **Text.** No string contains U+000A or any other control character, so a client never has to guess whether a newline is a break. A break is a new block, a new list item or a new code line.
 - **Times** are UTC, `YYYY-MM-DDTHH:MM:SSZ`. The ledger's day is a local calendar date.
 - **Ids** are opaque strings with a short prefix (`a_` article, `s_` selection, `f_` feedback). An article's id is derived from its canonical address, so it is the same on any machine.

@@ -117,6 +117,23 @@ shelf = {"exchanges": [
                         "pending": None, "first_launch": None, "different": DIFF}, rev=58)},
     {"name": "committing a selection that is not pending", "request": req(7, "shelf.commit", selection_id="s_fixture0002"),
      "response": err(7, "not_pending", "That selection is not waiting to be shown.")},
+    {"name": "no new articles", "request": req(9, "shelf.get"),
+     "response": ok(9, {"status": status("no_new_articles", checked_at=T2, next_update_at=T3),
+                        "selection": selection(rows_ready), "pending": None, "first_launch": None, "different": DIFF})},
+    {"name": "offline", "request": req(10, "shelf.get"),
+     "response": ok(10, {"status": status("offline", offline=True, next_update_at=None),
+                         "selection": selection(rows_ready), "pending": None, "first_launch": None, "different": DIFF})},
+    {"name": "the update did not finish", "request": req(11, "shelf.get"),
+     "response": ok(11, {"status": status("update_failed", failed_update_at=T2, next_update_at=T3),
+                         "selection": selection(rows_ready), "pending": None, "first_launch": None, "different": DIFF})},
+    {"name": "first launch with no connection", "request": req(12, "shelf.get"),
+     "response": ok(12, {"status": status("first_launch_offline", offline=True, updated_at=None, next_update_at=None,
+                                          calls={"day": "2026-11-15", "used": 0, "limit": 16,
+                                                 "by_provider": {"claude": 0, "codex": 0}, "recent_per_update": None}),
+                         "selection": None, "pending": None,
+                         "first_launch": {"interests": ["Macro", "Finance", "Quant finance", "AI", "Technology"],
+                                          "start_at_login": False},
+                         "different": {"shown": False, "enabled": False, "hint": "none", "saved_unread": 0}}, rev=1)},
     {"name": "limit reached", "request": req(8, "shelf.get"),
      "response": ok(8, {"status": status("processing_limit", next_update_at=None,
                                          calls={"day": "2026-11-15", "used": 16, "limit": 16,
@@ -288,17 +305,25 @@ offset_cases = [
     ("after a joined emoji sequence", "A \U0001f469\u200d\U0001f4bb analyst wrote the note.", "analyst"),
 ]
 bad_spans = [
-    {"name": "ends between a letter and its combining mark", "text": "The q\u0303 factor rose.", "spans": [[4, 5]]},
-    {"name": "starts inside a joined emoji sequence", "text": "A \U0001f469\u200d\U0001f4bb analyst.", "spans": [[3, 5]]},
-    {"name": "splits a flag pair", "text": "The \U0001f1ea\U0001f1fa area grew.", "spans": [[4, 5]]},
-    {"name": "overlapping", "text": "A basis point is small.", "spans": [[2, 7], [5, 13]]},
-    {"name": "out of order", "text": "A basis point is small.", "spans": [[8, 13], [2, 7]]},
-    {"name": "past the end", "text": "A basis point.", "spans": [[8, 40]]},
+    {"name": "ends between a letter and its combining mark", "text": "The q\u0303 factor rose.", "spans": [[4, 5]], "keep": []},
+    {"name": "starts inside a joined emoji sequence", "text": "A \U0001f469\u200d\U0001f4bb analyst.", "spans": [[3, 5]],
+     "keep": []},
+    {"name": "splits a flag pair", "text": "The \U0001f1ea\U0001f1fa area grew.", "spans": [[4, 5]], "keep": []},
+    {"name": "overlapping", "text": "A basis point is small.", "spans": [[2, 7], [5, 13]], "keep": [[2, 7]]},
+    {"name": "out of order", "text": "A basis point is small.", "spans": [[8, 13], [2, 7]], "keep": [[8, 13]]},
+    {"name": "past the end", "text": "A basis point.", "spans": [[8, 40]], "keep": []},
+    {"name": "empty", "text": "A basis point.", "spans": [[2, 2], [8, 13]], "keep": [[8, 13]]},
+    {"name": "a dropped span does not block the next one", "text": "A basis point is small.",
+     "spans": [[2, 7], [5, 13], [8, 13]], "keep": [[2, 7], [8, 13]]},
+    {"name": "touching spans are both kept, and the one that overlaps them is dropped",
+     "text": "A basis point is small.", "spans": [[2, 7], [7, 13], [12, 16]], "keep": [[2, 7], [7, 13]]},
 ]
 offsets = {"note": "Spans are half-open [start, end) and count Unicode code points (scalar values) of the text as "
                    "delivered, which the service normalizes to NFC. utf16_units and utf8_bytes are there so a client "
-                   "can check its own conversion. A client drops any span listed under bad_spans and leaves the "
-                   "others where they are.",
+                   "can check its own conversion. Under bad_spans, a client reads the spans in the order given and "
+                   "keeps exactly those listed in keep: a span is dropped when it is empty, out of range, splits "
+                   "a grapheme cluster, or starts before the end of a span already kept. A kept span is never "
+                   "moved.",
            "bad_spans": bad_spans,
            "offsets": [{"name": n, "text": t, "span": span(t, part), "expect": part, "code_points": len(t),
                         "utf16_units": len(t.encode("utf-16-le")) // 2, "utf8_bytes": len(t.encode("utf-8")),

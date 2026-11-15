@@ -1,5 +1,5 @@
 {
- "note": "Spans are half-open [start, end) and count Unicode code points (scalar values) of the text as delivered, which the service normalizes to NFC. utf16_units and utf8_bytes are there so a client can check its own conversion. A client drops any span listed under bad_spans and leaves the others where they are.",
+ "note": "Spans are half-open [start, end) and count Unicode code points (scalar values) of the text as delivered, which the service normalizes to NFC. utf16_units and utf8_bytes are there so a client can check its own conversion. Under bad_spans, a client reads the spans in the order given and keeps exactly those listed in keep: a span is dropped when it is empty, out of range, splits a grapheme cluster, or starts before the end of a span already kept. A kept span is never moved.",
  "bad_spans": [
   {
    "name": "ends between a letter and its combining mark",
@@ -9,7 +9,8 @@
      4,
      5
     ]
-   ]
+   ],
+   "keep": []
   },
   {
    "name": "starts inside a joined emoji sequence",
@@ -19,7 +20,8 @@
      3,
      5
     ]
-   ]
+   ],
+   "keep": []
   },
   {
    "name": "splits a flag pair",
@@ -29,7 +31,8 @@
      4,
      5
     ]
-   ]
+   ],
+   "keep": []
   },
   {
    "name": "overlapping",
@@ -42,6 +45,12 @@
     [
      5,
      13
+    ]
+   ],
+   "keep": [
+    [
+     2,
+     7
     ]
    ]
   },
@@ -57,6 +66,12 @@
      2,
      7
     ]
+   ],
+   "keep": [
+    [
+     8,
+     13
+    ]
    ]
   },
   {
@@ -66,6 +81,83 @@
     [
      8,
      40
+    ]
+   ],
+   "keep": []
+  },
+  {
+   "name": "empty",
+   "text": "A basis point.",
+   "spans": [
+    [
+     2,
+     2
+    ],
+    [
+     8,
+     13
+    ]
+   ],
+   "keep": [
+    [
+     8,
+     13
+    ]
+   ]
+  },
+  {
+   "name": "a dropped span does not block the next one",
+   "text": "A basis point is small.",
+   "spans": [
+    [
+     2,
+     7
+    ],
+    [
+     5,
+     13
+    ],
+    [
+     8,
+     13
+    ]
+   ],
+   "keep": [
+    [
+     2,
+     7
+    ],
+    [
+     8,
+     13
+    ]
+   ]
+  },
+  {
+   "name": "touching spans are both kept, and the one that overlaps them is dropped",
+   "text": "A basis point is small.",
+   "spans": [
+    [
+     2,
+     7
+    ],
+    [
+     7,
+     13
+    ],
+    [
+     12,
+     16
+    ]
+   ],
+   "keep": [
+    [
+     2,
+     7
+    ],
+    [
+     7,
+     13
     ]
    ]
   }
