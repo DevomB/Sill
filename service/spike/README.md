@@ -105,10 +105,10 @@ Six worker threads, feeds bounded at 4 MB and pages at 3 MB. The kernel keeps no
 
 | Command | Signed in | Empty config directory | Wall | Max RSS |
 | --- | --- | --- | --- | --- |
-| `claude auth status --json` | exit 0, `loggedIn: true`, `loginExpiresAt` set | exit 1, `loggedIn: false` | 0.16 s | 138 MB |
-| `codex login status` | exit 0, "Logged in using ChatGPT" | exit 1, "Not logged in" | 0.02 s | 48 MB |
+| `claude auth status --json` | exit 0, `loggedIn: true`, `loginExpiresAt` set | exit 1, `loggedIn: false` | 0.1 to 0.2 s | 140 MB |
+| `codex login status` | exit 0, "Logged in using ChatGPT" | exit 1, "Not logged in" | 0.02 s | 49 MB |
 
-The signed-out column used `CLAUDE_CONFIG_DIR` and `CODEX_HOME` pointed at empty scratch directories. No credential was read, copied or moved.
+Max RSS is `ru_maxrss` over three runs: 139.8 to 141.0 MB and 49.0 to 49.3 MB. An earlier version of this table gave 138 and 48, which were the kernel's kibibyte counts divided by 1,000. The signed-out column used `CLAUDE_CONFIG_DIR` and `CODEX_HOME` pointed at empty scratch directories. No credential was read, copied or moved.
 
 ### Behaviour at a memory limit (`memlimit.py`, default run)
 

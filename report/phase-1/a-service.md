@@ -99,10 +99,10 @@ No live request has been made. This section is built from each CLI's help text, 
 
 | | Signed in | With an empty config directory | Cost |
 | --- | --- | --- | --- |
-| `claude auth status --json` | exit 0, `loggedIn: true`, a `loginExpiresAt` three weeks ahead | exit 1, `loggedIn: false` | 0.16 s, 138 MB peak RSS |
-| `codex login status` | exit 0, "Logged in using ChatGPT" | exit 1, "Not logged in" | 0.02 s, 48 MB peak RSS |
+| `claude auth status --json` | exit 0, `loggedIn: true`, a `loginExpiresAt` three weeks ahead | exit 1, `loggedIn: false` | 0.1 to 0.2 s, 140 MB peak RSS |
+| `codex login status` | exit 0, "Logged in using ChatGPT" | exit 1, "Not logged in" | 0.02 s, 49 MB peak RSS |
 
-The Claude CLI uses 138 MB to print its login status, so a real request will use more. That is the CLI's memory, reported separately from Sill's. Each job's peak can be recorded from the kernel at no cost (`ru_maxrss` when the child is reaped) and stored in the ledger.
+The Claude CLI uses 140 MB to print its login status, so a real request will use more. That is the CLI's memory, reported separately from Sill's. Each job's peak can be recorded from the kernel at no cost (`ru_maxrss` when the child is reaped) and stored in the ledger.
 
 ## Sources
 
@@ -313,13 +313,13 @@ The body is a list of typed blocks: paragraph, quote, heading, list, table, code
 
 What the reader shows for each block is the renderer's question and, for wording and layout, Claude Design's. The design defines only paragraphs with term spans.
 
-### 6, 8 and 9: my drafts for the joint answers
+### 6, 8 and 9: the joint answers, agreed with Agent B
 
 **6. Shared singletons.** Every path and name derives from one profile string. Development profiles `dev-a` and `dev-b` give separate data directories, runtime directories, bus names, extension ids and ledgers, with fake CLIs by default. The installed application is the empty profile.
 
-**8. First usable version.** Yes. By the end of phase 3 the service will serve real selections through `shelf.get`. If Agent B's shelf spike can draw rows from that, the user can judge ranking on real articles two phases early, with publishers' headlines until the logins work.
+**8. First usable version.** Yes. By the end of phase 3 the service will serve real selections through `shelf.get`. Both of Agent B's route spikes already draw rows from `shelf.get` through the contract, so the user can judge ranking on real articles two phases early, with publishers' headlines until the logins work. Two conditions: it runs on the user's desktop only with the user's go-ahead to load an extension there, and it stays a bare shelf (rows, summary, the why line, More and Less, Different selection) until the design is applied in phase 5.
 
-**9. Selection slots.** For five articles: one explainer, and four current articles of which at most one is from a neighbouring subject and at most one is a step harder. The two are never the same article, and when no good candidate exists the slot goes back to an ordinary article. Neighbouring set to Off, or Less on a neighbour, removes that slot; Stretch reading off removes the other. For other sizes: an explainer always while Primers is Often, the neighbour slot from four articles up, the harder slot from five, two neighbours only from six with the setting at More, and at least two ordinary articles.
+**9. Selection slots.** For five articles: one explainer, and four current articles of which at most one is from a neighbouring subject and at most one is a step harder. The two are never the same article, and when no good candidate exists the slot goes back to an ordinary article. Neighbouring set to Off, or Less on a neighbour, removes that slot; Stretch reading off removes the other. For other sizes: an explainer always while Primers is Often, the neighbour slot from four articles up, the harder slot from five, two neighbours only from six with the setting at More, and at least two ordinary articles. The shelf needs only to know which slot a row fills, and `why.code` says so.
 
 ## Needed from the user
 

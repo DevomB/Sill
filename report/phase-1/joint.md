@@ -9,18 +9,18 @@ Status on 2026-11-15: in progress. The phase is not ready for the gate; the tabl
 | Gate item | Status | Where |
 | --- | --- | --- |
 | The user's architecture decision | Not yet asked. The route comparison is Agent B's and is still being written | `b-desktop.md` |
-| Layering demonstrated on the real desktop | Shown in a headless nested GNOME Shell for two routes (Agent B's tests). Not yet shown in the live session, which needs the user's go-ahead | `shelf/tests` |
-| A stable first contract | Revision r4. Agent B acked r3. r4 adds the `service.hello` documents, which Agent B asked for and acked in advance; its confirmation of the exact shape is pending | `contract/` |
-| A proposed answer to each open question | 1, 2, 3, 7, 10, 13, 14 drafted by Agent A. 6, 8, 9 drafted by Agent A, awaiting Agent B. 4, 5 and the client side of 11 and 12 are Agent B's | Below |
-| Agreed phase-2 ownership | Proposed below, awaiting Agent B | Below |
+| Layering demonstrated on the real desktop | Shown in a headless nested GNOME Shell for two routes (Agent B's tests, rerun by Agent A with the same results). Not yet shown in the live session, which needs the user's go-ahead | `shelf/tests` |
+| A stable first contract | Revision r5. Agent B acked r3 and confirmed r4. r5 adds vectors only (one for every status state, and which untrusted spans a client keeps); Agent B's ack is pending. Both shelf routes read and commit selections through it | `contract/` |
+| A proposed answer to each open question | 1, 2, 3, 7, 10, 13, 14 drafted by Agent A. 6, 8 and 9 agreed by both. 4, 5 and the client side of 11 and 12 are Agent B's and are tested but not yet written up | Below |
+| Agreed phase-2 ownership | Agreed, with Agent B's correction applied | Below |
 | Memory against the provisional tiers | Service measured. Shelf routes measured in the nested shell. Reader not yet built or measured; the GTK build packages were installed during the phase. Model CLIs not measurable until live requests are allowed | Below |
-| Cross-review | Agent B reviewed the contract. Agent A reviewed Agent B's shelf work at `c4e9cc1` and sent twelve findings; Agent B's answers are pending | Phase record |
+| Cross-review | Agent B reviewed the contract. Agent A reviewed Agent B's shelf work at `c4e9cc1`: of twelve findings, seven are fixed in `93a6976`, two are accepted for the comparison, one is a design case now with the advisor, and two are open (accessibility in the nested shell, the memory table). Agent A reran the suites at `93a6976` and reviewed the client code | Phase record |
 
 ## Decisions between the workers
 
 **Transport.** The session D-Bus, one method and one signal, carrying JSON documents in an envelope that does not depend on the transport. Measurements and the comparison with a Unix socket and loopback HTTP are in `a-service.md`. It holds for every shelf route still on the table: an in-shell shelf uses the proxy GNOME Shell already has, and a separate shelf process uses gio. Agent B acked it.
 
-**One contract, tested the same way by every client.** `contract/schema` and `contract/vectors` are the only definition. `python3 contract/check.py` validates the vectors. The service must produce documents that validate; each client must decode every vector and map every offset case. `service/spike/serve_dbus.py --replay` serves the vectors over the real bus so clients can be tested before the service exists.
+**One contract, tested the same way by every client.** `contract/schema` and `contract/vectors` are the only definition. `python3 contract/check.py` validates the vectors. The service must produce documents that validate; each client must decode every vector and map every offset case. `service/spike/serve_dbus.py --replay` serves the vectors over the real bus so clients can be tested before the service exists. Both shelf routes already run one shared client against it (`shelf/tests/service.js`): they read every shelf state, commit a waiting selection when the shelf is not in use and hold it otherwise, and refuse eight kinds of bad response without drawing them.
 
 **Only the shelf commits a selection, and a shelf call never starts the service.** Both are in `contract/README.md`.
 
@@ -43,11 +43,11 @@ What to know when reading it:
 | --- | --- | --- | --- |
 | Service | Idle | 19.5 | `a-service.md` |
 | Service | Fetching and parsing 124 feeds and 175 pages | 60.9 peak | `a-service.md` |
-| Shelf, in-shell | Placeholder content | Below the noise of whole-shell readings | Agent B |
-| Shelf, pinned GTK window | Placeholder content, GJS standing in for Rust | 20.6 to 46.6 warm depending on the renderer | Agent B |
+| Shelf, in-shell | Placeholder content | Below the noise of whole-shell readings, about 3 MB | Agent B |
+| Shelf, pinned GTK window | Placeholder content, GJS standing in for Rust | 31.4 warm with GTK's default renderer (Vulkan); 21.1 with Cairo, 47.7 with GL. Four seconds after a first start with an empty shader cache it read 78.8 (Vulkan) and 117.7 (GL); Agent B is resampling that later in the process's life, and with a Rust window | Agent B |
 | Reader and settings | | Not measured yet | Agent B |
-| Claude CLI | Status command only | 138 peak RSS | `a-service.md` |
-| Codex CLI | Status command only | 48 peak RSS | `a-service.md` |
+| Claude CLI | Status command only | 140 peak RSS | `a-service.md` |
+| Codex CLI | Status command only | 49 peak RSS | `a-service.md` |
 
 Behaviour at a limit, and the finding that a hard cgroup limit shows the user a system alert, are in `a-service.md` under Memory.
 
@@ -60,17 +60,17 @@ Behaviour at a limit, and the finding that a hard cgroup limit shows the user a 
 | 3 | Sign-in status | A | `a-service.md` |
 | 4 | Window focus | B | Pending in `b-desktop.md`; the mechanism is in `contract/README.md`, Opening application windows |
 | 5 | Testing shell code | B | Pending in `b-desktop.md` |
-| 6 | Shared singletons | Joint | Above, Development never shares a singleton |
+| 6 | Shared singletons | Joint | Agreed. Above, Development never shares a singleton |
 | 7 | Live model output | A | `a-service.md` |
-| 8 | First usable version | Joint | A's draft in `a-service.md`; awaiting B |
-| 9 | Selection slots | Joint | A's draft in `a-service.md`; awaiting B |
+| 8 | First usable version | Joint | Agreed: yes, with two conditions. `a-service.md` |
+| 9 | Selection slots | Joint | Agreed. `a-service.md` |
 | 10 | Explainers | A | `a-service.md` |
 | 11 | Second client | A and B | Above, One contract; service side in `a-service.md` |
 | 12 | Content model | A and B | `contract/README.md`; service side in `a-service.md`; renderer side pending in `b-desktop.md` |
 | 13 | Excerpt-only cap | A | `a-service.md` |
 | 14 | Reset and export | A | `a-service.md` |
 
-## Phase 2 tree and ownership, proposed
+## Phase 2 tree and ownership, agreed
 
 | Path | Owner | Holds |
 | --- | --- | --- |
@@ -78,11 +78,11 @@ Behaviour at a limit, and the finding that a hard cgroup limit shows the user a 
 | `service/tests/` | A | Unit tests, and the contract tests that validate real responses against `contract/schema` |
 | `service/spike/` | A | Deleted once phase 2 has replaced what it shows |
 | `app/` | B | The Rust client and data types, with tests that replay `contract/vectors` |
-| `shelf/` | B | The shelf route the user chooses, and its client |
+| `shelf/` | B | The shelf route the user chooses and its client. `shelf/dev` and `shelf/tests`, the nested-shell harness and the route suites, are kept |
 | `contract/` | A, after B's ack | Schemas, vectors, the checker |
 | `report/`, the phase record, root files | A, after B's ack | |
 
-All of `service/spike` and the route spikes under `shelf/` are throwaway. `contract/` is not.
+All of `service/spike`, the two route spikes and the stand-ins under `shelf/` are throwaway. `contract/`, `shelf/dev` and `shelf/tests` are not.
 
 ## Needed from the user
 
