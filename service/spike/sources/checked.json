@@ -1,0 +1,3958 @@
+{
+ "summary": {
+  "checked_at": "2026-11-15T20:46:49+00:00",
+  "user_agent": "sill-source-check/0.1 (desktop feed reader)",
+  "feeds_checked": 124,
+  "feeds_ok": 90,
+  "pages_fetched": 175,
+  "pages_full": 120,
+  "pages_partial": 26,
+  "pages_none": 29,
+  "elapsed_seconds": 51.3,
+  "workers": 6,
+  "memory": {
+   "peak_pss_mb_sampled_every_50ms": 60.9,
+   "samples": 983,
+   "vmhwm_rss_mb": 77.0,
+   "cgroup_memory_peak_mb": 64.704512
+  }
+ },
+ "feeds": [
+  {
+   "id": "bbc-business",
+   "name": "BBC News",
+   "kind": "news",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://feeds.bbci.co.uk/news/business/rss.xml",
+   "feed_status": 200,
+   "feed_bytes": 42142,
+   "items": 57,
+   "dated_items": 57,
+   "newest_age_hours": 5.8,
+   "items_last_7_days": 40,
+   "items_with_categories": 0,
+   "median_summary_words": 17,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 459,
+     "paragraphs": 20,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 747,
+     "paragraphs": 30,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.4
+  },
+  {
+   "id": "bbc-technology",
+   "name": "BBC News",
+   "kind": "news",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://feeds.bbci.co.uk/news/technology/rss.xml",
+   "feed_status": 200,
+   "feed_bytes": 15346,
+   "items": 21,
+   "dated_items": 21,
+   "newest_age_hours": 5.8,
+   "items_last_7_days": 15,
+   "items_with_categories": 0,
+   "median_summary_words": 15,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 459,
+     "paragraphs": 20,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 526,
+     "paragraphs": 22,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.3
+  },
+  {
+   "id": "npr-economy",
+   "name": "NPR",
+   "kind": "news",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://feeds.npr.org/1017/rss.xml",
+   "feed_status": 200,
+   "feed_bytes": 13557,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 52.5,
+   "items_last_7_days": 7,
+   "items_with_categories": 0,
+   "median_summary_words": 26,
+   "median_feed_content_words": 29,
+   "pages": [
+    {
+     "words": 1160,
+     "paragraphs": 17,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 318,
+     "paragraphs": 11,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 1.0
+  },
+  {
+   "id": "npr-business",
+   "name": "NPR",
+   "kind": "news",
+   "areas": [
+    "finance",
+    "macro"
+   ],
+   "url": "https://feeds.npr.org/1006/rss.xml",
+   "feed_status": 200,
+   "feed_bytes": 12996,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 22.4,
+   "items_last_7_days": 10,
+   "items_with_categories": 0,
+   "median_summary_words": 28,
+   "median_feed_content_words": 29,
+   "pages": [
+    {
+     "words": 156,
+     "paragraphs": 4,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    },
+    {
+     "words": 163,
+     "paragraphs": 4,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 1.3
+  },
+  {
+   "id": "npr-technology",
+   "name": "NPR",
+   "kind": "news",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://feeds.npr.org/1019/rss.xml",
+   "feed_status": 200,
+   "feed_bytes": 11966,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 7.6,
+   "items_last_7_days": 10,
+   "items_with_categories": 0,
+   "median_summary_words": 26,
+   "median_feed_content_words": 26,
+   "pages": [
+    {
+     "words": 65,
+     "paragraphs": 2,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    },
+    {
+     "words": 155,
+     "paragraphs": 4,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 1.0
+  },
+  {
+   "id": "guardian-economics",
+   "name": "The Guardian",
+   "kind": "news",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.theguardian.com/business/economics/rss",
+   "feed_status": 200,
+   "feed_bytes": 71725,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 7.0,
+   "items_last_7_days": 18,
+   "items_with_categories": 20,
+   "median_summary_words": 101,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 996,
+     "paragraphs": 25,
+     "declared_free": true,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1008,
+     "paragraphs": 27,
+     "declared_free": true,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 1.5
+  },
+  {
+   "id": "guardian-business",
+   "name": "The Guardian",
+   "kind": "news",
+   "areas": [
+    "finance",
+    "macro"
+   ],
+   "url": "https://www.theguardian.com/business/rss",
+   "feed_status": 200,
+   "feed_bytes": 68578,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 5.8,
+   "items_last_7_days": 16,
+   "items_with_categories": 20,
+   "median_summary_words": 101,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 2015,
+     "paragraphs": 38,
+     "declared_free": true,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 699,
+     "paragraphs": 21,
+     "declared_free": true,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.9
+  },
+  {
+   "id": "guardian-technology",
+   "name": "The Guardian",
+   "kind": "news",
+   "areas": [
+    "tech"
+   ],
+   "url": "https://www.theguardian.com/technology/rss",
+   "feed_status": 200,
+   "feed_bytes": 132174,
+   "items": 36,
+   "dated_items": 36,
+   "newest_age_hours": 6.8,
+   "items_last_7_days": 31,
+   "items_with_categories": 36,
+   "median_summary_words": 102,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 2015,
+     "paragraphs": 38,
+     "declared_free": true,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 455,
+     "paragraphs": 13,
+     "declared_free": true,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.7
+  },
+  {
+   "id": "guardian-ai",
+   "name": "The Guardian",
+   "kind": "news",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://www.theguardian.com/technology/artificialintelligenceai/rss",
+   "feed_status": 200,
+   "feed_bytes": 74411,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 3.3,
+   "items_last_7_days": 20,
+   "items_with_categories": 20,
+   "median_summary_words": 100,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 455,
+     "paragraphs": 13,
+     "declared_free": true,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 545,
+     "paragraphs": 6,
+     "declared_free": true,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 1.0
+  },
+  {
+   "id": "ap-business",
+   "name": "AP News",
+   "kind": "news",
+   "areas": [
+    "finance",
+    "macro"
+   ],
+   "url": "https://apnews.com/business.rss",
+   "feed_status": 403,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "ap-technology",
+   "name": "AP News",
+   "kind": "news",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://apnews.com/technology.rss",
+   "feed_status": 403,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "reuters-business",
+   "name": "Reuters",
+   "kind": "news",
+   "areas": [
+    "finance",
+    "macro"
+   ],
+   "url": "https://www.reuters.com/business/rss",
+   "feed_status": 401,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "cnbc-economy",
+   "name": "CNBC",
+   "kind": "news",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.cnbc.com/id/20910258/device/rss/rss.html",
+   "feed_status": 200,
+   "feed_bytes": 20269,
+   "items": 30,
+   "dated_items": 30,
+   "newest_age_hours": 47.5,
+   "items_last_7_days": 11,
+   "items_with_categories": 0,
+   "median_summary_words": 22,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 322,
+     "paragraphs": 8,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 609,
+     "paragraphs": 17,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.9
+  },
+  {
+   "id": "cnbc-finance",
+   "name": "CNBC",
+   "kind": "news",
+   "areas": [
+    "finance"
+   ],
+   "url": "https://www.cnbc.com/id/10000664/device/rss/rss.html",
+   "feed_status": 200,
+   "feed_bytes": 20762,
+   "items": 30,
+   "dated_items": 30,
+   "newest_age_hours": 0.8,
+   "items_last_7_days": 16,
+   "items_with_categories": 0,
+   "median_summary_words": 20,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 768,
+     "paragraphs": 16,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1194,
+     "paragraphs": 35,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.5
+  },
+  {
+   "id": "cnbc-technology",
+   "name": "CNBC",
+   "kind": "news",
+   "areas": [
+    "tech"
+   ],
+   "url": "https://www.cnbc.com/id/19854910/device/rss/rss.html",
+   "feed_status": 200,
+   "feed_bytes": 21080,
+   "items": 30,
+   "dated_items": 30,
+   "newest_age_hours": 0.8,
+   "items_last_7_days": 30,
+   "items_with_categories": 0,
+   "median_summary_words": 21,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 586,
+     "paragraphs": 19,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1041,
+     "paragraphs": 24,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.7
+  },
+  {
+   "id": "marketplace",
+   "name": "Marketplace",
+   "kind": "news",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.marketplace.org/feed/",
+   "feed_status": 403,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "pbs-economy",
+   "name": "PBS News",
+   "kind": "news",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.pbs.org/newshour/feeds/rss/economy",
+   "feed_status": 200,
+   "feed_bytes": 38870,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 44.9,
+   "items_last_7_days": 14,
+   "items_with_categories": 20,
+   "median_summary_words": 42,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 901,
+     "paragraphs": 31,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1694,
+     "paragraphs": 42,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 2.5
+  },
+  {
+   "id": "aljazeera-economy",
+   "name": "Al Jazeera",
+   "kind": "news",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.aljazeera.com/xml/rss/all.xml",
+   "feed_status": 200,
+   "feed_bytes": 16908,
+   "items": 25,
+   "dated_items": 25,
+   "newest_age_hours": 0.6,
+   "items_last_7_days": 25,
+   "items_with_categories": 25,
+   "median_summary_words": 18,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 41,
+     "paragraphs": 2,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    },
+    {
+     "words": 436,
+     "paragraphs": 17,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 0.6
+  },
+  {
+   "id": "marketwatch-top",
+   "name": "MarketWatch",
+   "kind": "news",
+   "areas": [
+    "finance"
+   ],
+   "url": "https://feeds.content.dowjones.io/public/rss/mw_topstories",
+   "feed_status": 200,
+   "feed_bytes": 8468,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 0.3,
+   "items_last_7_days": 10,
+   "items_with_categories": 0,
+   "median_summary_words": 16,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 150,
+     "paragraphs": 3,
+     "declared_free": false,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    },
+    {
+     "words": 151,
+     "paragraphs": 3,
+     "declared_free": false,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 0.7
+  },
+  {
+   "id": "yahoo-finance",
+   "name": "Yahoo Finance",
+   "kind": "news",
+   "areas": [
+    "finance"
+   ],
+   "url": "https://finance.yahoo.com/news/rssindex",
+   "feed_status": 404,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "arstechnica",
+   "name": "Ars Technica",
+   "kind": "news",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://feeds.arstechnica.com/arstechnica/index",
+   "feed_status": 200,
+   "feed_bytes": 74598,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 8.6,
+   "items_last_7_days": 20,
+   "items_with_categories": 20,
+   "median_summary_words": 11,
+   "median_feed_content_words": 180,
+   "pages": [
+    {
+     "words": 1396,
+     "paragraphs": 26,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 735,
+     "paragraphs": 13,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 1.6
+  },
+  {
+   "id": "arstechnica-ai",
+   "name": "Ars Technica",
+   "kind": "news",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://arstechnica.com/ai/feed/",
+   "feed_status": 200,
+   "feed_bytes": 81284,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 47.4,
+   "items_last_7_days": 16,
+   "items_with_categories": 20,
+   "median_summary_words": 13,
+   "median_feed_content_words": 188,
+   "pages": [
+    {
+     "words": 496,
+     "paragraphs": 11,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1258,
+     "paragraphs": 19,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 1.8
+  },
+  {
+   "id": "techcrunch-ai",
+   "name": "TechCrunch",
+   "kind": "news",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://techcrunch.com/category/artificial-intelligence/feed/",
+   "feed_status": 200,
+   "feed_bytes": 17734,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 0.4,
+   "items_last_7_days": 20,
+   "items_with_categories": 20,
+   "median_summary_words": 22,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 516,
+     "paragraphs": 17,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1121,
+     "paragraphs": 24,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.3
+  },
+  {
+   "id": "techcrunch",
+   "name": "TechCrunch",
+   "kind": "news",
+   "areas": [
+    "tech"
+   ],
+   "url": "https://techcrunch.com/feed/",
+   "feed_status": 200,
+   "feed_bytes": 17914,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 0.4,
+   "items_last_7_days": 20,
+   "items_with_categories": 20,
+   "median_summary_words": 23,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 516,
+     "paragraphs": 17,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1007,
+     "paragraphs": 28,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.4
+  },
+  {
+   "id": "theregister",
+   "name": "The Register",
+   "kind": "news",
+   "areas": [
+    "tech"
+   ],
+   "url": "https://www.theregister.com/headlines.atom",
+   "feed_status": 200,
+   "feed_bytes": 299023,
+   "items": 50,
+   "dated_items": 50,
+   "newest_age_hours": 11.7,
+   "items_last_7_days": 50,
+   "items_with_categories": 50,
+   "median_summary_words": 14,
+   "median_feed_content_words": 582,
+   "pages": [
+    {
+     "words": 556,
+     "paragraphs": 15,
+     "declared_free": true,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 658,
+     "paragraphs": 20,
+     "declared_free": true,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 1.4
+  },
+  {
+   "id": "ieee-spectrum",
+   "name": "IEEE Spectrum",
+   "kind": "news",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://spectrum.ieee.org/feeds/feed.rss",
+   "feed_status": 200,
+   "feed_bytes": 374478,
+   "items": 30,
+   "dated_items": 30,
+   "newest_age_hours": 49.8,
+   "items_last_7_days": 6,
+   "items_with_categories": 30,
+   "median_summary_words": 1112,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 543,
+     "paragraphs": 16,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 205,
+     "paragraphs": 6,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 2.5
+  },
+  {
+   "id": "ieee-spectrum-ai",
+   "name": "IEEE Spectrum",
+   "kind": "news",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://spectrum.ieee.org/feeds/topic/artificial-intelligence.rss",
+   "feed_status": 200,
+   "feed_bytes": 285877,
+   "items": 30,
+   "dated_items": 30,
+   "newest_age_hours": 49.8,
+   "items_last_7_days": 4,
+   "items_with_categories": 30,
+   "median_summary_words": 1128,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 543,
+     "paragraphs": 16,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1722,
+     "paragraphs": 42,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 1.2
+  },
+  {
+   "id": "mit-tech-review",
+   "name": "MIT Technology Review",
+   "kind": "news",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://www.technologyreview.com/feed/",
+   "feed_status": 200,
+   "feed_bytes": 117800,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 55.6,
+   "items_last_7_days": 10,
+   "items_with_categories": 10,
+   "median_summary_words": 55,
+   "median_feed_content_words": 896,
+   "pages": [
+    {
+     "words": 972,
+     "paragraphs": 36,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1160,
+     "paragraphs": 26,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.3
+  },
+  {
+   "id": "theverge",
+   "name": "The Verge",
+   "kind": "news",
+   "areas": [
+    "tech"
+   ],
+   "url": "https://www.theverge.com/rss/index.xml",
+   "feed_status": 200,
+   "feed_bytes": 32749,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 1.5,
+   "items_last_7_days": 10,
+   "items_with_categories": 10,
+   "median_summary_words": 55,
+   "median_feed_content_words": 122,
+   "pages": [
+    {
+     "words": 214,
+     "paragraphs": 6,
+     "declared_free": false,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    },
+    {
+     "words": 278,
+     "paragraphs": 7,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 0.5
+  },
+  {
+   "id": "quanta",
+   "name": "Quanta Magazine",
+   "kind": "news",
+   "areas": [
+    "tech",
+    "ai",
+    "quant"
+   ],
+   "url": "https://www.quantamagazine.org/feed/",
+   "feed_status": 200,
+   "feed_bytes": 10587,
+   "items": 5,
+   "dated_items": 5,
+   "newest_age_hours": 73.1,
+   "items_last_7_days": 5,
+   "items_with_categories": 5,
+   "median_summary_words": 42,
+   "median_feed_content_words": 63,
+   "pages": [
+    {
+     "words": 8930,
+     "paragraphs": 158,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 8,
+     "paragraphs": 1,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "none"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 0.4
+  },
+  {
+   "id": "404media",
+   "name": "404 Media",
+   "kind": "news",
+   "areas": [
+    "tech"
+   ],
+   "url": "https://www.404media.co/rss/",
+   "feed_status": 200,
+   "feed_bytes": 130483,
+   "items": 15,
+   "dated_items": 15,
+   "newest_age_hours": 7.8,
+   "items_last_7_days": 13,
+   "items_with_categories": 15,
+   "median_summary_words": 12,
+   "median_feed_content_words": 642,
+   "pages": [
+    {
+     "words": 2748,
+     "paragraphs": 28,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1243,
+     "paragraphs": 29,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.3
+  },
+  {
+   "id": "fed-press",
+   "name": "Federal Reserve Board",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.federalreserve.gov/feeds/press_all.xml",
+   "feed_status": 200,
+   "feed_bytes": 14607,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 47.5,
+   "items_last_7_days": 5,
+   "items_with_categories": 20,
+   "median_summary_words": 13,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 294,
+     "paragraphs": 10,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 343,
+     "paragraphs": 8,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.5
+  },
+  {
+   "id": "fed-speeches",
+   "name": "Federal Reserve Board",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.federalreserve.gov/feeds/speeches.xml",
+   "feed_status": 200,
+   "feed_bytes": 9569,
+   "items": 15,
+   "dated_items": 15,
+   "newest_age_hours": 44.8,
+   "items_last_7_days": 4,
+   "items_with_categories": 15,
+   "median_summary_words": 13,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 3746,
+     "paragraphs": 52,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 4189,
+     "paragraphs": 61,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.5
+  },
+  {
+   "id": "ecb-press",
+   "name": "European Central Bank",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.ecb.europa.eu/rss/press.html",
+   "feed_status": 200,
+   "feed_bytes": 5898,
+   "items": 15,
+   "dated_items": 15,
+   "newest_age_hours": 61.4,
+   "items_last_7_days": 3,
+   "items_with_categories": 0,
+   "median_summary_words": 0,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 4620,
+     "paragraphs": 142,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 6489,
+     "paragraphs": 92,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 2.6
+  },
+  {
+   "id": "boe-news",
+   "name": "Bank of England",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.bankofengland.co.uk/rss/news",
+   "feed_status": 200,
+   "feed_bytes": 25965,
+   "items": 50,
+   "dated_items": 50,
+   "newest_age_hours": 59.8,
+   "items_last_7_days": 2,
+   "items_with_categories": 0,
+   "median_summary_words": 23,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 1318,
+     "paragraphs": 24,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 54,
+     "paragraphs": 1,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 1.3
+  },
+  {
+   "id": "boe-speeches",
+   "name": "Bank of England",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.bankofengland.co.uk/rss/speeches",
+   "feed_status": 200,
+   "feed_bytes": 22024,
+   "items": 50,
+   "dated_items": 50,
+   "newest_age_hours": 105.3,
+   "items_last_7_days": 4,
+   "items_with_categories": 0,
+   "median_summary_words": 8,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 5534,
+     "paragraphs": 131,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1974,
+     "paragraphs": 36,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 2.1
+  },
+  {
+   "id": "bis-press",
+   "name": "Bank for International Settlements",
+   "kind": "primary",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.bis.org/doclist/all_pressrels.rss",
+   "feed_status": 200,
+   "feed_bytes": 2311,
+   "items": 1,
+   "dated_items": 1,
+   "newest_age_hours": 140.8,
+   "items_last_7_days": 1,
+   "items_with_categories": 0,
+   "median_summary_words": 63,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 216,
+     "paragraphs": 7,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 1.5
+  },
+  {
+   "id": "bis-speeches",
+   "name": "Bank for International Settlements",
+   "kind": "primary",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.bis.org/doclist/cbspeeches.rss",
+   "feed_status": 200,
+   "feed_bytes": 65649,
+   "items": 50,
+   "dated_items": 50,
+   "newest_age_hours": 92.8,
+   "items_last_7_days": 29,
+   "items_with_categories": 0,
+   "median_summary_words": 28,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 306,
+     "paragraphs": 6,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 366,
+     "paragraphs": 2,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 2.2
+  },
+  {
+   "id": "imf-news",
+   "name": "International Monetary Fund",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.imf.org/en/News/RSS?Language=ENG",
+   "feed_status": 403,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "bls-latest",
+   "name": "US Bureau of Labor Statistics",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.bls.gov/feed/bls_latest.rss",
+   "feed_status": 200,
+   "feed_bytes": 5331,
+   "items": 1,
+   "dated_items": 1,
+   "newest_age_hours": 53.8,
+   "items_last_7_days": 1,
+   "items_with_categories": 0,
+   "median_summary_words": 121,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    }
+   ],
+   "direct_access": "none",
+   "result": "ok",
+   "seconds": 0.5
+  },
+  {
+   "id": "bea-news",
+   "name": "US Bureau of Economic Analysis",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://apps.bea.gov/rss/rss.xml",
+   "feed_status": 200,
+   "feed_bytes": 90464,
+   "items": 49,
+   "dated_items": 49,
+   "newest_age_hours": 271.3,
+   "items_last_7_days": 0,
+   "items_with_categories": 0,
+   "median_summary_words": 73,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 5653,
+     "paragraphs": 96,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 523,
+     "paragraphs": 13,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 1.4
+  },
+  {
+   "id": "treasury-press",
+   "name": "US Treasury",
+   "kind": "primary",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://home.treasury.gov/news/press-releases/feed",
+   "feed_status": 404,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "sec-press",
+   "name": "US Securities and Exchange Commission",
+   "kind": "primary",
+   "areas": [
+    "finance"
+   ],
+   "url": "https://www.sec.gov/news/pressreleases.rss",
+   "feed_status": 200,
+   "feed_bytes": 18540,
+   "items": 25,
+   "dated_items": 25,
+   "newest_age_hours": 51.8,
+   "items_last_7_days": 2,
+   "items_with_categories": 0,
+   "median_summary_words": 36,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    },
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    }
+   ],
+   "direct_access": "none",
+   "result": "ok",
+   "seconds": 0.3
+  },
+  {
+   "id": "cbo",
+   "name": "Congressional Budget Office",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.cbo.gov/publications/all/rss.xml",
+   "feed_status": 200,
+   "feed_bytes": 14878,
+   "items": 30,
+   "dated_items": 30,
+   "newest_age_hours": 49.5,
+   "items_last_7_days": 5,
+   "items_with_categories": 0,
+   "median_summary_words": 16,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    },
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    }
+   ],
+   "direct_access": "none",
+   "result": "ok",
+   "seconds": 0.3
+  },
+  {
+   "id": "ftc-press",
+   "name": "US Federal Trade Commission",
+   "kind": "primary",
+   "areas": [
+    "tech"
+   ],
+   "url": "https://www.ftc.gov/feeds/press-release.xml",
+   "feed_status": 404,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "nist-news",
+   "name": "NIST",
+   "kind": "primary",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://www.nist.gov/news-events/news/rss.xml",
+   "feed_status": 200,
+   "feed_bytes": 24309,
+   "items": 40,
+   "dated_items": 40,
+   "newest_age_hours": 320.8,
+   "items_last_7_days": 0,
+   "items_with_categories": 0,
+   "median_summary_words": 19,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 725,
+     "paragraphs": 14,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 728,
+     "paragraphs": 15,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.2
+  },
+  {
+   "id": "gao-reports",
+   "name": "US Government Accountability Office",
+   "kind": "primary",
+   "areas": [
+    "tech",
+    "macro"
+   ],
+   "url": "https://www.gao.gov/rss/reports.xml",
+   "feed_status": 200,
+   "feed_bytes": 100762,
+   "items": 25,
+   "dated_items": 25,
+   "newest_age_hours": 56.7,
+   "items_last_7_days": 18,
+   "items_with_categories": 0,
+   "median_summary_words": 535,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    },
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    }
+   ],
+   "direct_access": "none",
+   "result": "ok",
+   "seconds": 0.2
+  },
+  {
+   "id": "openai-news",
+   "name": "OpenAI",
+   "kind": "primary",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://openai.com/news/rss.xml",
+   "feed_status": 200,
+   "feed_bytes": 844247,
+   "items": 1387,
+   "dated_items": 1387,
+   "newest_age_hours": 53.8,
+   "items_last_7_days": 19,
+   "items_with_categories": 1225,
+   "median_summary_words": 21,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    },
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    }
+   ],
+   "direct_access": "none",
+   "result": "ok",
+   "seconds": 0.3
+  },
+  {
+   "id": "anthropic-news",
+   "name": "Anthropic",
+   "kind": "primary",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://www.anthropic.com/rss.xml",
+   "feed_status": 404,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "deepmind-blog",
+   "name": "Google DeepMind",
+   "kind": "primary",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://deepmind.google/blog/rss.xml",
+   "feed_status": 200,
+   "feed_bytes": 68852,
+   "items": 100,
+   "dated_items": 100,
+   "newest_age_hours": 74.8,
+   "items_last_7_days": 6,
+   "items_with_categories": 0,
+   "median_summary_words": 13,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 979,
+     "paragraphs": 25,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1271,
+     "paragraphs": 24,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 1.7
+  },
+  {
+   "id": "google-research",
+   "name": "Google Research",
+   "kind": "primary",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://research.google/blog/rss/",
+   "feed_status": 200,
+   "feed_bytes": 78700,
+   "items": 100,
+   "dated_items": 100,
+   "newest_age_hours": 48.0,
+   "items_last_7_days": 3,
+   "items_with_categories": 99,
+   "median_summary_words": 2,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 2911,
+     "paragraphs": 31,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1209,
+     "paragraphs": 24,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 1.0
+  },
+  {
+   "id": "microsoft-research",
+   "name": "Microsoft Research",
+   "kind": "primary",
+   "areas": [
+    "ai",
+    "tech"
+   ],
+   "url": "https://www.microsoft.com/en-us/research/feed/",
+   "feed_status": 200,
+   "feed_bytes": 382684,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 71.2,
+   "items_last_7_days": 2,
+   "items_with_categories": 10,
+   "median_summary_words": 49,
+   "median_feed_content_words": 1555,
+   "pages": [
+    {
+     "words": 836,
+     "paragraphs": 35,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 723,
+     "paragraphs": 17,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 9.2
+  },
+  {
+   "id": "fed-notes",
+   "name": "Federal Reserve Board, FEDS Notes",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.federalreserve.gov/feeds/feds_notes.xml",
+   "feed_status": 200,
+   "feed_bytes": 21362,
+   "items": 15,
+   "dated_items": 15,
+   "newest_age_hours": 147.3,
+   "items_last_7_days": 4,
+   "items_with_categories": 15,
+   "median_summary_words": 65,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 3680,
+     "paragraphs": 50,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 5428,
+     "paragraphs": 86,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.7
+  },
+  {
+   "id": "nyfed-liberty",
+   "name": "New York Fed, Liberty Street Economics",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://libertystreeteconomics.newyorkfed.org/feed/",
+   "feed_status": 200,
+   "feed_bytes": 2947737,
+   "items": 100,
+   "dated_items": 100,
+   "newest_age_hours": 79.4,
+   "items_last_7_days": 3,
+   "items_with_categories": 99,
+   "median_summary_words": 117,
+   "median_feed_content_words": 1790,
+   "pages": [
+    {
+     "words": 1780,
+     "paragraphs": 36,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1622,
+     "paragraphs": 40,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 2.5
+  },
+  {
+   "id": "frbsf-letter",
+   "name": "San Francisco Fed, Economic Letter",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.frbsf.org/research-and-insights/publications/economic-letter/feed/",
+   "feed_status": 404,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "stlouisfed-economy",
+   "name": "St. Louis Fed, On the Economy",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.stlouisfed.org/rss/page%20resources/publications/blog-entries",
+   "feed_status": 0,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "bankunderground",
+   "name": "Bank of England, Bank Underground",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://bankunderground.co.uk/feed/",
+   "feed_status": 200,
+   "feed_bytes": 226292,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 78.8,
+   "items_last_7_days": 3,
+   "items_with_categories": 10,
+   "median_summary_words": 67,
+   "median_feed_content_words": 1694,
+   "pages": [
+    {
+     "words": 1553,
+     "paragraphs": 28,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1488,
+     "paragraphs": 24,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 1.1
+  },
+  {
+   "id": "ecb-blog",
+   "name": "European Central Bank, The ECB Blog",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.ecb.europa.eu/rss/blog.html",
+   "feed_status": 200,
+   "feed_bytes": 5784,
+   "items": 15,
+   "dated_items": 15,
+   "newest_age_hours": 82.8,
+   "items_last_7_days": 2,
+   "items_with_categories": 0,
+   "median_summary_words": 0,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 1392,
+     "paragraphs": 34,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1875,
+     "paragraphs": 38,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 2.2
+  },
+  {
+   "id": "imf-blog",
+   "name": "IMF Blog",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.imf.org/en/Blogs/rss",
+   "feed_status": 403,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "bis-research",
+   "name": "BIS research",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance",
+    "quant"
+   ],
+   "url": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+   "feed_status": 200,
+   "feed_bytes": 45779,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 68.8,
+   "items_last_7_days": 5,
+   "items_with_categories": 0,
+   "median_summary_words": 41,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 416,
+     "paragraphs": 4,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 147,
+     "paragraphs": 1,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 1.9
+  },
+  {
+   "id": "voxeu",
+   "name": "CEPR VoxEU",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://cepr.org/rss/vox-content",
+   "feed_status": 200,
+   "feed_bytes": 64988,
+   "items": 50,
+   "dated_items": 50,
+   "newest_age_hours": 20.8,
+   "items_last_7_days": 15,
+   "items_with_categories": 0,
+   "median_summary_words": 95,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    },
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    }
+   ],
+   "direct_access": "none",
+   "result": "ok",
+   "seconds": 0.2
+  },
+  {
+   "id": "brookings",
+   "name": "Brookings",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "tech"
+   ],
+   "url": "https://www.brookings.edu/feed/",
+   "feed_status": 200,
+   "feed_bytes": 175150,
+   "result": "feed not parseable (ParseError)"
+  },
+  {
+   "id": "piie",
+   "name": "Peterson Institute for International Economics",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.piie.com/rss/update.xml",
+   "feed_status": 200,
+   "feed_bytes": 11518,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": -573.2,
+   "items_last_7_days": 10,
+   "items_with_categories": 0,
+   "median_summary_words": 90,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 175,
+     "paragraphs": 4,
+     "declared_free": true,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    },
+    {
+     "words": 121,
+     "paragraphs": 2,
+     "declared_free": true,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 0.5
+  },
+  {
+   "id": "bruegel",
+   "name": "Bruegel",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.bruegel.org/rss.xml",
+   "feed_status": 200,
+   "feed_bytes": 9336,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 2123.0,
+   "items_last_7_days": 0,
+   "items_with_categories": 0,
+   "median_summary_words": 17,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 1923,
+     "paragraphs": 50,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1923,
+     "paragraphs": 50,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 1.9
+  },
+  {
+   "id": "nber-new",
+   "name": "NBER working papers",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.nber.org/rss/new.xml",
+   "feed_status": 200,
+   "feed_bytes": 31646,
+   "items": 21,
+   "dated_items": 0,
+   "newest_age_hours": null,
+   "items_last_7_days": 0,
+   "items_with_categories": 0,
+   "median_summary_words": 153,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 535,
+     "paragraphs": 4,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 175,
+     "paragraphs": 3,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 0.8
+  },
+  {
+   "id": "arxiv-qfin",
+   "name": "arXiv, quantitative finance",
+   "kind": "research",
+   "areas": [
+    "quant"
+   ],
+   "url": "https://rss.arxiv.org/rss/q-fin",
+   "feed_status": 200,
+   "feed_bytes": 892,
+   "result": "feed has no items"
+  },
+  {
+   "id": "arxiv-cs-ai",
+   "name": "arXiv, artificial intelligence",
+   "kind": "research",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://rss.arxiv.org/rss/cs.AI",
+   "feed_status": 200,
+   "feed_bytes": 892,
+   "result": "feed has no items"
+  },
+  {
+   "id": "arxiv-econ",
+   "name": "arXiv, economics",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "quant"
+   ],
+   "url": "https://rss.arxiv.org/rss/econ",
+   "feed_status": 200,
+   "feed_bytes": 888,
+   "result": "feed has no items"
+  },
+  {
+   "id": "stanford-hai",
+   "name": "Stanford HAI",
+   "kind": "research",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://hai.stanford.edu/news/rss.xml",
+   "feed_status": 200,
+   "feed_bytes": 76544,
+   "result": "feed not parseable (ParseError)"
+  },
+  {
+   "id": "cfa-enterprising",
+   "name": "CFA Institute, Enterprising Investor",
+   "kind": "research",
+   "areas": [
+    "finance",
+    "quant"
+   ],
+   "url": "https://blogs.cfainstitute.org/investor/feed/",
+   "feed_status": 200,
+   "feed_bytes": 85801,
+   "result": "feed not parseable (ParseError)"
+  },
+  {
+   "id": "aqr-insights",
+   "name": "AQR research",
+   "kind": "research",
+   "areas": [
+    "quant"
+   ],
+   "url": "https://www.aqr.com/Insights/Research/rss",
+   "feed_status": 200,
+   "feed_bytes": 50617,
+   "result": "feed not parseable (ParseError)"
+  },
+  {
+   "id": "project-syndicate",
+   "name": "Project Syndicate",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.project-syndicate.org/rss",
+   "feed_status": 200,
+   "feed_bytes": 33148,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 55.2,
+   "items_last_7_days": 20,
+   "items_with_categories": 0,
+   "median_summary_words": 46,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 123,
+     "paragraphs": 3,
+     "declared_free": true,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    },
+    {
+     "words": 116,
+     "paragraphs": 3,
+     "declared_free": true,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 1.9
+  },
+  {
+   "id": "conversation-economy",
+   "name": "The Conversation",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://theconversation.com/us/business/articles.atom",
+   "feed_status": 200,
+   "feed_bytes": 423506,
+   "items": 25,
+   "dated_items": 25,
+   "newest_age_hours": 55.1,
+   "items_last_7_days": 8,
+   "items_with_categories": 0,
+   "median_summary_words": 21,
+   "median_feed_content_words": 1203,
+   "pages": [
+    {
+     "words": 1120,
+     "paragraphs": 29,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1094,
+     "paragraphs": 31,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.3
+  },
+  {
+   "id": "conversation-tech",
+   "name": "The Conversation",
+   "kind": "research",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://theconversation.com/us/technology/articles.atom",
+   "feed_status": 200,
+   "feed_bytes": 409828,
+   "items": 25,
+   "dated_items": 25,
+   "newest_age_hours": 49.0,
+   "items_last_7_days": 7,
+   "items_with_categories": 0,
+   "median_summary_words": 22,
+   "median_feed_content_words": 1119,
+   "pages": [
+    {
+     "words": 742,
+     "paragraphs": 16,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1094,
+     "paragraphs": 31,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.3
+  },
+  {
+   "id": "brookings-articles",
+   "name": "Brookings",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.brookings.edu/articles/feed/",
+   "feed_status": 200,
+   "feed_bytes": 140039,
+   "result": "feed not parseable (ParseError)"
+  },
+  {
+   "id": "frbsf-all",
+   "name": "San Francisco Fed",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.frbsf.org/feed/",
+   "feed_status": 200,
+   "feed_bytes": 144362,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 939.8,
+   "items_last_7_days": 0,
+   "items_with_categories": 10,
+   "median_summary_words": 28,
+   "median_feed_content_words": 837,
+   "pages": [
+    {
+     "words": 708,
+     "paragraphs": 12,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 856,
+     "paragraphs": 24,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.8
+  },
+  {
+   "id": "atlfed-macroblog",
+   "name": "Atlanta Fed",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.atlantafed.org/rss/macroblog",
+   "feed_status": 200,
+   "feed_bytes": 7745,
+   "items": 15,
+   "dated_items": 15,
+   "newest_age_hours": 317.8,
+   "items_last_7_days": 0,
+   "items_with_categories": 0,
+   "median_summary_words": 19,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 543,
+     "paragraphs": 8,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1077,
+     "paragraphs": 12,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 1.8
+  },
+  {
+   "id": "chifed-letter",
+   "name": "Chicago Fed Letter",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.chicagofed.org/rss/chicago-fed-letter",
+   "feed_status": 404,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "clevfed-commentary",
+   "name": "Cleveland Fed, Economic Commentary",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.clevelandfed.org/rss/economic-commentary",
+   "feed_status": 200,
+   "feed_bytes": 181009,
+   "result": "feed not parseable (ParseError)"
+  },
+  {
+   "id": "richfed-brief",
+   "name": "Richmond Fed, Economic Brief",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.richmondfed.org/rss/feeds/economic_brief",
+   "feed_status": 404,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "kcfed-bulletin",
+   "name": "Kansas City Fed, Economic Bulletin",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.kansascityfed.org/rss/economic-bulletin/",
+   "feed_status": 0,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "dallasfed-economics",
+   "name": "Dallas Fed Economics",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.dallasfed.org/rss/dfe.xml",
+   "feed_status": 404,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "nyfed-staff-reports",
+   "name": "New York Fed, Staff Reports",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance",
+    "quant"
+   ],
+   "url": "https://www.newyorkfed.org/medialibrary/media/research/staff_reports/sr.rss",
+   "feed_status": 200,
+   "feed_bytes": 101164,
+   "result": "feed not parseable (ParseError)"
+  },
+  {
+   "id": "worldbank-blogs",
+   "name": "World Bank Blogs",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://blogs.worldbank.org/en/rss.xml",
+   "feed_status": 404,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "oecd-ecoscope",
+   "name": "OECD Ecoscope",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://oecdecoscope.blog/feed/",
+   "feed_status": 200,
+   "feed_bytes": 139108,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 59.7,
+   "items_last_7_days": 1,
+   "items_with_categories": 10,
+   "median_summary_words": 69,
+   "median_feed_content_words": 1190,
+   "pages": [
+    {
+     "words": 1194,
+     "paragraphs": 22,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1137,
+     "paragraphs": 14,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.2
+  },
+  {
+   "id": "rba-media",
+   "name": "Reserve Bank of Australia",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.rba.gov.au/rss/rss-cb-media-releases.xml",
+   "feed_status": 200,
+   "feed_bytes": 2205,
+   "items": 1,
+   "dated_items": 1,
+   "newest_age_hours": 237.0,
+   "items_last_7_days": 0,
+   "items_with_categories": 0,
+   "median_summary_words": 28,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 107,
+     "paragraphs": 5,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 0.6
+  },
+  {
+   "id": "rba-speeches",
+   "name": "Reserve Bank of Australia",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.rba.gov.au/rss/rss-cb-speeches.xml",
+   "feed_status": 200,
+   "feed_bytes": 2830,
+   "items": 1,
+   "dated_items": 1,
+   "newest_age_hours": 166.3,
+   "items_last_7_days": 1,
+   "items_with_categories": 0,
+   "median_summary_words": 13,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 404,
+     "is_pdf": false,
+     "access": "none"
+    }
+   ],
+   "direct_access": "none",
+   "result": "ok",
+   "seconds": 0.6
+  },
+  {
+   "id": "rba-bulletin",
+   "name": "Reserve Bank of Australia, Bulletin",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.rba.gov.au/rss/rss-cb-bulletin.xml",
+   "feed_status": 200,
+   "feed_bytes": 5488,
+   "items": 2,
+   "dated_items": 2,
+   "newest_age_hours": 1939.3,
+   "items_last_7_days": 0,
+   "items_with_categories": 0,
+   "median_summary_words": 110,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 3880,
+     "paragraphs": 59,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 3554,
+     "paragraphs": 51,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.8
+  },
+  {
+   "id": "boc-press",
+   "name": "Bank of Canada",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.bankofcanada.ca/content_type/press-releases/feed/",
+   "feed_status": 200,
+   "feed_bytes": 12178,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 244.8,
+   "items_last_7_days": 0,
+   "items_with_categories": 0,
+   "median_summary_words": 31,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 697,
+     "paragraphs": 10,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 843,
+     "paragraphs": 16,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.2
+  },
+  {
+   "id": "boc-notes",
+   "name": "Bank of Canada, Staff Analytical Notes",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.bankofcanada.ca/content_type/staff-analytical-notes/feed/",
+   "feed_status": 200,
+   "feed_bytes": 12673,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 8123.8,
+   "items_last_7_days": 0,
+   "items_with_categories": 0,
+   "median_summary_words": 53,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 89,
+     "paragraphs": 2,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    },
+    {
+     "words": 65,
+     "paragraphs": 2,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "none"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 0.3
+  },
+  {
+   "id": "bis-working-papers",
+   "name": "BIS Working Papers",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance",
+    "quant"
+   ],
+   "url": "https://www.bis.org/doclist/wppubls.rss",
+   "feed_status": 200,
+   "feed_bytes": 59441,
+   "items": 25,
+   "dated_items": 25,
+   "newest_age_hours": 68.8,
+   "items_last_7_days": 4,
+   "items_with_categories": 0,
+   "median_summary_words": 51,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 416,
+     "paragraphs": 4,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 454,
+     "paragraphs": 4,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 4.9
+  },
+  {
+   "id": "bis-bulletins",
+   "name": "BIS Bulletin",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.bis.org/doclist/bisbull.rss",
+   "feed_status": 404,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "bis-quarterly",
+   "name": "BIS Quarterly Review",
+   "kind": "research",
+   "areas": [
+    "finance",
+    "quant"
+   ],
+   "url": "https://www.bis.org/doclist/qtrpdf.rss",
+   "feed_status": 404,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "ofr",
+   "name": "US Office of Financial Research",
+   "kind": "research",
+   "areas": [
+    "finance",
+    "quant"
+   ],
+   "url": "https://www.financialresearch.gov/feed/",
+   "feed_status": 404,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "cftc-press",
+   "name": "US Commodity Futures Trading Commission",
+   "kind": "primary",
+   "areas": [
+    "finance"
+   ],
+   "url": "https://www.cftc.gov/RSS/RSSGP/rssgp.xml",
+   "feed_status": 200,
+   "feed_bytes": 4469,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 47.8,
+   "items_last_7_days": 2,
+   "items_with_categories": 0,
+   "median_summary_words": 0,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 185,
+     "paragraphs": 4,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    },
+    {
+     "words": 194,
+     "paragraphs": 4,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 0.2
+  },
+  {
+   "id": "eu-commission-press",
+   "name": "European Commission",
+   "kind": "primary",
+   "areas": [
+    "macro",
+    "tech"
+   ],
+   "url": "https://ec.europa.eu/commission/presscorner/api/rss?language=en",
+   "feed_status": 200,
+   "feed_bytes": 7355,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 53.3,
+   "items_last_7_days": 10,
+   "items_with_categories": 10,
+   "median_summary_words": 34,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "none"
+    },
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "none"
+    }
+   ],
+   "direct_access": "none",
+   "result": "ok",
+   "seconds": 2.3
+  },
+  {
+   "id": "twosigma",
+   "name": "Two Sigma",
+   "kind": "research",
+   "areas": [
+    "quant"
+   ],
+   "url": "https://www.twosigma.com/feed/",
+   "feed_status": 200,
+   "feed_bytes": 821,
+   "result": "feed has no items"
+  },
+  {
+   "id": "alphaarchitect",
+   "name": "Alpha Architect",
+   "kind": "research",
+   "areas": [
+    "quant"
+   ],
+   "url": "https://alphaarchitect.com/feed/",
+   "feed_status": 200,
+   "feed_bytes": 109876,
+   "items": 5,
+   "dated_items": 5,
+   "newest_age_hours": 53.3,
+   "items_last_7_days": 2,
+   "items_with_categories": 5,
+   "median_summary_words": 58,
+   "median_feed_content_words": 1512,
+   "pages": [
+    {
+     "words": 2252,
+     "paragraphs": 64,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1282,
+     "paragraphs": 35,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.5
+  },
+  {
+   "id": "cfa-rpc",
+   "name": "CFA Institute, Enterprising Investor",
+   "kind": "research",
+   "areas": [
+    "finance",
+    "quant"
+   ],
+   "url": "https://rpc.cfainstitute.org/blogs/enterprising-investor/rss",
+   "feed_status": 404,
+   "feed_bytes": 0,
+   "result": "feed unavailable"
+  },
+  {
+   "id": "msci-research",
+   "name": "MSCI Research",
+   "kind": "research",
+   "areas": [
+    "quant",
+    "finance"
+   ],
+   "url": "https://www.msci.com/rss/research",
+   "feed_status": 200,
+   "feed_bytes": 332195,
+   "result": "feed has no items"
+  },
+  {
+   "id": "arxiv-qfin-atom",
+   "name": "arXiv, quantitative finance",
+   "kind": "research",
+   "areas": [
+    "quant"
+   ],
+   "url": "https://export.arxiv.org/api/query?search_query=cat:q-fin.*&sortBy=submittedDate&sortOrder=descending&max_results=20",
+   "feed_status": 200,
+   "feed_bytes": 41673,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 74.2,
+   "items_last_7_days": 20,
+   "items_with_categories": 20,
+   "median_summary_words": 174,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 72,
+     "paragraphs": 3,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "none"
+    },
+    {
+     "words": 72,
+     "paragraphs": 3,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "none"
+    }
+   ],
+   "direct_access": "none",
+   "result": "ok",
+   "seconds": 0.2
+  },
+  {
+   "id": "arxiv-stat-ml-atom",
+   "name": "arXiv, machine learning",
+   "kind": "research",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://export.arxiv.org/api/query?search_query=cat:cs.LG&sortBy=submittedDate&sortOrder=descending&max_results=20",
+   "feed_status": 200,
+   "feed_bytes": 48421,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 73.8,
+   "items_last_7_days": 20,
+   "items_with_categories": 20,
+   "median_summary_words": 192,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 72,
+     "paragraphs": 3,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "none"
+    },
+    {
+     "words": 72,
+     "paragraphs": 3,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "none"
+    }
+   ],
+   "direct_access": "none",
+   "result": "ok",
+   "seconds": 0.3
+  },
+  {
+   "id": "huggingface-blog",
+   "name": "Hugging Face",
+   "kind": "primary",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://huggingface.co/blog/feed.xml",
+   "feed_status": 200,
+   "feed_bytes": 268102,
+   "items": 907,
+   "dated_items": 907,
+   "newest_age_hours": 50.8,
+   "items_last_7_days": 10,
+   "items_with_categories": 0,
+   "median_summary_words": 0,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 1187,
+     "paragraphs": 32,
+     "declared_free": true,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1184,
+     "paragraphs": 19,
+     "declared_free": true,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.5
+  },
+  {
+   "id": "apple-ml",
+   "name": "Apple Machine Learning Research",
+   "kind": "research",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://machinelearning.apple.com/rss.xml",
+   "feed_status": 200,
+   "feed_bytes": 9999,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 92.8,
+   "items_last_7_days": 4,
+   "items_with_categories": 0,
+   "median_summary_words": 85,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 460,
+     "paragraphs": 10,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 415,
+     "paragraphs": 11,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.4
+  },
+  {
+   "id": "bair-blog",
+   "name": "Berkeley AI Research",
+   "kind": "research",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://bair.berkeley.edu/blog/feed.xml",
+   "feed_status": 200,
+   "feed_bytes": 357091,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 155.8,
+   "items_last_7_days": 1,
+   "items_with_categories": 0,
+   "median_summary_words": 2673,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 1419,
+     "paragraphs": 67,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1927,
+     "paragraphs": 37,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.6
+  },
+  {
+   "id": "mit-news-ai",
+   "name": "MIT News",
+   "kind": "research",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://news.mit.edu/rss/topic/artificial-intelligence2",
+   "feed_status": 200,
+   "feed_bytes": 542393,
+   "items": 50,
+   "dated_items": 50,
+   "newest_age_hours": 63.8,
+   "items_last_7_days": 7,
+   "items_with_categories": 50,
+   "median_summary_words": 23,
+   "median_feed_content_words": 1097,
+   "pages": [
+    {
+     "words": 958,
+     "paragraphs": 25,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 965,
+     "paragraphs": 19,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.6
+  },
+  {
+   "id": "meta-engineering",
+   "name": "Meta Engineering",
+   "kind": "primary",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://engineering.fb.com/feed/",
+   "feed_status": 200,
+   "feed_bytes": 244595,
+   "items": 9,
+   "dated_items": 9,
+   "newest_age_hours": 51.8,
+   "items_last_7_days": 5,
+   "items_with_categories": 9,
+   "median_summary_words": 75,
+   "median_feed_content_words": 2008,
+   "pages": [
+    {
+     "words": 976,
+     "paragraphs": 23,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1698,
+     "paragraphs": 26,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.2
+  },
+  {
+   "id": "aws-ml-blog",
+   "name": "AWS Machine Learning Blog",
+   "kind": "primary",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://aws.amazon.com/blogs/machine-learning/feed/",
+   "feed_status": 200,
+   "feed_bytes": 717242,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 45.4,
+   "items_last_7_days": 20,
+   "items_with_categories": 20,
+   "median_summary_words": 49,
+   "median_feed_content_words": 3139,
+   "pages": [
+    {
+     "words": 2226,
+     "paragraphs": 60,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 2782,
+     "paragraphs": 52,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 1.2
+  },
+  {
+   "id": "nvidia-blog",
+   "name": "NVIDIA",
+   "kind": "primary",
+   "areas": [
+    "ai",
+    "tech"
+   ],
+   "url": "https://blogs.nvidia.com/feed/",
+   "feed_status": 200,
+   "feed_bytes": 234022,
+   "items": 18,
+   "dated_items": 18,
+   "newest_age_hours": 55.8,
+   "items_last_7_days": 10,
+   "items_with_categories": 18,
+   "median_summary_words": 55,
+   "median_feed_content_words": 754,
+   "pages": [
+    {
+     "words": 506,
+     "paragraphs": 14,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 640,
+     "paragraphs": 19,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.8
+  },
+  {
+   "id": "wired",
+   "name": "Wired",
+   "kind": "news",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://www.wired.com/feed/rss",
+   "feed_status": 200,
+   "feed_bytes": 43893,
+   "items": 50,
+   "dated_items": 50,
+   "newest_age_hours": 8.8,
+   "items_last_7_days": 50,
+   "items_with_categories": 50,
+   "median_summary_words": 19,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 3612,
+     "paragraphs": 42,
+     "declared_free": true,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 672,
+     "paragraphs": 12,
+     "declared_free": true,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 1.0
+  },
+  {
+   "id": "axios",
+   "name": "Axios",
+   "kind": "news",
+   "areas": [
+    "macro",
+    "tech"
+   ],
+   "url": "https://api.axios.com/feed/",
+   "feed_status": 200,
+   "feed_bytes": 1118417,
+   "items": 100,
+   "dated_items": 100,
+   "newest_age_hours": 3.3,
+   "items_last_7_days": 100,
+   "items_with_categories": 100,
+   "median_summary_words": 556,
+   "median_feed_content_words": 556,
+   "pages": [
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    },
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    }
+   ],
+   "direct_access": "none",
+   "result": "ok",
+   "seconds": 0.6
+  },
+  {
+   "id": "dw-business",
+   "name": "DW",
+   "kind": "news",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://rss.dw.com/rdf/rss-en-bus",
+   "feed_status": 200,
+   "feed_bytes": 19666,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 56.3,
+   "items_last_7_days": 5,
+   "items_with_categories": 20,
+   "median_summary_words": 32,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 1070,
+     "paragraphs": 35,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1083,
+     "paragraphs": 42,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 1.9
+  },
+  {
+   "id": "cbc-business",
+   "name": "CBC News",
+   "kind": "news",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.cbc.ca/webfeed/rss/rss-business",
+   "feed_status": 200,
+   "feed_bytes": 24801,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 0.6,
+   "items_last_7_days": 20,
+   "items_with_categories": 20,
+   "median_summary_words": 33,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 1397,
+     "paragraphs": 40,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 578,
+     "paragraphs": 21,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.8
+  },
+  {
+   "id": "abc-au-business",
+   "name": "ABC News (Australia)",
+   "kind": "news",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.abc.net.au/news/feed/51892/rss.xml",
+   "feed_status": 200,
+   "feed_bytes": 87714,
+   "items": 25,
+   "dated_items": 25,
+   "newest_age_hours": 0.9,
+   "items_last_7_days": 25,
+   "items_with_categories": 25,
+   "median_summary_words": 23,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    },
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    }
+   ],
+   "direct_access": "none",
+   "result": "ok",
+   "seconds": 0.4
+  },
+  {
+   "id": "france24-business",
+   "name": "France 24",
+   "kind": "news",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.france24.com/en/business-tech/rss",
+   "feed_status": 200,
+   "feed_bytes": 35391,
+   "items": 30,
+   "dated_items": 30,
+   "newest_age_hours": 6.5,
+   "items_last_7_days": 11,
+   "items_with_categories": 30,
+   "median_summary_words": 65,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 107,
+     "paragraphs": 4,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    },
+    {
+     "words": 684,
+     "paragraphs": 11,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 1.2
+  },
+  {
+   "id": "euronews-business",
+   "name": "Euronews",
+   "kind": "news",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.euronews.com/rss?level=vertical&name=business",
+   "feed_status": 200,
+   "feed_bytes": 33588,
+   "items": 50,
+   "dated_items": 50,
+   "newest_age_hours": 6.4,
+   "items_last_7_days": 36,
+   "items_with_categories": 0,
+   "median_summary_words": 34,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 381,
+     "paragraphs": 12,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1176,
+     "paragraphs": 30,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.7
+  },
+  {
+   "id": "nyt-economy",
+   "name": "The New York Times",
+   "kind": "news",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://rss.nytimes.com/services/xml/rss/nyt/Economy.xml",
+   "feed_status": 200,
+   "feed_bytes": 42291,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 10.7,
+   "items_last_7_days": 14,
+   "items_with_categories": 17,
+   "median_summary_words": 23,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 373,
+     "paragraphs": 8,
+     "declared_free": false,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    },
+    {
+     "words": 275,
+     "paragraphs": 8,
+     "declared_free": false,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 1.1
+  },
+  {
+   "id": "fortune",
+   "name": "Fortune",
+   "kind": "news",
+   "areas": [
+    "finance",
+    "tech"
+   ],
+   "url": "https://fortune.com/feed/",
+   "feed_status": 200,
+   "feed_bytes": 106894,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 0.9,
+   "items_last_7_days": 10,
+   "items_with_categories": 10,
+   "median_summary_words": 22,
+   "median_feed_content_words": 910,
+   "pages": [
+    {
+     "words": 636,
+     "paragraphs": 20,
+     "declared_free": false,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    },
+    {
+     "words": 675,
+     "paragraphs": 18,
+     "declared_free": false,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    }
+   ],
+   "direct_access": "mixed",
+   "result": "ok",
+   "seconds": 0.3
+  },
+  {
+   "id": "semafor-business",
+   "name": "Semafor",
+   "kind": "news",
+   "areas": [
+    "finance",
+    "tech"
+   ],
+   "url": "https://www.semafor.com/rss.xml",
+   "feed_status": 200,
+   "feed_bytes": 729844,
+   "items": 212,
+   "dated_items": 212,
+   "newest_age_hours": 0.6,
+   "items_last_7_days": 176,
+   "items_with_categories": 203,
+   "median_summary_words": 20,
+   "median_feed_content_words": 170,
+   "pages": [
+    {
+     "words": 1140,
+     "paragraphs": 23,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1126,
+     "paragraphs": 21,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.8
+  },
+  {
+   "id": "uk-post",
+   "name": "UK Parliament POST",
+   "kind": "research",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://post.parliament.uk/feed/",
+   "feed_status": 200,
+   "feed_bytes": 6671,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 920.1,
+   "items_last_7_days": 0,
+   "items_with_categories": 0,
+   "median_summary_words": 20,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    },
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    }
+   ],
+   "direct_access": "none",
+   "result": "ok",
+   "seconds": 0.3
+  },
+  {
+   "id": "gao-blog",
+   "name": "US GAO, WatchBlog",
+   "kind": "primary",
+   "areas": [
+    "tech",
+    "macro"
+   ],
+   "url": "https://www.gao.gov/blog/feed",
+   "feed_status": 200,
+   "feed_bytes": 8335,
+   "items": 10,
+   "dated_items": 10,
+   "newest_age_hours": 79.8,
+   "items_last_7_days": 3,
+   "items_with_categories": 0,
+   "median_summary_words": 41,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    },
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    }
+   ],
+   "direct_access": "none",
+   "result": "ok",
+   "seconds": 0.5
+  },
+  {
+   "id": "nber-digest",
+   "name": "NBER Digest",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.nber.org/rss/digest.xml",
+   "feed_status": 200,
+   "feed_bytes": 453,
+   "result": "feed has no items"
+  },
+  {
+   "id": "epi",
+   "name": "Economic Policy Institute",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.epi.org/feed/",
+   "feed_status": 200,
+   "feed_bytes": 2549,
+   "items": 1,
+   "dated_items": 1,
+   "newest_age_hours": 54578.1,
+   "items_last_7_days": 0,
+   "items_with_categories": 0,
+   "median_summary_words": 7,
+   "median_feed_content_words": 44,
+   "pages": [
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 403,
+     "is_pdf": false,
+     "access": "none"
+    }
+   ],
+   "direct_access": "none",
+   "result": "ok",
+   "seconds": 0.2
+  },
+  {
+   "id": "tax-foundation",
+   "name": "Tax Foundation",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://taxfoundation.org/feed/",
+   "feed_status": 200,
+   "feed_bytes": 20126,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 72.1,
+   "items_last_7_days": 5,
+   "items_with_categories": 17,
+   "median_summary_words": 28,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 1763,
+     "paragraphs": 19,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 2268,
+     "paragraphs": 29,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ],
+   "direct_access": "full",
+   "result": "ok",
+   "seconds": 0.2
+  }
+ ]
+}

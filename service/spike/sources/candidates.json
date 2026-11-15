@@ -1,0 +1,1179 @@
+{
+ "note": "Candidate feeds for the starter source list. kind is one of the brief's allowed types: news, primary, research. areas use the brief's five: macro, finance, quant, ai, tech. Verified by check_sources.py; only feeds that pass are proposed.",
+ "feeds": [
+  {
+   "id": "bbc-business",
+   "name": "BBC News",
+   "kind": "news",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://feeds.bbci.co.uk/news/business/rss.xml"
+  },
+  {
+   "id": "bbc-technology",
+   "name": "BBC News",
+   "kind": "news",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://feeds.bbci.co.uk/news/technology/rss.xml"
+  },
+  {
+   "id": "npr-economy",
+   "name": "NPR",
+   "kind": "news",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://feeds.npr.org/1017/rss.xml"
+  },
+  {
+   "id": "npr-business",
+   "name": "NPR",
+   "kind": "news",
+   "areas": [
+    "finance",
+    "macro"
+   ],
+   "url": "https://feeds.npr.org/1006/rss.xml"
+  },
+  {
+   "id": "npr-technology",
+   "name": "NPR",
+   "kind": "news",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://feeds.npr.org/1019/rss.xml"
+  },
+  {
+   "id": "guardian-economics",
+   "name": "The Guardian",
+   "kind": "news",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.theguardian.com/business/economics/rss"
+  },
+  {
+   "id": "guardian-business",
+   "name": "The Guardian",
+   "kind": "news",
+   "areas": [
+    "finance",
+    "macro"
+   ],
+   "url": "https://www.theguardian.com/business/rss"
+  },
+  {
+   "id": "guardian-technology",
+   "name": "The Guardian",
+   "kind": "news",
+   "areas": [
+    "tech"
+   ],
+   "url": "https://www.theguardian.com/technology/rss"
+  },
+  {
+   "id": "guardian-ai",
+   "name": "The Guardian",
+   "kind": "news",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://www.theguardian.com/technology/artificialintelligenceai/rss"
+  },
+  {
+   "id": "ap-business",
+   "name": "AP News",
+   "kind": "news",
+   "areas": [
+    "finance",
+    "macro"
+   ],
+   "url": "https://apnews.com/business.rss"
+  },
+  {
+   "id": "ap-technology",
+   "name": "AP News",
+   "kind": "news",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://apnews.com/technology.rss"
+  },
+  {
+   "id": "reuters-business",
+   "name": "Reuters",
+   "kind": "news",
+   "areas": [
+    "finance",
+    "macro"
+   ],
+   "url": "https://www.reuters.com/business/rss"
+  },
+  {
+   "id": "cnbc-economy",
+   "name": "CNBC",
+   "kind": "news",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.cnbc.com/id/20910258/device/rss/rss.html"
+  },
+  {
+   "id": "cnbc-finance",
+   "name": "CNBC",
+   "kind": "news",
+   "areas": [
+    "finance"
+   ],
+   "url": "https://www.cnbc.com/id/10000664/device/rss/rss.html"
+  },
+  {
+   "id": "cnbc-technology",
+   "name": "CNBC",
+   "kind": "news",
+   "areas": [
+    "tech"
+   ],
+   "url": "https://www.cnbc.com/id/19854910/device/rss/rss.html"
+  },
+  {
+   "id": "marketplace",
+   "name": "Marketplace",
+   "kind": "news",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.marketplace.org/feed/"
+  },
+  {
+   "id": "pbs-economy",
+   "name": "PBS News",
+   "kind": "news",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.pbs.org/newshour/feeds/rss/economy"
+  },
+  {
+   "id": "aljazeera-economy",
+   "name": "Al Jazeera",
+   "kind": "news",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.aljazeera.com/xml/rss/all.xml"
+  },
+  {
+   "id": "marketwatch-top",
+   "name": "MarketWatch",
+   "kind": "news",
+   "areas": [
+    "finance"
+   ],
+   "url": "https://feeds.content.dowjones.io/public/rss/mw_topstories"
+  },
+  {
+   "id": "yahoo-finance",
+   "name": "Yahoo Finance",
+   "kind": "news",
+   "areas": [
+    "finance"
+   ],
+   "url": "https://finance.yahoo.com/news/rssindex"
+  },
+  {
+   "id": "arstechnica",
+   "name": "Ars Technica",
+   "kind": "news",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://feeds.arstechnica.com/arstechnica/index"
+  },
+  {
+   "id": "arstechnica-ai",
+   "name": "Ars Technica",
+   "kind": "news",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://arstechnica.com/ai/feed/"
+  },
+  {
+   "id": "techcrunch-ai",
+   "name": "TechCrunch",
+   "kind": "news",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://techcrunch.com/category/artificial-intelligence/feed/"
+  },
+  {
+   "id": "techcrunch",
+   "name": "TechCrunch",
+   "kind": "news",
+   "areas": [
+    "tech"
+   ],
+   "url": "https://techcrunch.com/feed/"
+  },
+  {
+   "id": "theregister",
+   "name": "The Register",
+   "kind": "news",
+   "areas": [
+    "tech"
+   ],
+   "url": "https://www.theregister.com/headlines.atom"
+  },
+  {
+   "id": "ieee-spectrum",
+   "name": "IEEE Spectrum",
+   "kind": "news",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://spectrum.ieee.org/feeds/feed.rss"
+  },
+  {
+   "id": "ieee-spectrum-ai",
+   "name": "IEEE Spectrum",
+   "kind": "news",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://spectrum.ieee.org/feeds/topic/artificial-intelligence.rss"
+  },
+  {
+   "id": "mit-tech-review",
+   "name": "MIT Technology Review",
+   "kind": "news",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://www.technologyreview.com/feed/"
+  },
+  {
+   "id": "theverge",
+   "name": "The Verge",
+   "kind": "news",
+   "areas": [
+    "tech"
+   ],
+   "url": "https://www.theverge.com/rss/index.xml"
+  },
+  {
+   "id": "quanta",
+   "name": "Quanta Magazine",
+   "kind": "news",
+   "areas": [
+    "tech",
+    "ai",
+    "quant"
+   ],
+   "url": "https://www.quantamagazine.org/feed/"
+  },
+  {
+   "id": "404media",
+   "name": "404 Media",
+   "kind": "news",
+   "areas": [
+    "tech"
+   ],
+   "url": "https://www.404media.co/rss/"
+  },
+  {
+   "id": "fed-press",
+   "name": "Federal Reserve Board",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.federalreserve.gov/feeds/press_all.xml"
+  },
+  {
+   "id": "fed-speeches",
+   "name": "Federal Reserve Board",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.federalreserve.gov/feeds/speeches.xml"
+  },
+  {
+   "id": "ecb-press",
+   "name": "European Central Bank",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.ecb.europa.eu/rss/press.html"
+  },
+  {
+   "id": "boe-news",
+   "name": "Bank of England",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.bankofengland.co.uk/rss/news"
+  },
+  {
+   "id": "boe-speeches",
+   "name": "Bank of England",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.bankofengland.co.uk/rss/speeches"
+  },
+  {
+   "id": "bis-press",
+   "name": "Bank for International Settlements",
+   "kind": "primary",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.bis.org/doclist/all_pressrels.rss"
+  },
+  {
+   "id": "bis-speeches",
+   "name": "Bank for International Settlements",
+   "kind": "primary",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.bis.org/doclist/cbspeeches.rss"
+  },
+  {
+   "id": "imf-news",
+   "name": "International Monetary Fund",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.imf.org/en/News/RSS?Language=ENG"
+  },
+  {
+   "id": "bls-latest",
+   "name": "US Bureau of Labor Statistics",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.bls.gov/feed/bls_latest.rss"
+  },
+  {
+   "id": "bea-news",
+   "name": "US Bureau of Economic Analysis",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://apps.bea.gov/rss/rss.xml"
+  },
+  {
+   "id": "treasury-press",
+   "name": "US Treasury",
+   "kind": "primary",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://home.treasury.gov/news/press-releases/feed"
+  },
+  {
+   "id": "sec-press",
+   "name": "US Securities and Exchange Commission",
+   "kind": "primary",
+   "areas": [
+    "finance"
+   ],
+   "url": "https://www.sec.gov/news/pressreleases.rss"
+  },
+  {
+   "id": "cbo",
+   "name": "Congressional Budget Office",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.cbo.gov/publications/all/rss.xml"
+  },
+  {
+   "id": "ftc-press",
+   "name": "US Federal Trade Commission",
+   "kind": "primary",
+   "areas": [
+    "tech"
+   ],
+   "url": "https://www.ftc.gov/feeds/press-release.xml"
+  },
+  {
+   "id": "nist-news",
+   "name": "NIST",
+   "kind": "primary",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://www.nist.gov/news-events/news/rss.xml"
+  },
+  {
+   "id": "gao-reports",
+   "name": "US Government Accountability Office",
+   "kind": "primary",
+   "areas": [
+    "tech",
+    "macro"
+   ],
+   "url": "https://www.gao.gov/rss/reports.xml"
+  },
+  {
+   "id": "openai-news",
+   "name": "OpenAI",
+   "kind": "primary",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://openai.com/news/rss.xml"
+  },
+  {
+   "id": "anthropic-news",
+   "name": "Anthropic",
+   "kind": "primary",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://www.anthropic.com/rss.xml"
+  },
+  {
+   "id": "deepmind-blog",
+   "name": "Google DeepMind",
+   "kind": "primary",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://deepmind.google/blog/rss.xml"
+  },
+  {
+   "id": "google-research",
+   "name": "Google Research",
+   "kind": "primary",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://research.google/blog/rss/"
+  },
+  {
+   "id": "microsoft-research",
+   "name": "Microsoft Research",
+   "kind": "primary",
+   "areas": [
+    "ai",
+    "tech"
+   ],
+   "url": "https://www.microsoft.com/en-us/research/feed/"
+  },
+  {
+   "id": "fed-notes",
+   "name": "Federal Reserve Board, FEDS Notes",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.federalreserve.gov/feeds/feds_notes.xml"
+  },
+  {
+   "id": "nyfed-liberty",
+   "name": "New York Fed, Liberty Street Economics",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://libertystreeteconomics.newyorkfed.org/feed/"
+  },
+  {
+   "id": "frbsf-letter",
+   "name": "San Francisco Fed, Economic Letter",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.frbsf.org/research-and-insights/publications/economic-letter/feed/"
+  },
+  {
+   "id": "stlouisfed-economy",
+   "name": "St. Louis Fed, On the Economy",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.stlouisfed.org/rss/page%20resources/publications/blog-entries"
+  },
+  {
+   "id": "bankunderground",
+   "name": "Bank of England, Bank Underground",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://bankunderground.co.uk/feed/"
+  },
+  {
+   "id": "ecb-blog",
+   "name": "European Central Bank, The ECB Blog",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.ecb.europa.eu/rss/blog.html"
+  },
+  {
+   "id": "imf-blog",
+   "name": "IMF Blog",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.imf.org/en/Blogs/rss"
+  },
+  {
+   "id": "bis-research",
+   "name": "BIS research",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance",
+    "quant"
+   ],
+   "url": "https://www.bis.org/doclist/bis_fsi_publs.rss"
+  },
+  {
+   "id": "voxeu",
+   "name": "CEPR VoxEU",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://cepr.org/rss/vox-content"
+  },
+  {
+   "id": "brookings",
+   "name": "Brookings",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "tech"
+   ],
+   "url": "https://www.brookings.edu/feed/"
+  },
+  {
+   "id": "piie",
+   "name": "Peterson Institute for International Economics",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.piie.com/rss/update.xml"
+  },
+  {
+   "id": "bruegel",
+   "name": "Bruegel",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.bruegel.org/rss.xml"
+  },
+  {
+   "id": "nber-new",
+   "name": "NBER working papers",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.nber.org/rss/new.xml"
+  },
+  {
+   "id": "arxiv-qfin",
+   "name": "arXiv, quantitative finance",
+   "kind": "research",
+   "areas": [
+    "quant"
+   ],
+   "url": "https://rss.arxiv.org/rss/q-fin"
+  },
+  {
+   "id": "arxiv-cs-ai",
+   "name": "arXiv, artificial intelligence",
+   "kind": "research",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://rss.arxiv.org/rss/cs.AI"
+  },
+  {
+   "id": "arxiv-econ",
+   "name": "arXiv, economics",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "quant"
+   ],
+   "url": "https://rss.arxiv.org/rss/econ"
+  },
+  {
+   "id": "stanford-hai",
+   "name": "Stanford HAI",
+   "kind": "research",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://hai.stanford.edu/news/rss.xml"
+  },
+  {
+   "id": "cfa-enterprising",
+   "name": "CFA Institute, Enterprising Investor",
+   "kind": "research",
+   "areas": [
+    "finance",
+    "quant"
+   ],
+   "url": "https://blogs.cfainstitute.org/investor/feed/"
+  },
+  {
+   "id": "aqr-insights",
+   "name": "AQR research",
+   "kind": "research",
+   "areas": [
+    "quant"
+   ],
+   "url": "https://www.aqr.com/Insights/Research/rss"
+  },
+  {
+   "id": "project-syndicate",
+   "name": "Project Syndicate",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.project-syndicate.org/rss"
+  },
+  {
+   "id": "conversation-economy",
+   "name": "The Conversation",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://theconversation.com/us/business/articles.atom"
+  },
+  {
+   "id": "conversation-tech",
+   "name": "The Conversation",
+   "kind": "research",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://theconversation.com/us/technology/articles.atom"
+  },
+  {
+   "id": "brookings-articles",
+   "name": "Brookings",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.brookings.edu/articles/feed/"
+  },
+  {
+   "id": "frbsf-all",
+   "name": "San Francisco Fed",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.frbsf.org/feed/"
+  },
+  {
+   "id": "atlfed-macroblog",
+   "name": "Atlanta Fed",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.atlantafed.org/rss/macroblog"
+  },
+  {
+   "id": "chifed-letter",
+   "name": "Chicago Fed Letter",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.chicagofed.org/rss/chicago-fed-letter"
+  },
+  {
+   "id": "clevfed-commentary",
+   "name": "Cleveland Fed, Economic Commentary",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.clevelandfed.org/rss/economic-commentary"
+  },
+  {
+   "id": "richfed-brief",
+   "name": "Richmond Fed, Economic Brief",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.richmondfed.org/rss/feeds/economic_brief"
+  },
+  {
+   "id": "kcfed-bulletin",
+   "name": "Kansas City Fed, Economic Bulletin",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.kansascityfed.org/rss/economic-bulletin/"
+  },
+  {
+   "id": "dallasfed-economics",
+   "name": "Dallas Fed Economics",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.dallasfed.org/rss/dfe.xml"
+  },
+  {
+   "id": "nyfed-staff-reports",
+   "name": "New York Fed, Staff Reports",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance",
+    "quant"
+   ],
+   "url": "https://www.newyorkfed.org/medialibrary/media/research/staff_reports/sr.rss"
+  },
+  {
+   "id": "worldbank-blogs",
+   "name": "World Bank Blogs",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://blogs.worldbank.org/en/rss.xml"
+  },
+  {
+   "id": "oecd-ecoscope",
+   "name": "OECD Ecoscope",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://oecdecoscope.blog/feed/"
+  },
+  {
+   "id": "rba-media",
+   "name": "Reserve Bank of Australia",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.rba.gov.au/rss/rss-cb-media-releases.xml"
+  },
+  {
+   "id": "rba-speeches",
+   "name": "Reserve Bank of Australia",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.rba.gov.au/rss/rss-cb-speeches.xml"
+  },
+  {
+   "id": "rba-bulletin",
+   "name": "Reserve Bank of Australia, Bulletin",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.rba.gov.au/rss/rss-cb-bulletin.xml"
+  },
+  {
+   "id": "boc-press",
+   "name": "Bank of Canada",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.bankofcanada.ca/content_type/press-releases/feed/"
+  },
+  {
+   "id": "boc-notes",
+   "name": "Bank of Canada, Staff Analytical Notes",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.bankofcanada.ca/content_type/staff-analytical-notes/feed/"
+  },
+  {
+   "id": "bis-working-papers",
+   "name": "BIS Working Papers",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance",
+    "quant"
+   ],
+   "url": "https://www.bis.org/doclist/wppubls.rss"
+  },
+  {
+   "id": "bis-bulletins",
+   "name": "BIS Bulletin",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.bis.org/doclist/bisbull.rss"
+  },
+  {
+   "id": "bis-quarterly",
+   "name": "BIS Quarterly Review",
+   "kind": "research",
+   "areas": [
+    "finance",
+    "quant"
+   ],
+   "url": "https://www.bis.org/doclist/qtrpdf.rss"
+  },
+  {
+   "id": "ofr",
+   "name": "US Office of Financial Research",
+   "kind": "research",
+   "areas": [
+    "finance",
+    "quant"
+   ],
+   "url": "https://www.financialresearch.gov/feed/"
+  },
+  {
+   "id": "cftc-press",
+   "name": "US Commodity Futures Trading Commission",
+   "kind": "primary",
+   "areas": [
+    "finance"
+   ],
+   "url": "https://www.cftc.gov/RSS/RSSGP/rssgp.xml"
+  },
+  {
+   "id": "eu-commission-press",
+   "name": "European Commission",
+   "kind": "primary",
+   "areas": [
+    "macro",
+    "tech"
+   ],
+   "url": "https://ec.europa.eu/commission/presscorner/api/rss?language=en"
+  },
+  {
+   "id": "twosigma",
+   "name": "Two Sigma",
+   "kind": "research",
+   "areas": [
+    "quant"
+   ],
+   "url": "https://www.twosigma.com/feed/"
+  },
+  {
+   "id": "alphaarchitect",
+   "name": "Alpha Architect",
+   "kind": "research",
+   "areas": [
+    "quant"
+   ],
+   "url": "https://alphaarchitect.com/feed/"
+  },
+  {
+   "id": "cfa-rpc",
+   "name": "CFA Institute, Enterprising Investor",
+   "kind": "research",
+   "areas": [
+    "finance",
+    "quant"
+   ],
+   "url": "https://rpc.cfainstitute.org/blogs/enterprising-investor/rss"
+  },
+  {
+   "id": "msci-research",
+   "name": "MSCI Research",
+   "kind": "research",
+   "areas": [
+    "quant",
+    "finance"
+   ],
+   "url": "https://www.msci.com/rss/research"
+  },
+  {
+   "id": "arxiv-qfin-atom",
+   "name": "arXiv, quantitative finance",
+   "kind": "research",
+   "areas": [
+    "quant"
+   ],
+   "url": "https://export.arxiv.org/api/query?search_query=cat:q-fin.*&sortBy=submittedDate&sortOrder=descending&max_results=20"
+  },
+  {
+   "id": "arxiv-stat-ml-atom",
+   "name": "arXiv, machine learning",
+   "kind": "research",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://export.arxiv.org/api/query?search_query=cat:cs.LG&sortBy=submittedDate&sortOrder=descending&max_results=20"
+  },
+  {
+   "id": "huggingface-blog",
+   "name": "Hugging Face",
+   "kind": "primary",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://huggingface.co/blog/feed.xml"
+  },
+  {
+   "id": "apple-ml",
+   "name": "Apple Machine Learning Research",
+   "kind": "research",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://machinelearning.apple.com/rss.xml"
+  },
+  {
+   "id": "bair-blog",
+   "name": "Berkeley AI Research",
+   "kind": "research",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://bair.berkeley.edu/blog/feed.xml"
+  },
+  {
+   "id": "mit-news-ai",
+   "name": "MIT News",
+   "kind": "research",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://news.mit.edu/rss/topic/artificial-intelligence2"
+  },
+  {
+   "id": "meta-engineering",
+   "name": "Meta Engineering",
+   "kind": "primary",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://engineering.fb.com/feed/"
+  },
+  {
+   "id": "aws-ml-blog",
+   "name": "AWS Machine Learning Blog",
+   "kind": "primary",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://aws.amazon.com/blogs/machine-learning/feed/"
+  },
+  {
+   "id": "nvidia-blog",
+   "name": "NVIDIA",
+   "kind": "primary",
+   "areas": [
+    "ai",
+    "tech"
+   ],
+   "url": "https://blogs.nvidia.com/feed/"
+  },
+  {
+   "id": "wired",
+   "name": "Wired",
+   "kind": "news",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://www.wired.com/feed/rss"
+  },
+  {
+   "id": "axios",
+   "name": "Axios",
+   "kind": "news",
+   "areas": [
+    "macro",
+    "tech"
+   ],
+   "url": "https://api.axios.com/feed/"
+  },
+  {
+   "id": "dw-business",
+   "name": "DW",
+   "kind": "news",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://rss.dw.com/rdf/rss-en-bus"
+  },
+  {
+   "id": "cbc-business",
+   "name": "CBC News",
+   "kind": "news",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.cbc.ca/webfeed/rss/rss-business"
+  },
+  {
+   "id": "abc-au-business",
+   "name": "ABC News (Australia)",
+   "kind": "news",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.abc.net.au/news/feed/51892/rss.xml"
+  },
+  {
+   "id": "france24-business",
+   "name": "France 24",
+   "kind": "news",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.france24.com/en/business-tech/rss"
+  },
+  {
+   "id": "euronews-business",
+   "name": "Euronews",
+   "kind": "news",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.euronews.com/rss?level=vertical&name=business"
+  },
+  {
+   "id": "nyt-economy",
+   "name": "The New York Times",
+   "kind": "news",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://rss.nytimes.com/services/xml/rss/nyt/Economy.xml"
+  },
+  {
+   "id": "fortune",
+   "name": "Fortune",
+   "kind": "news",
+   "areas": [
+    "finance",
+    "tech"
+   ],
+   "url": "https://fortune.com/feed/"
+  },
+  {
+   "id": "semafor-business",
+   "name": "Semafor",
+   "kind": "news",
+   "areas": [
+    "finance",
+    "tech"
+   ],
+   "url": "https://www.semafor.com/rss.xml"
+  },
+  {
+   "id": "uk-post",
+   "name": "UK Parliament POST",
+   "kind": "research",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://post.parliament.uk/feed/"
+  },
+  {
+   "id": "gao-blog",
+   "name": "US GAO, WatchBlog",
+   "kind": "primary",
+   "areas": [
+    "tech",
+    "macro"
+   ],
+   "url": "https://www.gao.gov/blog/feed"
+  },
+  {
+   "id": "nber-digest",
+   "name": "NBER Digest",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.nber.org/rss/digest.xml"
+  },
+  {
+   "id": "epi",
+   "name": "Economic Policy Institute",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.epi.org/feed/"
+  },
+  {
+   "id": "tax-foundation",
+   "name": "Tax Foundation",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://taxfoundation.org/feed/"
+  }
+ ]
+}

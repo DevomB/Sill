@@ -1,0 +1,451 @@
+{
+ "checked_at": "2026-11-15T20:42:06+00:00",
+ "user_agent": "sill-source-check/0.1 (desktop feed reader)",
+ "indexes": [
+  {
+   "id": "boe-explainers",
+   "name": "Bank of England, Explainers",
+   "kind": "primary",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.bankofengland.co.uk/explainers",
+   "index_status": 200,
+   "explainer_links": 16,
+   "pages": [
+    {
+     "words": 383,
+     "paragraphs": 20,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 144,
+     "paragraphs": 7,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    }
+   ]
+  },
+  {
+   "id": "rba-explainers",
+   "name": "Reserve Bank of Australia, Explainers",
+   "kind": "primary",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.rba.gov.au/education/resources/explainers/",
+   "index_status": 200,
+   "explainer_links": 54,
+   "pages": [
+    {
+     "words": 1484,
+     "paragraphs": 27,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 0,
+     "paragraphs": 0,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": true,
+     "access": "none"
+    }
+   ]
+  },
+  {
+   "id": "ecb-explainers",
+   "name": "European Central Bank, Explainers",
+   "kind": "primary",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.ecb.europa.eu/ecb-and-you/explainers/html/index.en.html",
+   "index_status": 200,
+   "explainer_links": 6,
+   "pages": [
+    {
+     "words": 600,
+     "paragraphs": 20,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 278,
+     "paragraphs": 8,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ]
+  },
+  {
+   "id": "boc-explainers",
+   "name": "Bank of Canada, Explainers",
+   "kind": "primary",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.bankofcanada.ca/publications/the-economy-plain-and-simple/",
+   "index_status": 200,
+   "explainer_links": 22,
+   "pages": [
+    {
+     "words": 175,
+     "paragraphs": 7,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    },
+    {
+     "words": 171,
+     "paragraphs": 5,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    }
+   ]
+  },
+  {
+   "id": "imf-back-to-basics",
+   "name": "IMF Finance & Development, Back to Basics",
+   "kind": "primary",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.imf.org/en/Publications/fandd/Series/Back-to-Basics",
+   "index_status": 403,
+   "explainer_links": 0,
+   "pages": []
+  },
+  {
+   "id": "fed-faqs",
+   "name": "Federal Reserve Board, FAQs",
+   "kind": "primary",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.federalreserve.gov/faqs.htm",
+   "index_status": 200,
+   "explainer_links": 32,
+   "pages": [
+    {
+     "words": 2960,
+     "paragraphs": 73,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 51,
+     "paragraphs": 3,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    }
+   ]
+  },
+  {
+   "id": "stlouisfed-page-one",
+   "name": "St. Louis Fed, Page One Economics",
+   "kind": "primary",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.stlouisfed.org/publications/page-one-economics",
+   "index_status": 0,
+   "explainer_links": 0,
+   "pages": []
+  },
+  {
+   "id": "investor-gov",
+   "name": "US SEC, Investor.gov",
+   "kind": "primary",
+   "areas": [
+    "finance"
+   ],
+   "url": "https://www.investor.gov/introduction-investing",
+   "index_status": 200,
+   "explainer_links": 29,
+   "pages": [
+    {
+     "words": 63,
+     "paragraphs": 3,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "partial"
+    },
+    {
+     "words": 382,
+     "paragraphs": 10,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ]
+  },
+  {
+   "id": "bls-beyond-numbers",
+   "name": "US BLS, Beyond the Numbers",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.bls.gov/opub/btn/",
+   "index_status": 403,
+   "explainer_links": 0,
+   "pages": []
+  },
+  {
+   "id": "gao-spotlights",
+   "name": "US GAO, Science & Tech Spotlights",
+   "kind": "primary",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://www.gao.gov/science-technology",
+   "index_status": 403,
+   "explainer_links": 0,
+   "pages": []
+  },
+  {
+   "id": "crs-in-focus",
+   "name": "US Congressional Research Service",
+   "kind": "research",
+   "areas": [
+    "macro",
+    "finance",
+    "tech",
+    "ai"
+   ],
+   "url": "https://www.congress.gov/crs-products",
+   "index_status": 403,
+   "explainer_links": 0,
+   "pages": []
+  },
+  {
+   "id": "uk-post-notes",
+   "name": "UK Parliament POST, POSTnotes",
+   "kind": "research",
+   "areas": [
+    "tech",
+    "ai"
+   ],
+   "url": "https://post.parliament.uk/type/postnote/",
+   "index_status": 403,
+   "explainer_links": 0,
+   "pages": []
+  },
+  {
+   "id": "nist-ai",
+   "name": "NIST, AI topics",
+   "kind": "primary",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://www.nist.gov/artificial-intelligence",
+   "index_status": 200,
+   "explainer_links": 4,
+   "pages": [
+    {
+     "words": 583,
+     "paragraphs": 20,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 762,
+     "paragraphs": 14,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ]
+  },
+  {
+   "id": "royal-society-ml",
+   "name": "The Royal Society, Machine learning",
+   "kind": "research",
+   "areas": [
+    "ai"
+   ],
+   "url": "https://royalsociety.org/news-resources/projects/machine-learning/",
+   "index_status": 403,
+   "explainer_links": 0,
+   "pages": []
+  },
+  {
+   "id": "mit-explained",
+   "name": "MIT News, Explained",
+   "kind": "research",
+   "areas": [
+    "ai",
+    "tech",
+    "quant"
+   ],
+   "url": "https://news.mit.edu/topic/explained",
+   "index_status": 200,
+   "explainer_links": 15,
+   "pages": [
+    {
+     "words": 1754,
+     "paragraphs": 27,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1165,
+     "paragraphs": 22,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ]
+  },
+  {
+   "id": "finra-insights",
+   "name": "FINRA, Investor Insights",
+   "kind": "primary",
+   "areas": [
+    "finance",
+    "quant"
+   ],
+   "url": "https://www.finra.org/investors/insights",
+   "index_status": 200,
+   "explainer_links": 12,
+   "pages": [
+    {
+     "words": 638,
+     "paragraphs": 13,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 673,
+     "paragraphs": 11,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ]
+  },
+  {
+   "id": "cftc-learn",
+   "name": "US CFTC, Learn and Protect",
+   "kind": "primary",
+   "areas": [
+    "finance",
+    "quant"
+   ],
+   "url": "https://www.cftc.gov/LearnAndProtect/AdvisoriesAndArticles/index.htm",
+   "index_status": 200,
+   "explainer_links": 11,
+   "pages": [
+    {
+     "words": 844,
+     "paragraphs": 13,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 531,
+     "paragraphs": 8,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ]
+  },
+  {
+   "id": "frbsf-doctor-econ",
+   "name": "San Francisco Fed, Dr. Econ",
+   "kind": "primary",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.frbsf.org/research-and-insights/publications/doctor-econ/",
+   "index_status": 200,
+   "explainer_links": 10,
+   "pages": [
+    {
+     "words": 2166,
+     "paragraphs": 37,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    },
+    {
+     "words": 1472,
+     "paragraphs": 36,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "full"
+    }
+   ]
+  },
+  {
+   "id": "nyfed-fedpoints",
+   "name": "New York Fed, explainers",
+   "kind": "primary",
+   "areas": [
+    "macro",
+    "finance"
+   ],
+   "url": "https://www.newyorkfed.org/aboutthefed/fedpoints.html",
+   "index_status": 200,
+   "explainer_links": 0,
+   "pages": []
+  },
+  {
+   "id": "cbo-explainers",
+   "name": "Congressional Budget Office, budget primers",
+   "kind": "primary",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://www.cbo.gov/topics/budget",
+   "index_status": 403,
+   "explainer_links": 0,
+   "pages": []
+  }
+ ]
+}
