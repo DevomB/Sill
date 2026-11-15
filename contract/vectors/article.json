@@ -23,7 +23,7 @@
      "neighbour_of": null,
      "source": {
       "name": "Fixture Source",
-      "label": "News"
+      "type": "news"
      },
      "url": "https://example.org/fixture-0",
      "published_at": "2026-11-15T14:10:00Z",
@@ -166,7 +166,7 @@
      "ai": {
       "written_by": {
        "provider": "codex",
-       "name": "GPT-6.1 Terra via Codex"
+       "model": "gpt-6.1-terra"
       },
       "written_at": "2026-11-15T14:10:00Z",
       "headline_rewritten": "Fixture rewritten headline 0",
@@ -253,7 +253,7 @@
      "neighbour_of": null,
      "source": {
       "name": "Fixture Source",
-      "label": "News"
+      "type": "news"
      },
      "url": "https://example.org/fixture-0",
      "published_at": "2026-11-15T14:10:00Z",
@@ -345,7 +345,7 @@
        "neighbour_of": null,
        "source": {
         "name": "Fixture Source",
-        "label": "News"
+        "type": "news"
        },
        "published_at": "2026-11-15T14:10:00Z",
        "read_minutes": 6,
@@ -377,7 +377,7 @@
        "neighbour_of": null,
        "source": {
         "name": "Fixture Institute",
-        "label": "Primary source"
+        "type": "primary"
        },
        "published_at": "2026-11-15T14:10:00Z",
        "read_minutes": 6,
@@ -409,7 +409,7 @@
        "neighbour_of": null,
        "source": {
         "name": "Fixture Source",
-        "label": "News"
+        "type": "news"
        },
        "published_at": "2026-11-15T14:10:00Z",
        "read_minutes": 6,
@@ -441,7 +441,7 @@
        "neighbour_of": null,
        "source": {
         "name": "Fixture Source",
-        "label": "News"
+        "type": "news"
        },
        "published_at": "2026-11-15T14:10:00Z",
        "read_minutes": 6,
@@ -473,7 +473,7 @@
        "neighbour_of": "Fixture topic",
        "source": {
         "name": "Fixture Review",
-        "label": "Research"
+        "type": "research"
        },
        "published_at": "2026-11-15T14:10:00Z",
        "read_minutes": 6,

@@ -10,6 +10,7 @@ Setup for every figure: Fedora 44, kernel 7.3.3, Python 3.14.10, SQLite 3.51.2, 
 | --- | --- |
 | `python3 import_cost.py` | Idle memory of Python after loading each candidate dependency |
 | `python3 -W ignore bench.py <scratch>` | The three transports: memory, latency, push, refusals, cleanup over 20 start and stop cycles |
+| `python3 serve_dbus.py --replay` | A stand-in service that answers over the session bus from `contract/vectors`, for client tests. Uses no data directory |
 | `python3 memlimit.py <scratch>` | Behaviour at a memory limit. Sets no limit and shows nothing on the desktop. Read its docstring before using `--kernel-oom` |
 | `cd cli && python3 -W error::ResourceWarning -m unittest test_adapters` | Adapter and ledger rules against a fake CLI, 14 tests |
 | `cd sources && python3 check_sources.py` | Fetches every candidate feed and two pages each; rewrites `checked.json` |

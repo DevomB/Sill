@@ -1,6 +1,6 @@
 # Service contract
 
-Revision r2: the r1 draft with the amendments from Agent B's review applied. The phase record in `plan/phase-1-foundation.md` names the agreed revision.
+Revision r3: the r1 draft with the amendments from Agent B's review (r2) and the advisor's read against the brief (r3) applied. The phase record in `plan/phase-1-foundation.md` names the agreed revision.
 
 The contract is a set of JSON documents and the rules for exchanging them. The transport is a thin envelope around them, so the Rust application and a shelf written in any language run the same vectors. Requirements are in `PRODUCT_BRIEF.md` and the approved design; this file says how the service exposes them and does not restate them.
 
@@ -56,33 +56,35 @@ The envelope does not depend on D-Bus. `service/spike` serves the same documents
 
 ## Methods
 
-| Method | Params | Result | Notes |
-| --- | --- | --- | --- |
-| `service.hello` | `client`, `contract` | versions, profile, `rev` | First call. Refuses a client that cannot speak version 1. |
-| `shelf.get` | | `shelf.json` | Everything the shelf draws: status, the shown selection, a pending one, the first-launch block, the Different selection hint. Never an article body. |
-| `shelf.commit` | `selection_id` | `shelf.json` | The shelf shows a ready selection. Only the shelf knows whether it is in use, so only the shelf commits and the service never swaps by itself. A shelf that starts and finds one pending commits it on first draw. `not_pending` if it is not waiting. |
-| `shelf.mark_seen` | `selection_id` | `{}` | Clears the new markers. |
-| `shelf.different` | | `shelf.json` | Rotates to saved unread articles, or starts preparing new ones. |
-| `update.request` | | `{}` | Try now. |
-| `selection.get` | `id` | a selection | Selections never change once written. The reader keeps the id it was opened from and steps through that. |
-| `article.get` | `id` | `article.json` | The full article. `not_found` when it has expired; a reader stepping through an old selection steps past it. |
-| `article.set` | `id`, `kept`?, `hidden`? | state | Keep and Hide. Undo is the same call with the previous value, so an Undo line survives a client restart. |
-| `article.reading` | `id`, `opened`?, `reached_end`? | `{}` | Seen markers and the read-to-the-end signal. |
-| `feedback.add` | `article_id`, `direction`, `scope`, `detail`? | `feedback_id`, what was noted | More and Less. `scope` is topic, subject, source or difficulty. |
-| `feedback.undo` | `feedback_id` | `{}` | |
-| `library.list` | `view`, `query`?, `limit`, `cursor`? | `library.json` | Kept, All saved and search. Local, no model call. |
-| `settings.get` | | `settings.json` | |
-| `settings.set` | `changes` | `settings.json` | All of the changes apply or none do. |
-| `models.check` | | the status `models` list | Check again. Makes no model call. |
-| `data.clear` | | counts | Clear in settings. |
-| `data.export` | `directory` | `path` | Writes one new file; never overwrites. |
-| `data.reset` | `scope`, `confirm` | `{}` | |
+| Method | Params | Result | Notes | Can start a fetch or a model request |
+| --- | --- | --- | --- | --- |
+| `service.hello` | `client`, `contract` | versions, profile, `rev` | First call. Refuses a client that cannot speak version 1. | Nothing |
+| `shelf.get` | | `shelf.json` | Everything the shelf draws: status, the shown selection, a pending one, the first-launch block, the Different selection hint. Never an article body. | Nothing |
+| `shelf.commit` | `selection_id` | `shelf.json` | The shelf shows a ready selection. Only the shelf knows whether it is in use, so only the shelf commits and the service never swaps by itself. A shelf that starts and finds one pending commits it on first draw. `not_pending` if it is not waiting. | Nothing |
+| `shelf.mark_seen` | `selection_id` | `{}` | Clears the new markers. | Nothing |
+| `shelf.different` | | `shelf.json` | Rotates to saved unread articles, or starts preparing new ones. | Nothing while saved unread articles exist. Otherwise fetches, and model requests within the limit |
+| `update.request` | | `{}` | Try now. | An update: fetches, and model requests within the limit |
+| `selection.get` | `id` | a selection | Selections never change once written. The reader keeps the id it was opened from and steps through that. | Nothing |
+| `article.get` | `id` | `article.json` | The full article. `not_found` when it has expired; a reader stepping through an old selection steps past it. | Nothing, ever |
+| `article.set` | `id`, `kept`?, `hidden`? | state | Keep and Hide. Undo is the same call with the previous value, so an Undo line survives a client restart. | Nothing |
+| `article.reading` | `id`, `opened`?, `reached_end`? | `{}` | Seen markers and the read-to-the-end signal. | Nothing |
+| `feedback.add` | `article_id`, `direction`, `scope`, `detail`? | `feedback_id`, what was noted | More and Less. `scope` is topic, subject, source or difficulty. | Nothing; it applies from the next update |
+| `feedback.undo` | `feedback_id` | `{}` | | Nothing |
+| `library.list` | `view`, `query`?, `limit`, `cursor`? | `library.json` | Kept, All saved and search. Local, no model call. | Nothing |
+| `settings.get` | | `settings.json` | | Nothing |
+| `settings.set` | `changes` | `settings.json` | All of the changes apply or none do. | Nothing by itself; the scheduler reads the new values at its next tick |
+| `models.check` | | the status `models` list | Check again. Makes no model call. | Each CLI's status command. No model request |
+| `data.clear` | | counts | Clear in settings. | Nothing |
+| `data.export` | `directory` | `path` | Writes one new file; never overwrites. | Nothing |
+| `data.reset` | `scope`, `confirm` | `{}` | | Nothing |
 
-The spike in `service/spike` implements `service.hello`, `shelf.get`, `article.get`, an early `article.set_state` and `library.search`. Phase 2 implements this table.
+Phase 2 implements this table. Until then `python3 service/spike/serve_dbus.py --replay` answers over the real bus from the vectors, so a client can be tested against conformant documents; its spike-only method `spike.state {name}` switches between the shelf vectors and emits a change event.
 
 ## What each document guarantees
 
-- **Source text and AI text are separate fields.** `body` is only the source's words. Everything a model wrote is inside `ai`, including the term spans, and `ai` is null unless `prepared` is `ready`. A row's `headline_rewritten` and `summary` are null in the same way. No document carries a model name outside `ai.written_by`.
+- **Source text and AI text are separate fields.** `body` is only the source's words. Everything a model wrote is inside `ai`, including the term spans, and `ai` is null unless `prepared` is `ready`. A row's `headline_rewritten` and `summary` are null in the same way.
+- **Codes, not wording.** The contract sends a code wherever the design owns the words: `why.code`, `different.hint`, `status.state`, `source.type` (`news`, `primary`, `research`, `opinion`) and the model provider. The one exception is `why.text`, which the ranker writes from its templates.
+- **Models are named in two places only.** `ai.written_by` is the provider and the model identifier the CLI reported for that article, which is the brief's record of who wrote it. `status.models` is the provider and the model Sill asks each CLI for. Neither is display wording; the reader's written-by line and the settings Models row take their words from the design. No row and no AI well carries either.
 - **Access is explicit.** `access` is on every row and article. A body that stops early has `access: partial`; nothing fills the gap.
 - **Nothing is dropped silently.** Content the extractor cannot represent becomes an `omitted` block saying what was there. Inside a paragraph it becomes one U+FFFC with an `omitted` mark over it. Block types: `paragraph`, `quote`, `heading`, `list`, `table`, `code`, `math`, `figure`, `correction`, `omitted`.
   - A `list` item has a `level` from 0 to 3, because flattening a nested list changes its meaning.

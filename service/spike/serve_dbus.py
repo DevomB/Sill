@@ -116,4 +116,8 @@ class DBusService:
 
 
 if __name__ == "__main__":
-    DBusService(core.Core(core.data_dir() / "spike.sqlite3")).run()
+    if "--replay" in sys.argv[1:]:
+        import replay
+        DBusService(replay.Replay()).run()             # answers from contract/vectors, touches no data directory
+    else:
+        DBusService(core.Core(core.data_dir() / "spike.sqlite3")).run()

@@ -26,7 +26,7 @@ def state(**kw):
 def row(pos: int, **kw):
     r = {"position": pos, "article_id": f"a_fixture{pos:04d}", "kind": "news", "topic": "Fixture topic",
          "subject": "Fixture subject", "neighbour_of": None,
-         "source": {"name": "Fixture Source", "label": "News"}, "published_at": T1, "read_minutes": 6,
+         "source": {"name": "Fixture Source", "type": "news"}, "published_at": T1, "read_minutes": 6,
          "access": "full", "prepared": "ready", "headline_original": f"Fixture original headline {pos}",
          "headline_rewritten": f"Fixture rewritten headline {pos}", "summary": f"Fixture summary {pos}.",
          "opening_lines": f"Fixture opening lines {pos}.",
@@ -36,8 +36,8 @@ def row(pos: int, **kw):
 
 
 MODELS_OK = [
-    {"provider": "claude", "name": "Claude Sonnet", "role": "primary", "state": "ready", "checked_at": T1},
-    {"provider": "codex", "name": "GPT-6.1 Terra via Codex", "role": "fallback", "state": "ready", "checked_at": T1}]
+    {"provider": "claude", "model": "sonnet", "role": "primary", "state": "ready", "checked_at": T1},
+    {"provider": "codex", "model": "gpt-6.1-terra", "role": "fallback", "state": "ready", "checked_at": T1}]
 
 
 def status(state_name: str = "up_to_date", **kw):
@@ -73,12 +73,12 @@ DIFF = {"shown": True, "enabled": True, "hint": "saved_unread", "saved_unread": 
 rows_ready = [
     row(0, state=state(new=True, seen=False)),
     row(1, kind="primer", why={"code": "primer", "text": "A primer. It uses arithmetic only."},
-        source={"name": "Fixture Institute", "label": "Primary source"}),
+        source={"name": "Fixture Institute", "type": "primary"}),
     row(2, access="partial", why={"code": "asked_more_subject", "text": "You asked for more on Fixture subject."}),
     row(3, state=state(kept=True, kept_at=T1)),
     row(4, topic="Fixture neighbour", neighbour_of="Fixture topic",
         why={"code": "neighbour", "text": "Next to Fixture topic, which you follow."},
-        source={"name": "Fixture Review", "label": "Research"}),
+        source={"name": "Fixture Review", "type": "research"}),
 ]
 rows_plain = [row(i, prepared="none", headline_rewritten=None, summary=None) for i in range(5)]
 rows_mixed = [row(0), row(1), row(2, prepared="waiting", headline_rewritten=None, summary=None),
@@ -99,8 +99,8 @@ shelf = {"exchanges": [
                         "different": {"shown": False, "enabled": False, "hint": "none", "saved_unread": 0}}, rev=1)},
     {"name": "summaries off: only the source's words", "request": req(3, "shelf.get"),
      "response": ok(3, {"status": status("summaries_off", summaries="off", models=[
-         {"provider": "claude", "name": "Claude Sonnet", "role": "primary", "state": "signed_out", "checked_at": T1},
-         {"provider": "codex", "name": "GPT-6.1 Terra via Codex", "role": "fallback", "state": "missing", "checked_at": T1}]),
+         {"provider": "claude", "model": "sonnet", "role": "primary", "state": "signed_out", "checked_at": T1},
+         {"provider": "codex", "model": "gpt-6.1-terra", "role": "fallback", "state": "missing", "checked_at": T1}]),
          "selection": selection(rows_plain), "pending": None, "first_launch": None, "different": DIFF})},
     {"name": "some rows still preparing", "request": req(4, "shelf.get"),
      "response": ok(4, {"status": status("preparing", preparing={"ready": 2, "total": 5}),
@@ -145,7 +145,7 @@ body = [
     {"type": "omitted", "what": "interactive"},
     {"type": "correction", "text": "Fixture correction: an earlier version gave the wrong quarter.", "dated": T2},
 ]
-ai = {"written_by": {"provider": "codex", "name": "GPT-6.1 Terra via Codex"}, "written_at": T1,
+ai = {"written_by": {"provider": "codex", "model": "gpt-6.1-terra"}, "written_at": T1,
       "headline_rewritten": "Fixture rewritten headline 0", "summary": "Fixture summary 0.", "summary_basis": "full",
       "context": ["Fixture context point one.", "Fixture context point two."],
       "notes": [{"key": "basis-point", "term": "Basis point", "text": "One hundredth of a percentage point."},
@@ -154,7 +154,7 @@ ai = {"written_by": {"provider": "codex", "name": "GPT-6.1 Terra via Codex"}, "w
                 {"key": "basis-point", "block": 1, "span": span(p0, "basis points")},
                 {"key": "sigma", "block": 2, "span": span(p1, "σ")}]}
 article = {"id": "a_fixture0000", "kind": "news", "topic": "Fixture topic", "subject": "Fixture subject",
-           "neighbour_of": None, "source": {"name": "Fixture Source", "label": "News"},
+           "neighbour_of": None, "source": {"name": "Fixture Source", "type": "news"},
            "url": "https://example.org/fixture-0", "published_at": T1, "fetched_at": T1, "read_minutes": 6,
            "headline_original": "Fixture original headline 0", "opening_lines": "Fixture opening lines 0.",
            "access": "full", "body": body, "alternatives": [],
@@ -190,13 +190,13 @@ library = {"exchanges": [
     {"name": "kept list", "request": req(1, "library.list", view="kept", limit=50),
      "response": ok(1, {"view": "kept", "query": None, "count": 1, "next_cursor": None, "rows": [
          {"article_id": "a_fixture0003", "kind": "news", "topic": "Fixture topic", "subject": "Fixture subject",
-          "source": {"name": "Fixture Source", "label": "News"}, "published_at": T1, "access": "full",
+          "source": {"name": "Fixture Source", "type": "news"}, "published_at": T1, "access": "full",
           "prepared": "ready", "headline": "Fixture rewritten headline 3", "headline_is": "rewritten",
           "kept": True, "match": None}]})},
     {"name": "search matching article text after non-BMP characters", "request": req(2, "library.list", view="all", query="third quarter", limit=50),
      "response": ok(2, {"view": "all", "query": "third quarter", "count": 1, "next_cursor": None, "rows": [
          {"article_id": "a_fixture0000", "kind": "news", "topic": "Fixture topic", "subject": "Fixture subject",
-          "source": {"name": "Fixture Source", "label": "News"}, "published_at": T1, "access": "full",
+          "source": {"name": "Fixture Source", "type": "news"}, "published_at": T1, "access": "full",
           "prepared": "ready", "headline": "Fixture rewritten headline 0", "headline_is": "rewritten",
           "kept": False, "match": {"field": "text", "text": snippet, "spans": [span(snippet, "third quarter")]}}]})},
     {"name": "no results", "request": req(3, "library.list", view="all", query="no such phrase", limit=50),
@@ -239,7 +239,11 @@ errors_doc = {"exchanges": [
      "value": {"v": 2, "id": 1, "method": "shelf.get", "params": {}}},
     {"name": "response with both result and error", "schema": "envelope.json#/$defs/response",
      "value": {"v": 1, "id": 1, "ok": True, "rev": 3, "result": {}, "error": {"code": "internal", "message": "x"}}},
-    {"name": "model named inside a row", "schema": "shelf.json#/$defs/row", "value": dict(row(0), written_by="Claude Sonnet")},
+    {"name": "model named inside a row", "schema": "shelf.json#/$defs/row", "value": dict(row(0), written_by="sonnet")},
+    {"name": "display wording where a source type code belongs", "schema": "common.json#/$defs/source",
+     "value": {"name": "Fixture Source", "type": "Primary source"}},
+    {"name": "display wording where the reported model identifier belongs", "schema": "article.json#/$defs/ai",
+     "value": dict(ai, written_by={"provider": "codex", "model": "GPT-6.1 Terra via Codex"})},
     {"name": "three context points", "schema": "article.json#/$defs/ai", "value": dict(ai, context=["a", "b", "c"])},
     {"name": "three go-deeper links", "schema": "article.json",
      "value": dict(article, deeper=article["deeper"] + [{"label": "primer", "article_id": "a_fixture0009", "headline": "x"}])},

@@ -93,7 +93,7 @@
     "neighbour_of": null,
     "source": {
      "name": "Fixture Source",
-     "label": "News"
+     "type": "news"
     },
     "published_at": "2026-11-15T14:10:00Z",
     "read_minutes": 6,
@@ -115,7 +115,71 @@
      "kept_at": null,
      "hidden": false
     },
-    "written_by": "Claude Sonnet"
+    "written_by": "sonnet"
+   }
+  },
+  {
+   "name": "display wording where a source type code belongs",
+   "schema": "common.json#/$defs/source",
+   "value": {
+    "name": "Fixture Source",
+    "type": "Primary source"
+   }
+  },
+  {
+   "name": "display wording where the reported model identifier belongs",
+   "schema": "article.json#/$defs/ai",
+   "value": {
+    "written_by": {
+     "provider": "codex",
+     "model": "GPT-6.1 Terra via Codex"
+    },
+    "written_at": "2026-11-15T14:10:00Z",
+    "headline_rewritten": "Fixture rewritten headline 0",
+    "summary": "Fixture summary 0.",
+    "summary_basis": "full",
+    "context": [
+     "Fixture context point one.",
+     "Fixture context point two."
+    ],
+    "notes": [
+     {
+      "key": "basis-point",
+      "term": "Basis point",
+      "text": "One hundredth of a percentage point."
+     },
+     {
+      "key": "sigma",
+      "term": "σ (sigma)",
+      "text": "A standard deviation."
+     }
+    ],
+    "terms": [
+     {
+      "key": "basis-point",
+      "block": 1,
+      "span": [
+       23,
+       27
+      ]
+     },
+     {
+      "key": "basis-point",
+      "block": 1,
+      "span": [
+       53,
+       65
+      ]
+     },
+     {
+      "key": "sigma",
+      "block": 2,
+      "span": [
+       68,
+       69
+      ]
+     }
+    ]
    }
   },
   {
@@ -124,7 +188,7 @@
    "value": {
     "written_by": {
      "provider": "codex",
-     "name": "GPT-6.1 Terra via Codex"
+     "model": "gpt-6.1-terra"
     },
     "written_at": "2026-11-15T14:10:00Z",
     "headline_rewritten": "Fixture rewritten headline 0",
@@ -186,7 +250,7 @@
     "neighbour_of": null,
     "source": {
      "name": "Fixture Source",
-     "label": "News"
+     "type": "news"
     },
     "url": "https://example.org/fixture-0",
     "published_at": "2026-11-15T14:10:00Z",
@@ -334,7 +398,7 @@
     "ai": {
      "written_by": {
       "provider": "codex",
-      "name": "GPT-6.1 Terra via Codex"
+      "model": "gpt-6.1-terra"
      },
      "written_at": "2026-11-15T14:10:00Z",
      "headline_rewritten": "Fixture rewritten headline 0",

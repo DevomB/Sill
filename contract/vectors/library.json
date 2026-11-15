@@ -29,7 +29,7 @@
        "subject": "Fixture subject",
        "source": {
         "name": "Fixture Source",
-        "label": "News"
+        "type": "news"
        },
        "published_at": "2026-11-15T14:10:00Z",
        "access": "full",
@@ -73,7 +73,7 @@
        "subject": "Fixture subject",
        "source": {
         "name": "Fixture Source",
-        "label": "News"
+        "type": "news"
        },
        "published_at": "2026-11-15T14:10:00Z",
        "access": "full",

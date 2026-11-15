@@ -43,21 +43,7 @@
       "$ref": "common.json#/$defs/string_or_null"
     },
     "source": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "name",
-        "label"
-      ],
-      "properties": {
-        "name": {
-          "type": "string",
-          "maxLength": 80
-        },
-        "label": {
-          "$ref": "common.json#/$defs/source_label"
-        }
-      }
+      "$ref": "common.json#/$defs/source"
     },
     "url": {
       "type": "string",
@@ -513,15 +499,14 @@
           "additionalProperties": false,
           "required": [
             "provider",
-            "name"
+            "model"
           ],
           "properties": {
             "provider": {
               "$ref": "common.json#/$defs/provider"
             },
-            "name": {
-              "type": "string",
-              "maxLength": 60
+            "model": {
+              "$ref": "common.json#/$defs/model_id"
             }
           }
         },
