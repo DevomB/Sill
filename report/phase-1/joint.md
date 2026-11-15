@@ -10,8 +10,8 @@ Status on 2026-11-15: in progress. The phase is not ready for the gate; the tabl
 | --- | --- | --- |
 | The user's architecture decision | Not yet asked. The route comparison is Agent B's and is still being written | `b-desktop.md` |
 | Layering demonstrated on the real desktop | Shown in a headless nested GNOME Shell for two routes (Agent B's tests, rerun by Agent A with the same results). Not yet shown in the live session, which needs the user's go-ahead | `shelf/tests` |
-| A stable first contract | Revision r5. Agent B acked r3 and confirmed r4. r5 adds vectors only (one for every status state, and which untrusted spans a client keeps); Agent B's ack is pending. Both shelf routes read and commit selections through it | `contract/` |
-| A proposed answer to each open question | 1, 2, 3, 7, 10, 13, 14 drafted by Agent A; 2, 3 and 7 now rest on four live attempts, and 2 is redone for three to eight articles. 6 and 8 agreed by both. 9 is revised for the user's decision that Sill chooses the size, and the revision awaits Agent B's review. 4, 5 and the client side of 11 and 12 are Agent B's and are tested but not yet written up | Below |
+| A stable first contract | Revision r6, acked by Agent B. r5 added vectors only (one for every status state, and which untrusted spans a client keeps). r6 adds, in the README only, what a client does with a value it does not know; Agent B agreed the text before it landed. Both shelf routes read and commit selections through it, and Agent B's Rust tests decode the r5 vectors | `contract/` |
+| A proposed answer to each open question | 1, 2, 3, 7, 10, 13, 14 drafted by Agent A; 2, 3 and 7 now rest on four live attempts, and 2 is redone for three to eight articles. 6, 8 and 9 agreed by both; 9 is revised for the user's decision that Sill chooses the size, and carries one case for the user. 4, 5 and the client side of 11 and 12 are Agent B's and are tested but not yet written up | Below |
 | Agreed phase-2 ownership | Agreed, with Agent B's correction applied | Below |
 | Memory against the provisional tiers | Service measured. Shelf routes measured in the nested shell. Reader not yet built or measured; the GTK build packages were installed during the phase. Each model CLI measured on one live request | Below |
 | Cross-review | Agent B reviewed the contract. Agent A reviewed Agent B's shelf work at `c4e9cc1`: of twelve findings, seven are fixed in `93a6976`, two are accepted for the comparison, one is a design case now with the advisor, and two are open (accessibility in the nested shell, the memory table). Agent A reran the suites at `93a6976` and reviewed the client code | Phase record |
@@ -63,7 +63,7 @@ The CLI figures are the CLI's memory, not Sill's. Jobs run one at a time, so onl
 | 6 | Shared singletons | Joint | Agreed. Above, Development never shares a singleton |
 | 7 | Live model output | A | `a-service.md` |
 | 8 | First usable version | Joint | Agreed: yes, with two conditions. `a-service.md` |
-| 9 | Selection slots | Joint | The slot rule for five is agreed. The size rule, the rule at each size and the fate of the setting are Agent A's draft, awaiting Agent B's review. `a-service.md` |
+| 9 | Selection slots | Joint | Agreed: the size rule, the slots at each size and keeping the setting as the most a selection may hold. One case is for the user: whether new stories are counted since the last selection written or the last one seen. `a-service.md` |
 | 10 | Explainers | A | `a-service.md` |
 | 11 | Second client | A and B | Above, One contract; service side in `a-service.md` |
 | 12 | Content model | A and B | `contract/README.md`; service side in `a-service.md`; renderer side pending in `b-desktop.md` |

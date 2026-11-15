@@ -341,7 +341,7 @@ What the reader shows for each block is the renderer's question and, for wording
 
 **8. First usable version.** Yes. By the end of phase 3 the service will serve real selections through `shelf.get`. Both of Agent B's route spikes already draw rows from `shelf.get` through the contract, so the user can judge ranking on real articles two phases early, with publishers' headlines until the logins work. Two conditions: it runs on the user's desktop only with the user's go-ahead to load an extension there, and it stays a bare shelf (rows, summary, the why line, More and Less, Refresh) until the design is applied in phase 5.
 
-**9. Selection slots.** Revised after the user decided that Sill chooses the size. Agent B agreed the slot rule for five articles; the size rule and the table are new and await Agent B's review.
+**9. Selection slots.** Revised after the user decided that Sill chooses the size, and agreed with Agent B, with one case for the user.
 
 *What decides the size.* The number of new stories since the last selection was written, counted without a model.
 
@@ -349,6 +349,8 @@ What the reader shows for each block is the renderer's question and, for wording
 - A story is new when its first item was seen after the last selection was written. Later coverage of an older story is not counted again.
 - Only stories the ranker could show are counted: on a followed or neighbouring topic, from a source the user has not turned down, and not hidden.
 - The count sets the size through five thresholds kept as data. With no new story the update writes nothing and the footer says there are no new articles.
+
+*The case for the user.* The count above runs from the last selection Sill wrote. The user's words were "the last time I refreshed", and the two differ when the computer is on and the user is away. Four updates run, each counts four hours and replaces a selection nobody saw, and the user comes back to a selection sized for the last four hours although a day of news has come out since they last looked. If the user means "since I last looked", the count runs from the last selection they were shown. The service already learns that from the shelf (`shelf.commit`, `shelf.mark_seen`), and it costs no more calls, because the written articles of an unseen selection stay in the reserve and are used again. Agent B found the gap: a shelf that keeps running behind the lock screen must not report a selection as shown there. I think "since I last looked" is what the user meant, and it is listed for them to say.
 
 A longer gap, such as a night's sleep, brings more new stories and so a larger selection. A Refresh a few minutes after an update finds few and gets three. The thresholds cannot be set honestly yet. They need a week of recorded feed items, which phase 3 collects first, and are then set so that the usual update is five and reviewed by the user on real selections. The proposed feeds carry about 750 items a week, about eighteen in four hours before grouping and filtering.
 
@@ -378,5 +380,6 @@ The neighbour and the harder article are never the same article, and when no goo
 2. Whether Sill may present itself as a browser to sources that refuse an honest client, or leave them out.
 3. Review of the starter list: where the line falls for educational blogs and company posts, and whether to keep the four feeds whose addresses `robots.txt` disallows (for The Register, the article pages too).
 4. The daily limit (forty proposed; the design's default is sixteen), the excerpt-only cap, and a hard memory limit or none.
-5. Refresh: whether one pressed soon after an update should be three articles, and whether spares should be written ahead so that it is immediate, at twelve more calls a day (question 2).
-6. An application id. `invalid.sill.Sill` is a placeholder.
+5. The size of a selection: whether "since the last refresh" means since the last selection Sill wrote or since the last one you saw. After a day away with the computer on, the first gives a selection sized for the last four hours and the second one sized for the day (question 9).
+6. Refresh: whether one pressed soon after an update should be three articles, and whether spares should be written ahead so that it is immediate, at twelve more calls a day (question 2).
+7. An application id. `invalid.sill.Sill` is a placeholder.
