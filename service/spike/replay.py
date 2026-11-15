@@ -5,7 +5,8 @@ are conformant by construction, before the real service exists:
 
   python3 serve_dbus.py --replay
 
-shelf.get answers with the shelf vector named by the current state. A test
+service.hello answers for this process's own profile. shelf.get answers with
+the shelf vector named by the current state. A test
 switches state with the spike-only method spike.state {"name": "<vector name>"},
 which also emits a change event, so every designed shelf state can be driven
 from outside. shelf.commit moves from the pending vector to the committed one.
@@ -15,8 +16,11 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from pathlib import Path
 from typing import Any, Callable
+
+from core import profile
 
 VECTORS = Path(__file__).resolve().parents[2] / "contract" / "vectors"
 PENDING = "a written selection is waiting to be committed"
@@ -25,7 +29,7 @@ COMMITTED = "the client commits it"
 
 class Replay:
     def __init__(self) -> None:
-        self.exchanges = [ex for name in ("shelf", "article", "library", "settings", "errors")
+        self.exchanges = [ex for name in ("shelf", "article", "library", "settings", "service", "errors")
                           for ex in json.loads((VECTORS / f"{name}.json").read_text())["exchanges"]]
         self.shelf = {ex["name"]: ex["response"]["result"] for ex in self.exchanges
                       if ex["request"]["method"] in ("shelf.get", "shelf.commit") and ex["response"]["ok"]}
@@ -46,8 +50,9 @@ class Replay:
     def _ok(self, rid: Any, result: dict) -> dict:
         return {"v": 1, "id": rid, "ok": True, "rev": self.rev, "result": result}
 
-    def _err(self, rid: Any, code: str, message: str) -> dict:
-        return {"v": 1, "id": rid, "ok": False, "error": {"code": code, "message": message}}
+    def _err(self, rid: Any, code: str, message: str, **detail: Any) -> dict:
+        error = {"code": code, "message": message, **({"detail": detail} if detail else {})}
+        return {"v": 1, "id": rid, "ok": False, "error": error}
 
     def _shelf(self) -> dict:
         doc = copy.deepcopy(self.shelf[self.state])
@@ -57,8 +62,16 @@ class Replay:
 
     def call(self, request: Any) -> dict:
         if not isinstance(request, dict) or request.get("v") != 1:
-            return self._err(None, "unsupported_version", "This service speaks contract version 1.")
+            return self._err(None, "unsupported_version", "This service speaks contract version 1.", speaks=[1])
         rid, method, params = request.get("id"), request.get("method"), request.get("params", {})
+        if method == "service.hello":
+            client, version = params.get("client"), params.get("contract")
+            if not (isinstance(client, str) and re.fullmatch(r"[a-z][a-z0-9-]{0,39}", client)
+                    and isinstance(version, int) and not isinstance(version, bool)):
+                return self._err(rid, "invalid_params", "client and contract are required.")
+            if version != 1:
+                return self._err(rid, "unsupported_version", "This service speaks contract version 1.", speaks=[1])
+            return self._ok(rid, {"contract": 1, "service": "0.0.0-replay", "profile": profile()})
         if method == "spike.state":
             if params.get("name") not in self.shelf:
                 return self._err(rid, "not_found", "Known states: " + "; ".join(sorted(self.shelf)))

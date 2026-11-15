@@ -1,6 +1,6 @@
 # Service contract
 
-Revision r3: the r1 draft with the amendments from Agent B's review (r2) and the advisor's read against the brief (r3) applied. The phase record in `plan/phase-1-foundation.md` names the agreed revision.
+Revision r4: the r1 draft with the amendments from Agent B's review (r2) and the advisor's read against the brief (r3) applied, and the `service.hello` documents added (r4). The phase record in `plan/phase-1-foundation.md` names the agreed revision.
 
 The contract is a set of JSON documents and the rules for exchanging them. The transport is a thin envelope around them, so the Rust application and a shelf written in any language run the same vectors. Requirements are in `PRODUCT_BRIEF.md` and the approved design; this file says how the service exposes them and does not restate them.
 
@@ -58,7 +58,7 @@ The envelope does not depend on D-Bus. `service/spike` serves the same documents
 
 | Method | Params | Result | Notes | Can start a fetch or a model request |
 | --- | --- | --- | --- | --- |
-| `service.hello` | `client`, `contract` | versions, profile, `rev` | First call. Refuses a client that cannot speak version 1. | Nothing |
+| `service.hello` | `client`, `contract` | `contract`, `service`, `profile` | A client's first call. `client` names the caller for logs and `contract` is the version it speaks. The answer lets it check the version and that it reached its own profile's service; `service` is the service's version, for logs. A version the service does not speak gets `unsupported_version` with `detail.speaks`. The service keeps no session and does not require the call. | Nothing |
 | `shelf.get` | | `shelf.json` | Everything the shelf draws: status, the shown selection, a pending one, the first-launch block, the Different selection hint. Never an article body. | Nothing |
 | `shelf.commit` | `selection_id` | `shelf.json` | The shelf shows a ready selection. Only the shelf knows whether it is in use, so only the shelf commits and the service never swaps by itself. A shelf that starts and finds one pending commits it on first draw. `not_pending` if it is not waiting. | Nothing |
 | `shelf.mark_seen` | `selection_id` | `{}` | Clears the new markers. | Nothing |

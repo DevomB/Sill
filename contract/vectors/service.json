@@ -1,0 +1,92 @@
+{
+ "exchanges": [
+  {
+   "name": "a client's first call",
+   "request": {
+    "v": 1,
+    "id": 1,
+    "method": "service.hello",
+    "params": {
+     "client": "shelf",
+     "contract": 1
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 1,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "contract": 1,
+     "service": "0.0.0-fixture",
+     "profile": "dev-a"
+    }
+   }
+  },
+  {
+   "name": "a client that speaks only a later version is refused",
+   "request": {
+    "v": 1,
+    "id": 2,
+    "method": "service.hello",
+    "params": {
+     "client": "shelf",
+     "contract": 2
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 2,
+    "ok": false,
+    "error": {
+     "code": "unsupported_version",
+     "message": "This service speaks contract version 1.",
+     "detail": {
+      "speaks": [
+       1
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "a client that does not name itself",
+   "request": {
+    "v": 1,
+    "id": 3,
+    "method": "service.hello",
+    "params": {
+     "contract": 1
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 3,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "client and contract are required."
+    }
+   }
+  }
+ ],
+ "invalid": [
+  {
+   "name": "hello answered for a version the client did not ask for",
+   "schema": "envelope.json#/$defs/hello",
+   "value": {
+    "contract": 2,
+    "service": "0.0.0-fixture",
+    "profile": "dev-a"
+   }
+  },
+  {
+   "name": "hello without the profile",
+   "schema": "envelope.json#/$defs/hello",
+   "value": {
+    "contract": 1,
+    "service": "0.0.0-fixture"
+   }
+  }
+ ]
+}

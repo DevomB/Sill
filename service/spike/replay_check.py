@@ -24,6 +24,12 @@ def call(method, **params):
     problems = check.check_exchange({"request": req, "response": resp}) if method != "spike.state" else []
     return resp, problems
 failures = 0
+resp, problems = call("service.hello", client="replay-check", contract=1)
+failures += bool(problems) or not resp["ok"] or resp["result"]["profile"] != "dev-a"
+later, problems2 = call("service.hello", client="replay-check", contract=2); failures += bool(problems2) or later["ok"]
+unnamed, _ = call("service.hello", contract=1); failures += unnamed["ok"]
+print("hello:", resp.get("result"), "| contract 2:", later["error"]["code"], later["error"].get("detail"),
+      "| no client:", unnamed["error"]["code"], "| problems", problems + problems2)
 names = json.load(open(os.path.join(sys.argv[2], "vectors", "shelf.json")))["exchanges"]
 for ex in names:
     if ex["request"]["method"] != "shelf.get": continue

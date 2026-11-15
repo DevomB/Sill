@@ -173,7 +173,11 @@ class Core:
                     "error": {"code": exc.code, "message": exc.message}}
 
     def m_service_hello(self, params: dict[str, Any]) -> dict[str, Any]:
-        return {"contract": CONTRACT_VERSION, "schema": SCHEMA_VERSION, "profile": profile()}
+        if not isinstance(params.get("client"), str) or not isinstance(params.get("contract"), int):
+            raise ContractError("invalid_params", "client and contract are required.")
+        if params["contract"] != CONTRACT_VERSION:
+            raise ContractError("unsupported_version", "This service speaks contract version 1.")
+        return {"contract": CONTRACT_VERSION, "service": "0.0.0-spike", "profile": profile()}
 
     def m_shelf_get(self, params: dict[str, Any]) -> dict[str, Any]:
         sel = self.db.execute(

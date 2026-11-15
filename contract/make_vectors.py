@@ -249,6 +249,22 @@ errors_doc = {"exchanges": [
      "value": dict(article, deeper=article["deeper"] + [{"label": "primer", "article_id": "a_fixture0009", "headline": "x"}])},
 ]}
 
+HELLO = {"contract": 1, "service": "0.0.0-fixture", "profile": "dev-a"}
+service = {"exchanges": [
+    {"name": "a client's first call", "request": req(1, "service.hello", client="shelf", contract=1),
+     "response": ok(1, HELLO)},
+    {"name": "a client that speaks only a later version is refused",
+     "request": req(2, "service.hello", client="shelf", contract=2),
+     "response": err(2, "unsupported_version", "This service speaks contract version 1.", speaks=[1])},
+    {"name": "a client that does not name itself", "request": req(3, "service.hello", contract=1),
+     "response": err(3, "invalid_params", "client and contract are required.")},
+], "invalid": [
+    {"name": "hello answered for a version the client did not ask for", "schema": "envelope.json#/$defs/hello",
+     "value": dict(HELLO, contract=2)},
+    {"name": "hello without the profile", "schema": "envelope.json#/$defs/hello",
+     "value": {"contract": 1, "service": "0.0.0-fixture"}},
+]}
+
 events = {"events": [
     {"v": 1, "event": "changed", "rev": 58, "topics": ["shelf", "status"]},
     {"v": 1, "event": "changed", "rev": 59, "topics": ["article:a_fixture0003", "shelf", "library"]},
@@ -294,6 +310,6 @@ offsets = {"note": "Spans are half-open [start, end) and count Unicode code poin
 
 OUT.mkdir(exist_ok=True)
 for name, doc in (("shelf", shelf), ("article", articles), ("library", library), ("settings", settings),
-                  ("errors", errors_doc), ("events", events), ("offsets", offsets)):
+                  ("service", service), ("errors", errors_doc), ("events", events), ("offsets", offsets)):
     (OUT / f"{name}.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
 print("wrote", len(list(OUT.glob("*.json"))), "vector files")

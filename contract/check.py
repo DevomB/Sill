@@ -21,6 +21,7 @@ RESULT_SCHEMA = {  # method -> schema of the result object
     "article.get": {"$ref": "article.json"}, "library.list": {"$ref": "library.json"},
     "settings.get": {"$ref": "settings.json"}, "settings.set": {"$ref": "settings.json"},
     "selection.get": {"$ref": "shelf.json#/$defs/selection"},
+    "service.hello": {"$ref": "envelope.json#/$defs/hello"},
 }
 TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
 SMALL = {"shelf.get", "shelf.commit", "shelf.different", "selection.get"}   # what an in-shell client reads
