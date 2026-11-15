@@ -33,9 +33,9 @@ Each needs a proposed answer in the phase report, for the user's review.
 
 - GNOME Shell 50.6 on Wayland. Mutter has no layer-shell support, so every shelf route needs a Shell extension. `gnome-shell --devkit` exists, but `mutter-devkit` is not installed.
 - Rust 1.100, Python 3.14.10, GJS 1.88.1. GTK4 4.22.5 and libadwaita 1.9.4. Their `-devel` packages were missing when the phase started; the user installed them during it.
-- Claude Code CLI 2.1.325 and Codex CLI 0.169.0, which lists `gpt-6.1-terra`. Neither login is verified; an earlier Claude request returned an expired token.
+- Claude Code CLI 2.1.325 and Codex CLI 0.169.0, which lists `gpt-6.1-terra`. Neither login was verified when the phase started, and an earlier Claude request had returned an expired token. Each CLI completed one live request during the phase.
 - IBM Plex and Newsreader fonts are not installed.
-- Memory seen: GNOME Shell about 326 MB resident, the Claude CLI about 275 MB in an interactive session, the Codex CLI about 120 MB. A one-shot Claude request has not been measured.
+- Memory seen: GNOME Shell about 326 MB resident, the Claude CLI about 275 MB in an interactive session, the Codex CLI about 120 MB. One-shot requests were measured during the phase; the figures are in `report/phase-1/a-service.md`.
 
 ## Needed from the user before or during this phase
 
