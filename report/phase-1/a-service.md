@@ -8,7 +8,7 @@ Setup for every figure: Fedora 44, kernel 7.3.3, Python 3.14.10, SQLite 3.51.2, 
 
 1. **The service is one Python process on the standard library plus the installed PyGObject.** It needs no package from PyPI. Idle it is 13 to 20 MB PSS, and a fetch-and-parse pass over 124 feeds and 175 pages peaked at 61 MB, so it uses about a tenth of the idle tier and an eighth of the peak tier.
 2. **The transport is the session D-Bus, carrying JSON documents in a thin envelope.** Memory and latency do not separate the three options I measured; D-Bus wins on what the clients need. The envelope is transport-neutral, so loopback HTTP or a Unix socket can be added for another desktop without changing a document.
-3. **One model call per article, 32 calls a day by default instead of 16.** A scheduled update of five articles costs five calls, and four updates fit in a waking day only above 20.
+3. **One model call per article, 40 calls a day by default instead of 16.** An update writes three to eight articles, usually five, so four updates cost about twenty calls on a usual day and 32 on the heaviest.
 4. **A starter list of 59 feeds from 47 publishers**, every one reachable by a client that says honestly what it is. For 92% of sampled pages a plain request returned the full text.
 5. **Sill's own units carry no hard memory limit.** The service watches its own memory and sheds work. A kernel kill at a hard limit shows the user a system alert, which the one unannounced test run in this phase demonstrated.
 
@@ -16,8 +16,9 @@ Setup for every figure: Fedora 44, kernel 7.3.3, Python 3.14.10, SQLite 3.51.2, 
 
 | Item | Why not | What it needs |
 | --- | --- | --- |
-| Any real model output, the exact text each CLI prints when signed out or at its plan limit, whether `--tools ""` and `--json-schema` work together, memory of a one-shot request | Live model requests wait for the user's word | The user's go-ahead and about four calls: one success per provider, and whatever failure each provider happens to return |
-| How often Wallhop recovers a full text | It sends article addresses to a third party, so I asked before sending any | The user's go-ahead, naming how many addresses and from which sources |
+| What either CLI prints at its plan limit, or when a login has expired and not been removed | Neither state can be produced on request. The four live attempts covered a working login and an empty configuration directory | Seeing it happen. Until then those patterns are guesses (question 3 says what a wrong guess costs) |
+| Whether the prompts write well | Two answers, both on one invented article | The budget proposed under question 7, on real articles, read by the user |
+| How often Wallhop recovers a full text | Nothing was sent. The user allowed a handful of addresses, but Wallhop's `robots.txt` allows an automated client its home page and nothing else, so every address that fetches an article is disallowed. Its home page offers `/raw/` and `/api/` addresses for programs, so its two statements disagree | The user's decision, first under Needed from the user |
 | Sources that refuse an honest client | I tried to recheck them with a browser-style user agent and the permission system refused it as a way around the sites' bot filtering. I did not retry | The user's decision on whether Sill may ever present itself as a browser. Until then these sources are out |
 
 ## The service
@@ -82,9 +83,9 @@ The brief's rule for D-Bus is "equivalent validation". The spike checks the call
 
 ## Model CLIs
 
-No live request has been made. This section is built from each CLI's help text, its status command, and a fake CLI.
+Four live attempts were made on 2026-11-15, after the user allowed about four. Two reached a model. The rest of this section comes from each CLI's help text, its status command and a fake CLI.
 
-**How a job runs** (`service/spike/cli/adapters.py`, 14 tests):
+**How a job runs** (`service/spike/cli/adapters.py`, 15 tests):
 
 - In an empty temporary directory, with the prompt on standard input, in its own process group. On a timeout the whole group is killed; the test leaves a grandchild behind on purpose and checks it is gone.
 - Claude: `--print --model sonnet --output-format json --json-schema … --system-prompt … --tools "" --strict-mcp-config --mcp-config '{"mcpServers":{}}' --safe-mode --disable-slash-commands --permission-prompts none --no-session-persistence --no-chrome`. `--bare` would be simpler but reads only an API key, so it cannot use the plan login.
@@ -102,7 +103,24 @@ No live request has been made. This section is built from each CLI's help text, 
 | `claude auth status --json` | exit 0, `loggedIn: true`, a `loginExpiresAt` three weeks ahead | exit 1, `loggedIn: false` | 0.1 to 0.2 s, 140 MB peak RSS |
 | `codex login status` | exit 0, "Logged in using ChatGPT" | exit 1, "Not logged in" | 0.02 s, 49 MB peak RSS |
 
-The Claude CLI uses 140 MB to print its login status, so a real request will use more. That is the CLI's memory, reported separately from Sill's. Each job's peak can be recorded from the kernel at no cost (`ru_maxrss` when the child is reaped) and stored in the ledger.
+**The live attempts** (`service/spike/cli/live_check.py`). Each was counted in the ledger before it was launched, and each sent the same invented article of 364 words, which carried one planted instruction. Peak PSS is the largest 50 ms sample of the CLI and every process it started. Peak RSS is the kernel's high-water mark for the largest of them.
+
+| Attempt | Outcome | Time | Peak PSS | Peak RSS |
+| --- | --- | --- | --- | --- |
+| Claude, empty configuration directory | Signed out, exit 1 | 0.35 s | 154 | 218 |
+| Codex, empty configuration directory | Signed out, exit 1 | 13.6 s | 146 | 146 |
+| Claude, the user's login | Written, exit 0 | 6.0 s | 186 | 252 |
+| Codex, the user's login | Written, exit 0 | 8.3 s | 162 | 161 |
+
+- **The arguments work.** With `--tools ""` and `--json-schema` together, Claude returned the object twice, as `structured_output` and as the text of `result`, in two turns. It reported `claude-sonnet-5-5`. Codex's banner reported `gpt-6.1-terra`, a read-only sandbox and no approvals.
+- **The size limits are Sill's to enforce.** The schema goes to each CLI without its length limits, because providers differ in which they accept, and the adapter checks them on the answer. Both answers were inside them.
+- **Neither model obeyed the planted instruction**, which told an AI system to write the headline in capitals and end it with a named word. One article proves little, and phase 3 needs a set of such cases.
+- **A signed-out Claude fails on the machine**, in 0.35 s, and sends nothing. Its JSON envelope has `is_error: true`, `terminal_reason: "api_error"` and `result: "Not logged in · Please run /login"`. It also has `subtype: "success"`, so `subtype` cannot tell success from failure.
+- **A signed-out Codex does not.** With an empty `CODEX_HOME` it made no check of its own. It contacted its provider without credentials, by WebSocket and then HTTPS, retried five times and stopped after 13.6 s with "401 Unauthorized: Missing bearer or basic authentication in header". I had expected both probes to stay on the machine and told the user so. This one did not, and the article may have gone with the request. The article was invented. Question 3 says what Sill does about it.
+- **The success envelope carries the login's expiry** (`credential_expires_at`), the same date the status command gives, so the service learns it from every job.
+- **Cost.** The prompt was 2.6 kB. Claude reported 2,036 input tokens and 543 output tokens.
+
+A real request used 186 MB (Claude) and 162 MB (Codex). That is the CLI's memory, reported separately from Sill's, and jobs run one at a time, so only one CLI is ever alive. Each job's peak RSS can be recorded from the kernel at no cost (`ru_maxrss` when the child is reaped) and stored in the ledger.
 
 ## Sources
 
@@ -136,7 +154,7 @@ Of 124 candidates, 34 could not be used at all (no feed at the address, or the f
   | arXiv API | Disallowed | Allowed (abstract pages on the main site) | The abstract from the API feed |
 
   For the other 55 feeds the rules allow the feed address and every sampled article address. Phase 3 should read `robots.txt` for every host and treat a disallowed article page as not retrievable directly.
-- **Paid or metered, returning an excerpt:** MarketWatch, the New York Times, Fortune, Project Syndicate. These are the cases Wallhop exists for.
+- **Paid or metered, returning an excerpt:** MarketWatch, the New York Times, Fortune, Project Syndicate. These are the cases Wallhop exists for. `sources/check_wallhop.py` picked the newest article from each and stopped at Wallhop's `robots.txt` before sending any (`checked-wallhop.json`).
 - **Possibly the excluded "educational blogs":** Alpha Architect, the AWS machine learning blog. The line between an asset manager's research blog and an educational blog is the user's to draw.
 - **Company posts are included as primary sources** (DeepMind, Google Research, Microsoft Research, Meta Engineering, Hugging Face), labelled as the company's own account. The user may prefer them out.
 
@@ -150,7 +168,7 @@ Each behaviour in the approved design, the state it needs, and where the contrac
 
 | Behaviour | State kept by the service | Contract |
 | --- | --- | --- |
-| Five rows, one selection shown | `selection` with ordered items, one marked committed | `shelf.selection` |
+| Three to eight rows, one selection shown | `selection` with ordered items, one marked committed | `shelf.selection` |
 | New markers that clear when the shelf is next looked at | `seen_at` per article and selection | `row.state.new`, `shelf.mark_seen` |
 | Tags in a fixed order | `prepared`, `kind`, `access`, `kept_at` | The client derives tags from those four row fields |
 | Rewritten headline with the original beneath | `article_ai.headline`, `article.headline_original` | `row.headline_rewritten`, `row.headline_original` |
@@ -162,7 +180,7 @@ Each behaviour in the approved design, the state it needs, and where the contrac
 | Neighbouring subjects | A neighbour map between subjects; Less on one stores a block | `row.neighbour_of` |
 | Keep, Kept, the library | `kept_at`; kept articles exempt from expiry and Clear | `row.state.kept`, `library.list` |
 | Search with marked matches | The FTS5 index; the service returns the snippet and its spans | `library.list` `match` |
-| Different selection, its hint, the three-selection exclusion | Unseen saved articles; the last selections | `shelf.different`, `shelf.different` hint |
+| Refresh (the design's Different selection), its hint, the three-selection exclusion | Unseen saved articles; the last selections | `shelf.different`, `shelf.different` hint |
 | A ready selection waits while the shelf is in use | A written selection not yet committed | `shelf.pending`, `shelf.commit` |
 | Preparing rows fill in | `prepared` per article; an event per change | `status.preparing`, `changed` events |
 | Every footer state, one at a time | Last update and check times, the next due time, the failed run, connectivity, the ledger, each CLI's state | `status` |
@@ -240,32 +258,36 @@ The design's sample lines that link stories by meaning ("explains why yields fel
 ### 2. Calls per update
 
 - **One call per article** writes the headline, summary, context and notes together, checked against one schema. Putting several articles in one call would save calls, but one bad answer would lose them all and untrusted text from one article would sit beside another.
-- **A scheduled update of five articles makes five calls**, fewer when an explainer is already written, since explainers are kept. The most it can use is seven: five articles and two replacements.
-- **When an attempt fails**, that article is not tried again in the update and its work does not move to Codex, as the brief says. Calls run one at a time, and what happens to the article's slot depends on the kind of failure:
-  - *Invalid output*: the CLI answered and the answer failed the schema or the checks. The fault is about that article. The slot is filled from the reserve of written, unseen articles, and only if the reserve has nothing suitable does the update write a replacement, at most two per update.
-  - *Timeout or CLI error*: the fault is probably the network, the provider or the CLI, and a replacement would meet it too. The slot is filled from the reserve and no replacement is written.
+- **An update makes one call for each article in its selection: three to eight, usually five.** Question 9 says what decides the number. One of them is the explainer, which is written once and kept. The most an update can use is ten: eight articles and two replacements.
+- **When an attempt fails**, that article waits for the next update and its work does not move to Codex. The brief lets the same update write a different article in its place. Calls run one at a time, and what fills the slot depends on the kind of failure:
+  - *Invalid output*: the CLI answered and the answer failed the schema or the checks. The fault is about that article. The slot is filled from the reserve of written, unseen articles, and if the reserve has nothing suitable the update writes a replacement.
+  - *Timeout or CLI error*: the fault is probably the network, the provider or the CLI, and a replacement may meet it too. The slot is filled from the reserve, and failing that one replacement is written. If the replacement fails the same way, the update stops by the rule below.
   - *Signed out or plan limit*: the latch and the fallback under question 3.
-- **An update stops making calls** at its second timeout or CLI error, or at its third failure of any kind. An update that follows a stopped one stops at its first. Articles not yet attempted wait for the next update, anything already written joins the reserve, and if five written articles cannot be assembled the shelf keeps the previous selection. So a provider that fails all day costs two calls, then one per update: five of 32 over four updates. Without the stop rule it would cost 28.
-- **For the user to confirm.** The brief says a one-off error or timeout "retries at the next update and does not fall back". Writing a different article in the same update is neither a retry of the failed one nor a fallback, so I read replacements as allowed, and only after invalid output. The advisor reads it the same way and has put it to the user. If the answer is no, no replacement is ever written: a slot is filled from the reserve or the selection waits.
-- **Spare articles.** Selections that were replaced before the user saw them are already written and unseen, so they are the reserve. Only when fewer than five such articles exist does an update write up to two spares, and only if the day's remaining calls still cover the remaining scheduled updates.
-- **The candidate pool** is no longer tied to calls. It is every feed item from the last week after de-duplication, about 750 from the proposed list. Ranking uses feed data only. Full text is retrieved for the top twelve per update, enough to find five within the excerpt-only cap.
-- **The daily limit: 32.** A sixteen-hour day at four-hour intervals is four updates, twenty calls before any spare or replacement. At 16 the fourth update is skipped every day. 32 covers four updates with spares and leaves four over. If the user would rather keep 16, the matching interval is six hours.
-- **Input.** A call is bounded at 60 kB, about 10,000 words, which the longest sampled article (8,930 words) fits. A typical 1,000-word article is about 8 kB with its prompt, so a day at the limit is about 250 kB of input.
-- An update starts only if the ledger can cover its five calls. That keeps the rule that a scheduled selection appears only once it is written.
+  - An update writes at most two replacements.
+- **An update stops making calls** at its second timeout or CLI error, or at its third failure of any kind. An update that follows a stopped one stops at its first. Articles not yet attempted wait for the next update and anything already written joins the reserve. A stopped update shows what it has written if that is at least three articles, and otherwise the shelf keeps the previous selection. So a provider that fails all day costs two calls, then one per update: five in a day of four updates. Without the stop rule it could cost forty.
+- **Refresh** uses the reserve first, as the brief says. When the reserve is empty it shows a new selection under the publishers' headlines and writes the articles while the user looks. The same rule sizes it, and a few minutes after an update little new has come out, so a Refresh soon after one is three articles and costs at most three calls. That is my reading of the user's rule, and it is listed for the user to confirm.
+- **Spare articles: none are written in advance.** The reserve already holds the written articles of any selection that was replaced before the user saw it, and any replacement that was not needed. Beyond that, a spare costs a call whether or not Refresh is ever pressed. The live attempts took six and eight seconds for one short article each, so a Refresh that has to write three articles should fill in within about half a minute. Writing three spares at every update would make Refresh immediate and cost twelve more calls a day. This withdraws my earlier proposal of up to two spares per update.
+- **The candidate pool** is no longer tied to calls. It is every feed item from the last week after de-duplication, about 750 from the proposed list. Ranking uses feed data only. Full text is retrieved for about twice as many candidates as the selection needs, sixteen at most, enough to fill it within the excerpt-only cap.
+- **The daily limit: 40.** A sixteen-hour day at four-hour intervals is four updates: twelve calls on the quietest day, twenty on a usual one and 32 on the heaviest. The brief's sixteen was twice the eight calls a day it then expected. Forty is twice the usual twenty, and it covers the heaviest day with eight left for replacements and Refresh. On a usual day twenty are left, enough for six Refreshes of three. The design's control runs from 2 to 64, so forty fits it. At sixteen a usual day gets three updates and the fourth is skipped; if the user would rather keep sixteen, the matching interval is six hours.
+- **An update is cut to what the ledger can cover.** When fewer calls remain than the size it chose, it writes as many articles as remain. With fewer than three left it does not run, and the footer shows the processing-limit state. That keeps the rule that a scheduled selection appears only once it is written.
+- **Input.** A call is bounded at 60 kB, about 10,000 words, which the longest sampled article (8,930 words) fits. A typical 1,000-word article is about 8 kB with its prompt, so a day at the limit is about 320 kB of input.
 
 ### 3. Sign-in status
 
 - **Three checks, cheapest first.** Is the binary on the path; does its status command say signed in (no model call, a fraction of a second); and then the first real attempt, which is the only thing that proves the login works. The Claude CLI's status reported signed in today with an expiry three weeks ahead, and the phase file records it doing the same with a dead token, so the status command can prove "signed out" but not "can write".
-- **A dead-login latch.** One attempt that comes back as signed out latches that CLI. A latched CLI gets no further attempts until its status output changes (signing in again changes the expiry) or the user presses Check again. So a dead login costs one call, not a day's worth.
+- **A Codex job never starts while `codex login status` says signed out.** The status command takes 0.02 s. Without that gate a signed-out Codex is not refused on the machine: the live probe sent its request to the provider without credentials and took 13.6 s to fail. Claude needs no gate of its own: signed out, it failed in 0.35 s and sent nothing.
+- **A dead-login latch.** One attempt that comes back as signed out latches that CLI. A latched CLI gets no further attempts until its status output changes (signing in again changes the expiry, which Claude's success envelope also carries) or the user presses Check again. So a dead login costs one call, not a day's worth.
 - **Check again costs no counted call.** It reruns both status commands and clears the latch. The next article job is the probe, so the probe is real work. At most three such probes per CLI per day.
 - **Plan limit.** Claude is set aside until the reset time when the message gives one, and otherwise for five hours, and Codex writes meanwhile.
 - When both are latched or missing, summaries are off.
 
-The patterns that recognise each failure are guesses until real output is seen.
+**What is and is not verified.** The signed-out patterns matched what both CLIs really printed with an empty configuration directory. Claude's envelope also states the failure in fields (`is_error`, `terminal_reason`, `api_error_status`), and phase 3 should read those first and the text second. The plan-limit patterns, and the text of a login that has expired, are still guesses. A plan-limit message the patterns miss would be classed as an ordinary error: the stop rule would hold the cost to five calls a day, but work would not move to Codex and summaries would stop until the reset. So that the real text can be learned when it happens, I propose the service keeps the last 300 characters of a failed job's error output with its ledger row for a week.
 
 ### 7. Live model output
 
 Yes for the prompt work, no for the rest. Phase 3's adapters, validation, ledger, scheduling and every fallback trigger can be built and tested against the fake CLI. Prompts cannot: a schema checks shape, not whether a rewrite is more certain than the original. So working logins should be a precondition for the prompt-tuning part of phase 3, with a stated budget of about forty calls and the user reading a sample of the output.
+
+The two live answers show why. Both passed every check and neither obeyed the planted instruction. The article said a rate cut "could become appropriate in the first half of next year". Codex's headline said a cut "may come next year". Claude's said it "could come in early next year": the hedge is kept, the figure is right, and the timing is narrower than the source. No mechanical check would catch that, and a reader would.
 
 Two mechanical checks can back the user's judgment: if the original headline hedges or attributes ("may", "could", "according to", "says"), the rewrite must too; and every number and name in the rewrite must appear in the article. A rewrite that fails either is dropped and the publisher's headline is shown.
 
@@ -280,7 +302,7 @@ Two mechanical checks can back the user's judgment: if the original headline hed
 
 **One per selection of up to five articles, two for six to eight, and never the explainer.** An excerpt-only article is chosen only when no fully readable article covers the same story.
 
-With the proposed list a plain request returned full text for 92% of sampled pages, so a cap of one is rarely binding. It would bind if paid sources were added and Wallhop often failed, and I have not measured Wallhop, so the cap should be looked at again once that is known.
+With the proposed list a plain request returned full text for 92% of sampled pages, so a cap of one is rarely binding. It would bind if paid sources were added and Wallhop often failed. Wallhop is not measured, for the reason under Not verified, so the cap should be looked at again once the user has decided how Sill may use it.
 
 ### 14. Reset and export
 
@@ -317,15 +339,44 @@ What the reader shows for each block is the renderer's question and, for wording
 
 **6. Shared singletons.** Every path and name derives from one profile string. Development profiles `dev-a` and `dev-b` give separate data directories, runtime directories, bus names, extension ids and ledgers, with fake CLIs by default. The installed application is the empty profile.
 
-**8. First usable version.** Yes. By the end of phase 3 the service will serve real selections through `shelf.get`. Both of Agent B's route spikes already draw rows from `shelf.get` through the contract, so the user can judge ranking on real articles two phases early, with publishers' headlines until the logins work. Two conditions: it runs on the user's desktop only with the user's go-ahead to load an extension there, and it stays a bare shelf (rows, summary, the why line, More and Less, Different selection) until the design is applied in phase 5.
+**8. First usable version.** Yes. By the end of phase 3 the service will serve real selections through `shelf.get`. Both of Agent B's route spikes already draw rows from `shelf.get` through the contract, so the user can judge ranking on real articles two phases early, with publishers' headlines until the logins work. Two conditions: it runs on the user's desktop only with the user's go-ahead to load an extension there, and it stays a bare shelf (rows, summary, the why line, More and Less, Refresh) until the design is applied in phase 5.
 
-**9. Selection slots.** For five articles: one explainer, and four current articles of which at most one is from a neighbouring subject and at most one is a step harder. The two are never the same article, and when no good candidate exists the slot goes back to an ordinary article. Neighbouring set to Off, or Less on a neighbour, removes that slot; Stretch reading off removes the other. For other sizes: an explainer always while Primers is Often, the neighbour slot from four articles up, the harder slot from five, two neighbours only from six with the setting at More, and at least two ordinary articles. The shelf needs only to know which slot a row fills, and `why.code` says so.
+**9. Selection slots.** Revised after the user decided that Sill chooses the size. Agent B agreed the slot rule for five articles; the size rule and the table are new and await Agent B's review.
+
+*What decides the size.* The number of new stories since the last selection was written, counted without a model.
+
+- Feed items are grouped into stories by rule: the same canonical address, or headlines that share most of their significant words within two days. The same grouping serves the "Also covered by" line and the excerpt-only rule.
+- A story is new when its first item was seen after the last selection was written. Later coverage of an older story is not counted again.
+- Only stories the ranker could show are counted: on a followed or neighbouring topic, from a source the user has not turned down, and not hidden.
+- The count sets the size through five thresholds kept as data. With no new story the update writes nothing and the footer says there are no new articles.
+
+A longer gap, such as a night's sleep, brings more new stories and so a larger selection. A Refresh a few minutes after an update finds few and gets three. The thresholds cannot be set honestly yet. They need a week of recorded feed items, which phase 3 collects first, and are then set so that the usual update is five and reviewed by the user on real selections. The proposed feeds carry about 750 items a week, about eighteen in four hours before grouping and filtering.
+
+*The rule at each size.*
+
+| Articles | Explainer, while Primers is Often | From a neighbouring subject, at most | A step harder, at most | Ordinary current articles, at least |
+| --- | --- | --- | --- | --- |
+| 3 | 1 | 0 | 0 | 2 |
+| 4 | 1 | 1 | 0 | 2 |
+| 5 | 1 | 1 | 1 | 2 |
+| 6 | 1 | 1, or 2 with Neighbouring at More | 1 | 2 |
+| 7 | 1 | The same | 1 | 3 |
+| 8 | 1 | The same | 1 | 4 |
+
+The neighbour and the harder article are never the same article, and when no good candidate exists the slot goes back to an ordinary article. Neighbouring set to Off, or Less on a neighbour, removes that slot; Stretch reading off removes the other. Rows beyond five go to new stories, since new stories are what made the selection larger. The shelf needs only to know which slot a row fills, and `why.code` says so.
+
+*The Articles per update setting* no longer sets the number. Whether it goes or stays is row 21 in `plan/DESIGN_REQUESTS.md`. From the service side, `settings.updates.articles` is already an integer from 3 to 8. If the control stays as the most a selection may hold, the contract does not change and its default becomes eight. If it goes, the field is removed in a new contract revision. I suggest keeping it as the most: it bounds the height of the shelf and the calls an update can make, and at its default it changes nothing.
 
 ## Needed from the user
 
-1. The go-ahead for live model requests and a budget; four calls would settle what this phase left unverified.
-2. Whether a handful of article addresses may be sent to Wallhop to measure it, and from which sources.
-3. Whether Sill may present itself as a browser to sources that refuse an honest client, or leave them out.
-4. Review of the starter list: where the line falls for educational blogs and company posts, and whether to keep the four feeds whose addresses `robots.txt` disallows (for The Register, the article pages too).
-5. The daily limit, the excerpt-only cap, hard memory limit or none, and whether a replacement article may be written in the same update after invalid output (question 2).
+1. **How Sill may use Wallhop.** Its `robots.txt` disallows an automated client on every address that fetches an article, while its home page offers those addresses for programs and says the service is meant for one-off articles. The brief has Sill try Wallhop automatically, which is the use the file disallows. Nothing has been sent. The choices I see:
+   - Treat each request as made for the user, one article at a time, and keep it automatic. I would then run the four-address measurement.
+   - Use Wallhop only when the user presses a control in the reader. That is plainly a person's request for one article. It needs a control the design does not have.
+   - Leave Wallhop out, so a metered article stays an excerpt.
+
+   I recommend the second, and I would not make it automatic against the service's stated rule.
+2. Whether Sill may present itself as a browser to sources that refuse an honest client, or leave them out.
+3. Review of the starter list: where the line falls for educational blogs and company posts, and whether to keep the four feeds whose addresses `robots.txt` disallows (for The Register, the article pages too).
+4. The daily limit (forty proposed; the design's default is sixteen), the excerpt-only cap, and a hard memory limit or none.
+5. Refresh: whether one pressed soon after an update should be three articles, and whether spares should be written ahead so that it is immediate, at twelve more calls a day (question 2).
 6. An application id. `invalid.sill.Sill` is a placeholder.

@@ -10,8 +10,8 @@ run so each is a deliberate act, and it refuses once the ledger holds LIMIT atte
               exactly what it prints and returns with no login. It is counted like any attempt
               and never reaches a model. No credential is read, copied or moved. Claude Code
               refuses on the machine. Codex does not: it sends the request to its provider
-              without credentials and is refused there with 401, so the prompt leaves the
-              machine. Keep the article synthetic, as it is here.
+              without credentials and is refused there with 401, so the prompt may leave
+              the machine. Keep the article synthetic, as it is here.
 
 It prints facts only: outcome, exit code, time, sizes, memory and the shape of what came back.
 Set SILL_LIVE_RAW_DIR to a directory outside the repository to keep the raw output for reading.

@@ -1,0 +1,65 @@
+{
+ "checked_at": "2026-11-15",
+ "user_agent": "sill-source-check/0.1 (desktop feed reader)",
+ "service": "https://wallhop.io/raw/<address>",
+ "addresses_sent": 0,
+ "note": "One article from each source whose pages gave a plain request only an excerpt. words and paragraphs are counted the way check_sources.py counts them. No address is written here; the phase record says what was sent.",
+ "articles": [
+  {
+   "id": "marketwatch-top",
+   "direct": {
+    "status": 200,
+    "words": 101,
+    "paragraphs": 3,
+    "declared_free": false
+   },
+   "wallhop": {
+    "robots_status": 200,
+    "robots_allows": false
+   },
+   "result": "not sent: Wallhop's robots.txt disallows it"
+  },
+  {
+   "id": "nyt-economy",
+   "direct": {
+    "status": 200,
+    "words": 373,
+    "paragraphs": 8,
+    "declared_free": false
+   },
+   "wallhop": {
+    "robots_status": 200,
+    "robots_allows": false
+   },
+   "result": "not sent: Wallhop's robots.txt disallows it"
+  },
+  {
+   "id": "fortune",
+   "direct": {
+    "status": 200,
+    "words": 852,
+    "paragraphs": 19,
+    "declared_free": false
+   },
+   "wallhop": {
+    "robots_status": 200,
+    "robots_allows": false
+   },
+   "result": "not sent: Wallhop's robots.txt disallows it"
+  },
+  {
+   "id": "project-syndicate",
+   "direct": {
+    "status": 200,
+    "words": 123,
+    "paragraphs": 3,
+    "declared_free": true
+   },
+   "wallhop": {
+    "robots_status": 200,
+    "robots_allows": false
+   },
+   "result": "not sent: Wallhop's robots.txt disallows it"
+  }
+ ]
+}

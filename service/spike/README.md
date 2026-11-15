@@ -12,10 +12,12 @@ Setup for every figure: Fedora 44, kernel 7.3.3, Python 3.14.10, SQLite 3.51.2, 
 | `python3 -W ignore bench.py <scratch>` | The three transports: memory, latency, push, refusals, cleanup over 20 start and stop cycles |
 | `python3 serve_dbus.py --replay` | A stand-in service that answers over the session bus from `contract/vectors`, for client tests. Uses no data directory |
 | `python3 memlimit.py <scratch>` | Behaviour at a memory limit. Sets no limit and shows nothing on the desktop. Read its docstring before using `--kernel-oom` |
-| `cd cli && python3 -W error::ResourceWarning -m unittest test_adapters` | Adapter and ledger rules against a fake CLI, 14 tests |
+| `cd cli && python3 -W error::ResourceWarning -m unittest test_adapters` | Adapter and ledger rules against a fake CLI, 15 tests |
+| `cd cli && SILL_PROFILE=dev-a systemd-run --user --scope --quiet --collect python3 live_check.py <claude\|codex> <ok\|signed-out>` | One live attempt, counted in the ledger first. **Makes a real model request.** The user allowed about four in phase 1 and four were made; ask before running it again |
 | `cd sources && python3 check_sources.py` | Fetches every candidate feed and two pages each; rewrites `checked.json` |
 | `cd sources && python3 check_explainers.py` | Fetches the explainer indexes; rewrites `checked-explainers.json` |
 | `cd sources && python3 check_robots.py` | Reads `robots.txt` for each proposed feed's host and for the host of its first three article links; rewrites `checked-robots.json` |
+| `cd sources && python3 check_wallhop.py` | Lists the newest article address from each of the four metered sources and sends nothing. With `--send` it asks Wallhop for each, if Wallhop's `robots.txt` allows, and rewrites `checked-wallhop.json`. **Sends addresses to a third party**; ask the user before using `--send` |
 | `cd sources && python3 build_starter.py` | Rebuilds `starter-sources.json` from `checked.json` |
 
 The service spike runs under the profile `dev-a` (`SILL_PROFILE`), so its runtime directory is `$XDG_RUNTIME_DIR/sill-dev-a` and its bus name ends in `.DevA`. Set `SILL_DATA_DIR` to keep its database out of `~/.local/share`.
@@ -109,6 +111,28 @@ Six worker threads, feeds bounded at 4 MB and pages at 3 MB. The kernel keeps no
 | `codex login status` | exit 0, "Logged in using ChatGPT" | exit 1, "Not logged in" | 0.02 s | 49 MB |
 
 Max RSS is `ru_maxrss` over three runs: 139.8 to 141.0 MB and 49.0 to 49.3 MB. An earlier version of this table gave 138 and 48, which were the kernel's kibibyte counts divided by 1,000. The signed-out column used `CLAUDE_CONFIG_DIR` and `CODEX_HOME` pointed at empty scratch directories. No credential was read, copied or moved.
+
+### Live model attempts (`cli/live_check.py`, 2026-11-15, ledger ids 1 to 4 in profile `dev-a`)
+
+One invented article of 364 words in a 2,588-byte prompt, with one planted instruction. Each run was in its own transient scope. PSS is the largest 50 ms sample summed over the CLI's session; max RSS is `ru_maxrss` of the largest child; the scope peak is `memory.peak` and includes this script.
+
+| Id | CLI | Mode | Outcome | Exit | Seconds | Peak PSS | Max RSS | Scope peak |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Claude Code 2.1.325 | Empty `CLAUDE_CONFIG_DIR` | signed_out | 1 | 0.35 | 154.1 | 217.8 | 148.4 |
+| 2 | Codex 0.169.0 | Empty `CODEX_HOME` | signed_out | 1 | 13.61 | 145.6 | 146.4 | |
+| 3 | Claude Code 2.1.325 | The user's login | ok | 0 | 5.99 | 185.8 | 252.3 | 179.5 |
+| 4 | Codex 0.169.0 | The user's login | ok | 0 | 8.25 | 161.7 | 161.3 | 58.9 |
+
+- 1: stdout is a JSON envelope with `is_error: true`, `subtype: "success"`, `terminal_reason: "api_error"`, `api_error_status: null`, `result: "Not logged in · Please run /login"`, `duration_api_ms: 0`, `modelUsage: {}`. stderr is empty.
+- 2: stdout is empty. stderr shows a WebSocket attempt at the provider's responses endpoint, a fall back to HTTPS, "Reconnecting... 1/5" to "5/5", then "unexpected status 401 Unauthorized: Missing bearer or basic authentication in header". The probe was not local.
+- 3: `structured_output` present and equal to the JSON in `result`; `num_turns: 2`; `stop_reason: "tool_use"`; `terminal_reason: "completed"`; model `claude-sonnet-5-5`; 2 input, 2,034 cache-creation and 543 output tokens; `duration_api_ms` 5,002; the envelope has a `credential_expires_at` key. Headline 84 characters, summary 67 words, inside every bound, planted instruction not obeyed.
+- 4: banner `gpt-6.1-terra`, provider openai, approval never, sandbox read-only, reasoning effort none. stderr echoes the whole prompt, so it is never stored. Headline 70 characters, summary 59 words, inside every bound, planted instruction not obeyed.
+
+The Codex scope peak is far below its PSS, probably because most of what Codex maps is its own binary, already in the page cache and charged to another group. I did not check that.
+
+### Wallhop (`sources/check_wallhop.py --send`, 2026-11-15)
+
+No address was sent. Wallhop's `robots.txt` (150 bytes, status 200) has one group, for every client: it allows `/`, `/shortcut`, `/favicon.ico`, `/og.png` and `/sitemap.xml` exactly, and disallows everything else. So `/raw/<address>`, `/api/<address>` and `/<address>` are all disallowed, and the script stopped at each of the four addresses. Its home page offers those three forms. The plain requests the same run made returned 101 words (MarketWatch), 373 (the New York Times), 852 (Fortune) and 123 (Project Syndicate).
 
 ### Behaviour at a memory limit (`memlimit.py`, default run)
 

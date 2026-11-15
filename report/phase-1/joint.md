@@ -11,9 +11,9 @@ Status on 2026-11-15: in progress. The phase is not ready for the gate; the tabl
 | The user's architecture decision | Not yet asked. The route comparison is Agent B's and is still being written | `b-desktop.md` |
 | Layering demonstrated on the real desktop | Shown in a headless nested GNOME Shell for two routes (Agent B's tests, rerun by Agent A with the same results). Not yet shown in the live session, which needs the user's go-ahead | `shelf/tests` |
 | A stable first contract | Revision r5. Agent B acked r3 and confirmed r4. r5 adds vectors only (one for every status state, and which untrusted spans a client keeps); Agent B's ack is pending. Both shelf routes read and commit selections through it | `contract/` |
-| A proposed answer to each open question | 1, 2, 3, 7, 10, 13, 14 drafted by Agent A. 6, 8 and 9 agreed by both. 4, 5 and the client side of 11 and 12 are Agent B's and are tested but not yet written up | Below |
+| A proposed answer to each open question | 1, 2, 3, 7, 10, 13, 14 drafted by Agent A; 2, 3 and 7 now rest on four live attempts, and 2 is redone for three to eight articles. 6 and 8 agreed by both. 9 is revised for the user's decision that Sill chooses the size, and the revision awaits Agent B's review. 4, 5 and the client side of 11 and 12 are Agent B's and are tested but not yet written up | Below |
 | Agreed phase-2 ownership | Agreed, with Agent B's correction applied | Below |
-| Memory against the provisional tiers | Service measured. Shelf routes measured in the nested shell. Reader not yet built or measured; the GTK build packages were installed during the phase. Model CLIs not measurable until live requests are allowed | Below |
+| Memory against the provisional tiers | Service measured. Shelf routes measured in the nested shell. Reader not yet built or measured; the GTK build packages were installed during the phase. Each model CLI measured on one live request | Below |
 | Cross-review | Agent B reviewed the contract. Agent A reviewed Agent B's shelf work at `c4e9cc1`: of twelve findings, seven are fixed in `93a6976`, two are accepted for the comparison, one is a design case now with the advisor, and two are open (accessibility in the nested shell, the memory table). Agent A reran the suites at `93a6976` and reviewed the client code | Phase record |
 
 ## Decisions between the workers
@@ -46,10 +46,10 @@ What to know when reading it:
 | Shelf, in-shell | Placeholder content | Below the noise of whole-shell readings, about 3 MB | Agent B |
 | Shelf, pinned GTK window | Placeholder content, GJS standing in for Rust | 31.4 warm with GTK's default renderer (Vulkan); 21.1 with Cairo, 47.7 with GL. Four seconds after a first start with an empty shader cache it read 78.8 (Vulkan) and 117.7 (GL); Agent B is resampling that later in the process's life, and with a Rust window | Agent B |
 | Reader and settings | | Not measured yet | Agent B |
-| Claude CLI | Status command only | 140 peak RSS | `a-service.md` |
-| Codex CLI | Status command only | 49 peak RSS | `a-service.md` |
+| Claude CLI | One live request, 6.0 s | 185.8 peak (252 peak RSS). Its status command alone: 140 peak RSS | `a-service.md` |
+| Codex CLI | One live request, 8.3 s | 161.7 peak (161 peak RSS). Its status command alone: 49 peak RSS | `a-service.md` |
 
-Behaviour at a limit, and the finding that a hard cgroup limit shows the user a system alert, are in `a-service.md` under Memory.
+The CLI figures are the CLI's memory, not Sill's. Jobs run one at a time, so only one CLI is ever alive. Behaviour at a limit, and the finding that a hard cgroup limit shows the user a system alert, are in `a-service.md` under Memory.
 
 ## The open questions
 
@@ -63,7 +63,7 @@ Behaviour at a limit, and the finding that a hard cgroup limit shows the user a 
 | 6 | Shared singletons | Joint | Agreed. Above, Development never shares a singleton |
 | 7 | Live model output | A | `a-service.md` |
 | 8 | First usable version | Joint | Agreed: yes, with two conditions. `a-service.md` |
-| 9 | Selection slots | Joint | Agreed. `a-service.md` |
+| 9 | Selection slots | Joint | The slot rule for five is agreed. The size rule, the rule at each size and the fate of the setting are Agent A's draft, awaiting Agent B's review. `a-service.md` |
 | 10 | Explainers | A | `a-service.md` |
 | 11 | Second client | A and B | Above, One contract; service side in `a-service.md` |
 | 12 | Content model | A and B | `contract/README.md`; service side in `a-service.md`; renderer side pending in `b-desktop.md` |
@@ -87,7 +87,9 @@ All of `service/spike`, the two route spikes and the stand-ins under `shelf/` ar
 ## Needed from the user
 
 1. The go-ahead to load shelf code in the live session, for the layering demonstration the gate requires.
-2. The go-ahead for live model requests, with a budget. About four calls settle what this phase left unverified.
-3. The decisions listed at the end of `a-service.md`.
+2. How Sill may use Wallhop. Its `robots.txt` disallows the automatic use the brief describes, so nothing was sent and it is unmeasured. The choices are first in the list at the end of `a-service.md`.
+3. The other decisions in that list.
+
+The user's go-aheads for live model requests and for the Wallhop measurement were given during the phase and are in the phase record, with what was done under each.
 
 `gtk4-devel` 4.22.5 and `libadwaita-devel` 1.9.4 are now installed. `mutter-devkit` and the design's fonts are not; neither has blocked this phase so far.

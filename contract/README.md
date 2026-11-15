@@ -59,10 +59,10 @@ The envelope does not depend on D-Bus. `service/spike` serves the same documents
 | Method | Params | Result | Notes | Can start a fetch or a model request |
 | --- | --- | --- | --- | --- |
 | `service.hello` | `client`, `contract` | `contract`, `service`, `profile` | A client's first call. `client` names the caller for logs and `contract` is the version it speaks. The answer lets it check the version and that it reached its own profile's service; `service` is the service's version, for logs. A version the service does not speak gets `unsupported_version` with `detail.speaks`. The service keeps no session and does not require the call. | Nothing |
-| `shelf.get` | | `shelf.json` | Everything the shelf draws: status, the shown selection, a pending one, the first-launch block, the Different selection hint. Never an article body. | Nothing |
+| `shelf.get` | | `shelf.json` | Everything the shelf draws: status, the shown selection, a pending one, the first-launch block, the Refresh hint. Never an article body. | Nothing |
 | `shelf.commit` | `selection_id` | `shelf.json` | The shelf shows a ready selection. Only the shelf knows whether it is in use, so only the shelf commits and the service never swaps by itself. A shelf that starts and finds one pending commits it on first draw. `not_pending` if it is not waiting. | Nothing |
 | `shelf.mark_seen` | `selection_id` | `{}` | Clears the new markers. | Nothing |
-| `shelf.different` | | `shelf.json` | Rotates to saved unread articles, or starts preparing new ones. | Nothing while saved unread articles exist. Otherwise fetches, and model requests within the limit |
+| `shelf.different` | | `shelf.json` | The Refresh button, which the design calls Different selection. Rotates to saved unread articles, or starts preparing new ones. | Nothing while saved unread articles exist. Otherwise fetches, and model requests within the limit |
 | `update.request` | | `{}` | Try now. | An update: fetches, and model requests within the limit |
 | `selection.get` | `id` | a selection | Selections never change once written. The reader keeps the id it was opened from and steps through that. | Nothing |
 | `article.get` | `id` | `article.json` | The full article. `not_found` when it has expired; a reader stepping through an old selection steps past it. | Nothing, ever |
