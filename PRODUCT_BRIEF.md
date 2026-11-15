@@ -16,15 +16,15 @@ The user may later open-source Sill. Leave room for that, and for offline AI, sy
 - One quick summary is open at a time. Opening a stored summary or article never starts a model request.
 - Articles open in Sill's own reader. Keeping articles, the Library and local search are in the first release; the interface says "kept" and "saved", never "bookmark". Highlights, personal notes and audio are not in it.
 - More and Less apply to a topic, subject, source or difficulty, with Undo. Hide removes one article for good and says nothing about its topic. Reaching the end of an article counts as mild interest. Nothing outside Sill is tracked.
-- Updates run about every four hours while the computer is awake, with at most one catch-up after sleep. The shelf has a Different selection button for asking for other articles when nothing appeals; it uses unseen saved articles first and prepares new ones when none are left.
-- A scheduled selection appears only once its headlines and summaries are written, and never while the shelf is in use; the old one stays up meanwhile. Publishers' own headlines are shown only when nothing written exists: on first launch, for a Different selection the user asked for, or while summaries are off.
+- Updates run about every four hours while the computer is awake, with at most one catch-up after sleep. The shelf has a Refresh button for asking for other articles when nothing appeals; it uses unseen saved articles first and prepares new ones when none are left.
+- A scheduled selection appears only once its headlines and summaries are written, and never while the shelf is in use; the old one stays up meanwhile. Publishers' own headlines are shown only when nothing written exists: on first launch, for a Refresh the user asked for, or while summaries are off.
 - Reading keeps working while updating, offline, at the daily limit and with summaries off.
 - Starting at login is opt-in. Nothing starts by itself after installation.
 
 ## Selection
 
 - Ranking uses simple rules and explicit feedback: no model call, no classifier, no training. The ranker also writes the why-this line and picks the Go deeper links.
-- A selection holds three to eight articles depending on how much is new, with five as the usual number. One is an explainer and the rest are current, so the Primers setting defaults to Often.
+- A selection holds three to eight articles. Sill chooses the number from how much novel news has come out since the last refresh, and five is the usual number. One is an explainer and the rest are current, so the Primers setting defaults to Often.
 - About one article per selection comes from a neighbouring subject, and Less feedback reduces it.
 - Reads are mostly 3 to 10 minutes, with an occasional longer one.
 

@@ -11,10 +11,11 @@ The advisor removes a row when the package answers it.
 
 | # | The package says | The brief says | Where in the package |
 | --- | --- | --- | --- |
-| 1 | A new selection appears as soon as its articles are fetched and ranked; rows fill in one by one. | A scheduled update swaps in only once its headlines and summaries are written, and the old selection stays up meanwhile. Preparing rows appear only when there is nothing written to show: first launch, a Different selection the user asked for, or after summaries come back. | Behaviour: Refresh, Different selection, the "Some articles not yet prepared" state. Handoff: Processing. |
+| 1 | A new selection appears as soon as its articles are fetched and ranked; rows fill in one by one. | A scheduled update swaps in only once its headlines and summaries are written, and the old selection stays up meanwhile. Preparing rows appear only when there is nothing written to show: first launch, a Refresh the user asked for, or after summaries come back. | Behaviour: Refresh, Different selection, the "Some articles not yet prepared" state. Handoff: Processing. |
 | 2 | Saved articles expire after 30 days. | One week. Explainers are exempt so Go deeper links keep resolving. Kept articles never expire. | Behaviour: Keeping articles. Handoff: Library, keeping and search; the final checks. |
 | 3 | Codex takes over when the Claude CLI "is signed out, missing or fails". | Codex takes over when the Claude CLI is missing, signed out or reports its plan limit reached. A one-off error or timeout retries at the next update and does not fall back. | Behaviour: Which model wrote it. Handoff: Processing. |
 | 4 | Evergreen primers default to Sometimes. | Often: one explainer in every selection. | Handoff: Settings and defaults. Settings preview. |
+| 22 | The shelf's button for other articles is called "Different selection", in the footer, the key map and the ceiling's help text. | It is called "Refresh". Its behaviour and its key, R, stay as designed. The user decided this directly, so it needs no design review. | Behaviour: The shelf, Different selection, Keys. Changes: row 11. |
 
 ## Undefined cases
 
@@ -36,4 +37,4 @@ The advisor removes a row when the package answers it.
 | 18 | Reader appearance and text size | Both are in the header bar and the key map but not in the settings table. Say whether each is remembered and whether Settings shows it. |
 | 19 | A model without a display name | The written-by line and the Models row name the two models known today. Say what is shown for a model the design has no name for. Suggested: the identifier as the CLI reported it. |
 | 20 | Focus after the reader closes | Esc closes the reader and "focus returns to where it came from". When the reader was opened from the shelf, focus goes to the most recently used ordinary window on both shelf routes. Say whether that is right, or what should happen. |
-| 21 | Articles per update | The brief now lets a selection hold three to eight articles depending on how much is new. Say what this control sets when the number varies, or remove it. Suggested: the most the shelf shows. |
+| 21 | Articles per update | The brief now has Sill choose the number of articles, three to eight, from how much novel news has come out since the last refresh. The control no longer sets the number. Say whether it goes or becomes the most the shelf shows. |

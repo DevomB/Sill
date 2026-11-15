@@ -2,7 +2,7 @@
 
 Agent A: implement the GNOME integration for the route chosen in phase 1: true desktop-layer placement, focus shortcut, monitor/work-area handling and lifecycle cleanup.
 
-Agent B: implement shelf UI and client state on the route the user chose from the phase-1 comparison; GJS is explicitly permitted. Implement disclosure, scoped feedback/Undo, Keep, the Library button, the Different selection button, freshness/seen state and pending selection behavior, and the rows and states without AI text: opening lines, Preparing, summaries off and first launch.
+Agent B: implement shelf UI and client state on the route the user chose from the phase-1 comparison; GJS is explicitly permitted. Implement disclosure, scoped feedback/Undo, Keep, the Library button, the Refresh button, freshness/seen state and pending selection behavior, and the rows and states without AI text: opening lines, Preparing, summaries off and first launch.
 
 Together: test the actual shelf above wallpaper and below ordinary windows, input/focus, one open summary, cache-only interactions, disabled/ready actions, reconnect, themes and reduced motion. Cross-review and refine on the target GNOME session.
 
