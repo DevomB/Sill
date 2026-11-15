@@ -73,6 +73,13 @@ class Outcomes(Base):
                     self.assertEqual(r.outcome, want)
                     self.assertEqual(r.data is not None, want == A.OK)
 
+    def test_signed_out_text_the_real_clis_printed(self) -> None:
+        claude = '{"type":"result","subtype":"success","is_error":true,"terminal_reason":"api_error",' \
+                 '"result":"Not logged in · Please run /login"}'
+        codex = "ERROR: unexpected status 401 Unauthorized: Missing bearer or basic authentication in header"
+        for text in (claude, codex):
+            self.assertEqual(A.classify(1, text, None), A.SIGNED_OUT)
+
     def test_missing_binary(self) -> None:
         r = A.run_job(A.ClaudeAdapter(str(self.bin / "absent")), "x", SCHEMA)
         self.assertEqual(r.outcome, A.MISSING)
