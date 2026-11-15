@@ -148,7 +148,7 @@ KEYFILE
         --setenv=SILL_PROFILE="${PROFILE}" \
         --setenv=SILL_NESTED_REAL_SYSTEM_BUS="${SILL_NESTED_REAL_SYSTEM_BUS:-0}" \
         -- env -u WAYLAND_DISPLAY -u DISPLAY -u XAUTHORITY -u DBUS_SESSION_BUS_ADDRESS \
-           -u XDG_SESSION_ID -u DESKTOP_AUTOSTART_ID -u SESSION_MANAGER \
+           -u XDG_SESSION_ID -u DESKTOP_AUTOSTART_ID -u SESSION_MANAGER -u GNOME_SETUP_DISPLAY \
         bash -c "${session}" "${DISPLAY_NAME}" "${MONITOR}" "${x11_flag}"
     for _ in $(seq 1 100); do
         [ -S "${RT}/${DISPLAY_NAME}" ] && [ -s "${RT}/bus-address" ] && break

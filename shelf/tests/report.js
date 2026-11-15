@@ -6,7 +6,8 @@ const result = JSON.parse(new TextDecoder().decode(GLib.file_get_contents(ARGV[0
 let failed = 0;
 for (const c of result.checks) {
     if (c.kind === 'observation') {
-        const value = c.pass === null ? 'n/a' : c.pass ? 'yes' : 'no';
+        const value = c.pass === null ? 'n/a'
+            : typeof c.pass === 'boolean' ? (c.pass ? 'yes' : 'no') : JSON.stringify(c.pass);
         print(`  NOTE  ${c.name}: ${value}${c.detail ? `  (${c.detail})` : ''}`);
         continue;
     }

@@ -41,7 +41,8 @@ const bus = Gio.DBusConnection.new_for_address_sync(
     null, null);
 const reply = bus.call_sync('org.gnome.Shell', '/org/gnome/Shell',
     'org.gnome.Shell', 'Eval', new GLib.Variant('(s)', [code]),
-    new GLib.VariantType('(bs)'), Gio.DBusCallFlags.NONE, 30000, null);
+    new GLib.VariantType('(bs)'), Gio.DBusCallFlags.NONE,
+    Number(GLib.getenv('SILL_EVAL_TIMEOUT_MS') ?? 300000), null);
 const [ok, result] = reply.deepUnpack();
 if (!ok) {
     printerr(`eval failed: ${result || '(unsafe mode is off: is the driver extension enabled?)'}`);

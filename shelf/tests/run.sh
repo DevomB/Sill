@@ -52,6 +52,8 @@ for suite in "${SUITES[@]}"; do
     {
         echo "const ROUTE = '${ROUTE}';"
         echo "const OUT = '${OUT}';"
+        echo "const WAYLAND_NAME = '${WAYLAND_DISPLAY}';"
+        echo "const SHELF_CLIENT = '${SHELF}/route-window/client/shelf-window.js';"
         cat "${TESTS}/${suite}.js"
     } | gjs -m "${DEV}/eval.js" - 2>"${OUT}/${ROUTE}-${suite}.err" > "${result}" || {
         echo "  the suite did not finish:"; sed 's/^/    /' "${OUT}/${ROUTE}-${suite}.err"; status=1; continue;

@@ -199,3 +199,31 @@ async function ensureDesktop() {
         await sleep(400);
     }
 }
+
+// --- Memory and lifecycle helpers ----------------------------------------
+// Memory of a process from /proc/<pid>/smaps_rollup, in kB as the kernel
+// reports it. PSS is the comparable figure: shared pages are divided among
+// the processes that map them. It does not include GPU buffers.
+function processMemory(pid = 'self') {
+    const text = new TextDecoder().decode(GLib.file_get_contents(`/proc/${pid}/smaps_rollup`)[1]);
+    const field = name => Number(text.match(new RegExp(`^${name}:\\s+(\\d+) kB`, 'm'))?.[1] ?? 0);
+    return {rssKb: field('Rss'), pssKb: field('Pss'), pssAnonKb: field('Pss_Anon'),
+        pssFileKb: field('Pss_File'), pssShmemKb: field('Pss_Shmem'), swapKb: field('Swap')};
+}
+async function settledShellMemory() {
+    for (let i = 0; i < 3; i++) {
+        imports.system.gc();
+        await sleep(150);
+    }
+    return processMemory('self');
+}
+function countActors(root = global.stage) {
+    let n = 1;
+    for (const child of root.get_children())
+        n += countActors(child);
+    return n;
+}
+function shellJsErrors() {
+    // Looking Glass keeps the errors each extension has raised.
+    return Object.values(ROUTES).flatMap(uuid => Main.extensionManager.lookup(uuid)?.errors ?? []);
+}
