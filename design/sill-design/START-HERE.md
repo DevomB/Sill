@@ -8,8 +8,9 @@ All stories, sources and figures in the prototype are invented sample content. D
 
 1. `docs/0-brand-book.md`: the rules. Whose words get which typeface, colour use, voice, motion, focus.
 2. `docs/2-behavior.md`: every interaction, the state table, the key map.
-3. `docs/3-handoff.md`: components, article data shape, processing limits, GNOME platform notes, pre-ship checks.
+3. `docs/3-handoff.md`: components, article data shape, processing, settings and defaults, GNOME platform notes, pre-ship checks.
 4. `docs/1-directions.md`: the three directions and why the shelf won. Background only.
+5. `CHANGES.md`: what the 2026-11-15 revision added and decided.
 
 ## Look at it
 
@@ -20,11 +21,17 @@ Open `prototype/Prototype.html` in a browser. It runs from the files in this fol
 | `prototype/Prototype.html` | The whole flow, with controls for wallpaper, state and a window on top |
 | `prototype/Directions.html` | Directions A, B, C side by side |
 | `prototype/Shelf.html` | Desktop surface with a quick summary open |
-| `prototype/ArticleRow.html` | Row, summary, feedback chooser |
-| `prototype/States.html` | Updating, ready, nothing new, offline, limit, update did not finish |
-| `prototype/Reader.html` | Full article with margin notes |
+| `prototype/ArticleRow.html` | Row, summary, feedback chooser, Keep |
+| `prototype/States.html` | All nine non-default shelf states |
+| `prototype/FirstLaunch.html` | Nothing cached yet: first update running, and no connection |
+| `prototype/SummariesOff.html` | Both model CLIs signed out or missing |
+| `prototype/Preparing.html` | Some articles prepared, others waiting |
+| `prototype/Reader.html` | Full article with margin notes, Keep, written-by line |
+| `prototype/ReaderPlain.html` | Reader with no AI text |
 | `prototype/ReaderUnavailable.html` | Excerpt-only article |
-| `prototype/Settings.html` | Interests, reading level, updates, advanced |
+| `prototype/Library.html` | Kept articles |
+| `prototype/LibrarySearch.html` | Search results and the no-results line |
+| `prototype/Settings.html` | Interests, reading level, updates, general, advanced |
 
 Each page opens in the Ink theme. Change `data-theme="ink"` to `data-theme="paper"` on the `<html>` tag for Paper. `screenshots/` has every view in both themes.
 

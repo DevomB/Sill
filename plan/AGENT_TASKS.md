@@ -1,19 +1,26 @@
-# Two-worker task allocations
+# Two-agent allocation and coordination
 
-The user creates and manages Agent A and Agent B. These labels identify planned responsibilities, not active agents. Both work on the same phase; neither starts the following phase independently.
+The user creates Agent A and Agent B. Both work on the same numbered phase, with disjoint tasks inside it, then integrate and refine together. Neither advances independently. The advisor reviews and maintains plans; all app implementation and fixes belong to the workers.
 
-| Phase | Agent A | Agent B | Joint integration/refinement |
-|---|---|---|---|
-| 1 | Assess Python service, persistence, sources/CLI constraints and IPC options; review design/data requirements. | Assess Rust GTK4/libadwaita, native reading/notes/settings, and minimal GNOME desktop-layer routes. | Agree architecture, data/IPC contracts, tests, risks and phase gates; cross-review both proposals. |
-| 2 | Build local persistence, settings and authenticated service endpoints. | Build Rust client/data types and contract tests against the service; cover cache/restart/feedback cases with A. | Run one local end-to-end data flow and reconcile schemas, errors and lifecycle behavior. |
-| 3 | Implement feed collection, extraction, deduplication and full/partial access handling. | Implement Sonnet CLI adapter, schemas, usage accounting, scheduler and failure handling in the Python service. | Test selection/personalization, provenance, caching, limits and four-hour/wake behavior as one pipeline. |
-| 4 | Implement Rust reader content, notes, article navigation and source/AI separation. | Implement Rust application shell/settings/theme/accessibility and preference-to-service wiring. | Compare both themes with the approved design; exercise reader/settings interactions against real service state. |
-| 5 | Implement the minimal GNOME bridge, layering, keybinding and lifecycle work using the phase-1 selected route. | Implement the shelf UI/state/feedback/disclosure and connect it to the Rust client/service. | Verify true stacking, focus, pending selections, monitor/work-area behavior and cleanup in GNOME. |
-| 6 | Lead service/source/CLI/budget/offline/concurrency integration tests; fix assigned defects. | Lead visual/keyboard/notes/feedback/desktop interaction tests; fix assigned defects. | Both reproduce and cross-review issues, retest fixes, and close acceptance gaps before moving on. |
-| 7 | Prepare service packaging, startup/shutdown, diagnostics, data preservation and backend documentation. | Prepare Rust desktop/extension/assets packaging, fonts/licenses, installation and UI documentation. | Test a clean user install and removal, verify rollback/data preservation, and produce an evidence-based release handoff. |
+| Phase | Agent A | Agent B |
+|---|---|---|
+| 1 | Service/storage/source/Claude constraints and IPC proposal | Rust/GTK and GNOME feasibility, native reader interactions |
+| 2 | Persistence, settings, authenticated service, feedback, kept articles, search index and retention | Rust client/types, contract tests and an early service-to-reader path |
+| 3 | Feeds, extraction, deduplication and full-text access with automatic Wallhop | Rules/feedback ranker, model-CLI enrichment (Claude, Codex fallback), budgets and scheduling |
+| 4 | Rust reader, article navigation, notes and source fidelity; reader without AI text, Keep | Rust app shell, five-tab settings, themes and accessibility; Library and local search |
+| 5 | GNOME layering, shortcut, work areas and lifecycle | Shelf UI/client state, disclosures, feedback and pending selections |
+| 6 | Service/source/CLI/offline/concurrency verification and fixes | Visual/reader/settings/keyboard/desktop verification and fixes |
+| 7 | Service packaging, diagnostics, storage/recovery documentation | Rust desktop/extension/assets, installation and UI documentation |
 
-## File ownership
+## Per-phase workflow
 
-Before each phase starts, the workers propose explicit file ownership for that phase. Ownership is temporary and phase-specific. Shared schemas/tokens or cross-owned files require coordination before edits. The user resolves conflicting decisions; the advisor records them.
+1. Record user authorization, common baseline/contract revision, both session IDs, owned paths and first integration checkpoint.
+2. The user chose one shared checkout. Keep edits disjoint, stage only owned paths, serialize Git operations and builds, and never switch branches, stash, rebase or reset under the other worker.
+3. Designate one worker as integration owner, including shared schemas, manifests/lockfiles, exports and tokens. The peer reviews. The advisor does not implement or merge app changes.
+4. Verify both sessions have intersession messaging and exchange a handshake. Use chat for ownership/contract proposals, ready commits, blockers and review requests. Require acknowledgment before shared-interface changes. Chat does not lock files or synchronize checkouts.
+5. Integrate small complete paths early. Each handoff includes commit, affected files, contract revision and checks/results. Route defects to owners, cross-review fixes, and rerun integrated checks.
+6. Report the joint gate and open concerns. The user decides whether to advance.
 
-The advisor may run read-only review and existing verification commands, maintain this plan, and perform explicitly requested repository administration. Application code, tests, scripts, packaging implementation and fixes belong to the workers.
+If messaging is unavailable, use repository handoff notes and user-mediated messages. Pause dependent changes until contracts are agreed. Do not spawn replacements, overwrite the other worker's changes, or build a separate chat service.
+
+Keep one short phase record: authorization; session/branch/path ownership; contract revision; integration owner/checkpoint; ready commits/review; checks; defects; advisor findings; user's completion decision. Avoid repeated status-only messages.

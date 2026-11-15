@@ -7,7 +7,7 @@ body { margin: 0; background: var(--ground); color: var(--text); font-family: va
 
 /* ---------- facts about the article (mono) ---------- */
 .sl-meta { font-family: var(--font-mono); font-size: 12px; line-height: 16px; letter-spacing: .01em; color: var(--text-muted); }
-.sl-tag { display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font-size: 11px; line-height: 15px; color: var(--text); }
+.sl-tag { display: inline-block; white-space: nowrap; padding: 0 5px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font-size: 11px; line-height: 15px; color: var(--text); }
 .sl-dot { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--signal); vertical-align: 1px; }
 .sl-pulse { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--note); vertical-align: 1px; animation: sl-pulse 1.6s ease-in-out infinite; }
 @keyframes sl-pulse { 50% { opacity: .25; } }
@@ -55,6 +55,8 @@ body { margin: 0; background: var(--ground); color: var(--text); font-family: va
 .sl-chip { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 14px; font-size: 13px; }
 .sl-chip:hover { background: var(--raised); }
 .sl-link { color: var(--text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.sl-sum .sl-actions { gap: var(--space-1); }
+.sl-sum .sl-btn.is-quiet { padding: 0 6px; }
 .sl-fb { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px dashed var(--line-strong); font-size: 13px; line-height: 19px; color: var(--text-muted); }
 .sl-foot { padding: var(--space-3) var(--space-2) var(--space-2) var(--space-3); border-top: 1px solid var(--line); }
 .sl-status { margin: 0; font-size: 13px; line-height: 19px; color: var(--text-muted); }
@@ -64,6 +66,7 @@ body { margin: 0; background: var(--ground); color: var(--text); font-family: va
 /* ---------- the reader window ---------- */
 .rd { position: absolute; z-index: 4; left: 50%; top: 44px; transform: translateX(-50%); display: flex; flex-direction: column; width: min(1040px, calc(100% - 48px)); height: calc(100% - 64px); overflow: hidden; background: var(--ground); color: var(--text); border-radius: 12px; box-shadow: var(--shadow-window); }
 .rd.is-static { position: relative; left: auto; top: auto; transform: none; width: auto; height: 760px; }
+.px-short .lb.is-static { height: 500px; }
 .rd-bar { flex: none; display: flex; align-items: center; gap: var(--space-1); height: 46px; padding: 0 var(--space-2); background: var(--plate); border-bottom: 1px solid var(--line); }
 .rd-bar-title { flex: 1; text-align: center; font-size: 13px; font-weight: 600; color: var(--text-muted); }
 .rd-scroll { flex: 1; overflow: auto; padding: var(--space-7) var(--space-6) var(--space-8); }
@@ -120,6 +123,40 @@ body { margin: 0; background: var(--ground); color: var(--text); font-family: va
 .st-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--note); }
 .st-meter { width: 160px; height: 8px; overflow: hidden; background: var(--sunken); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
 .st-meter i { display: block; height: 100%; background: var(--text-muted); }
+
+/* ---------- the source's own headline, where Sill has not written one ---------- */
+.sl-title.is-source { font-family: var(--font-serif); font-size: 18px; line-height: 24px; font-weight: 500; }
+.rd-title.is-source { font-family: var(--font-serif); font-size: 30px; line-height: 36px; font-weight: 500; letter-spacing: 0; margin-bottom: var(--space-5); }
+.sl-lede { margin: var(--space-1) 0 0; font-family: var(--font-serif); font-size: 16px; line-height: 25px; }
+.sl-btn .bm { fill: none; }
+.sl-btn[aria-pressed="true"] { color: var(--text); }
+.sl-btn[aria-pressed="true"] .bm { fill: currentColor; }
+
+/* ---------- first launch ---------- */
+.sl-first { padding: var(--space-4) var(--space-3); border-top: 1px solid var(--line); }
+.sl-first-lead { margin: 0 0 var(--space-2); font-size: 17px; line-height: 23px; font-weight: 600; }
+.sl-first .sl-why { margin: 0 0 var(--space-4); }
+.sl-first-opt { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--line); font-size: 14px; line-height: 20px; font-weight: 500; }
+
+/* ---------- library: kept and saved articles, search ---------- */
+.lb .rd-scroll { padding-top: var(--space-5); }
+.lb-tools, .lb-count, .lb-list, .lb-msg { max-width: 760px; margin-left: auto; margin-right: auto; }
+.lb-tools { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
+.lb-q { flex: 1; min-width: 0; height: 36px; padding: 0 var(--space-3); font: inherit; font-size: 15px; color: var(--text); background: var(--sunken); border: 1px solid var(--line-strong); border-radius: var(--radius-md); }
+.lb-q::placeholder { color: var(--text-muted); opacity: 1; }
+.lb-count { margin-top: 0; margin-bottom: var(--space-2); }
+.lb-list { list-style: none; padding: 0; margin-top: 0; margin-bottom: 0; }
+.lb-row { display: flex; align-items: flex-start; gap: var(--space-2); border-top: 1px solid var(--line); }
+.lb-row .sl-btn { flex: none; margin-top: var(--space-3); }
+.lb-item { flex: 1; display: block; min-width: 0; padding: var(--space-3) var(--space-2); border-radius: var(--radius-md); }
+.lb-item:hover { background: var(--raised); }
+.lb-snip { display: block; margin-top: 2px; font-size: 14px; line-height: 21px; color: var(--text-muted); }
+.lb-snip.is-source { font-family: var(--font-serif); font-size: 16px; line-height: 24px; }
+.lb-hit { font-weight: 600; color: var(--text); background: var(--sunken); border-radius: 2px; }
+.lb-msg { margin-top: var(--space-4); margin-bottom: 0; font-size: 15px; line-height: 23px; color: var(--text-muted); }
+.lb-msg b { font-weight: 500; color: var(--text); }
+.st-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.dk-shelf.is-left { right: auto; left: var(--space-5); }
 
 /* ---------- desktop mock: depicts GNOME, not part of the app ---------- */
 .dk { position: relative; height: 900px; overflow: hidden; border-radius: var(--radius-md); }

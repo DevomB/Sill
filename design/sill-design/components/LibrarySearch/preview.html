@@ -1,0 +1,14 @@
+<!-- @dsCard group="Library" height=1060 width=1100 subtitle="Results, and the no-results line" -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Library search</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="px-short"><div id="a"></div><div style="height:24px"></div><div id="b"></div></div>
+<script>
+Sill.mount(document.getElementById('a'), { view: 'library', scope: 'all', q: 'bond' });
+Sill.mount(document.getElementById('b'), { view: 'library', scope: 'all', q: 'yield farming' });
+</script>
+</body>
+</html>

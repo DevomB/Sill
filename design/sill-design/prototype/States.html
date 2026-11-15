@@ -8,7 +8,7 @@
 <div class="px-grid" id="root"></div>
 <script>
 var root = document.getElementById('root');
-root.innerHTML = ['updating', 'ready', 'nonew', 'offline', 'limit', 'failed'].map(function (k) {
+root.innerHTML = ['updating', 'ready', 'nonew', 'offline', 'limit', 'failed', 'preparing', 'off', 'first'].map(function (k) {
   return '<div><h3>' + Sill.statuses[k].toUpperCase() + '</h3>' + Sill.shelf({ status: k, rows: 2, set: k === 'offline' ? 'B' : 'A' }) + '</div>';
 }).join('');
 </script>

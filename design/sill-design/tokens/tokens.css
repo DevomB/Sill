@@ -60,5 +60,8 @@
 .margin-note { font-family: var(--font-sans); font-size: 14px; line-height: 21px; font-weight: 400; }
 .small { font-family: var(--font-sans); font-size: 13px; line-height: 19px; font-weight: 400; }
 .reading { font-family: var(--font-serif); font-size: 19px; line-height: 31px; font-weight: 400; }
+.source-title { font-family: var(--font-serif); font-size: 30px; line-height: 36px; font-weight: 500; }
+.source-headline { font-family: var(--font-serif); font-size: 18px; line-height: 24px; font-weight: 500; }
+.source-excerpt { font-family: var(--font-serif); font-size: 16px; line-height: 25px; font-weight: 400; }
 .original-headline { font-family: var(--font-serif); font-size: 15px; line-height: 21px; font-weight: 400; font-style: italic; }
 .meta { font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 400; letter-spacing: 0.01em; }

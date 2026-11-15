@@ -2,7 +2,7 @@
 
 Both workers stay in phase 2 until the shared gate passes.
 
-Agent A: implement Python persistence/migrations, settings, private service operations, feedback/Undo and local-day call ledger.
+Agent A: implement Python persistence/migrations, settings, private service operations, feedback/Undo, local-day call ledger, kept articles, the local search index and the retention rules.
 
 Agent B: implement Rust client/data types and contract/error tests; jointly exercise restart, selections, feedback and validation against A's service.
 

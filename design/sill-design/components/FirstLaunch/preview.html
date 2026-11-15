@@ -1,0 +1,14 @@
+<!-- @dsCard group="Desktop" height=470 subtitle="Nothing cached yet: first update running, and no connection" -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>First launch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="px-row"><div id="a"></div><div id="b"></div></div>
+<script>
+Sill.mount(document.getElementById('a'), { view: 'shelf', status: 'first' });
+Sill.mount(document.getElementById('b'), { view: 'shelf', status: 'firstoffline' });
+</script>
+</body>
+</html>

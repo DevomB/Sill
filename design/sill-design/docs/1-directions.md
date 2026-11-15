@@ -37,7 +37,7 @@ Two ideas are carried over from the others. From the broadsheet: mono datelines 
 - One primary monitor. On several, Sill lives on the primary one only.
 - Five articles per selection, one of which may be a primer.
 - The shelf follows the system dark or light preference. Ink is shown first because most wallpapers are darker than paper.
-- Right edge by default. The edge is a setting, not a design question.
+- Right edge by default. Settings, General, Shelf edge switches it to the left.
 
 ## Open questions
 

@@ -8,3 +8,6 @@ One article in the shelf: a `meta` line, the rewritten headline, and a disclosur
 - Read is the only primary button. More, Less and Hide are quiet.
 - More and Less open the chooser inline. Picking a chip confirms in place with Undo and changes nothing in the current selection.
 - Tags: "Primer" and "Excerpt only". The `signal` dot marks a row that is new since the shelf was last seen.
+- Keep sits between Less and Hide. It is a toggle: "Keep" with an outline symbol, "Kept" with a filled one.
+- Tags, in order: "Preparing", "Primer", "Excerpt only", "Kept".
+- With no AI text the headline is the publisher's, in `source-headline`, and the disclosure shows opening lines. See Summaries off and Not yet prepared.

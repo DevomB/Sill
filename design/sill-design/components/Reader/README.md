@@ -8,3 +8,6 @@ The reading window: the source's text in the serif at a 640px measure, with Sill
 - Notes off (N) removes the context, underlines and margin. What remains is only the source's text.
 - "Go deeper" offers one primer and one harder piece, after the article.
 - The window follows the system theme. Paper is shown here.
+- Keep is a toggle in the header bar, after Notes. B does the same.
+- After the article, one `meta` line names the model that wrote the headline, summary and notes, and when. AI wells never name a model.
+- Opened from the library, a "Library" back button comes first and previous and next step through the library list.

@@ -1,4 +1,4 @@
-<!-- @dsCard group="Desktop" height=940 width=1260 subtitle="Updating, ready, nothing new, offline, limit, did not finish" -->
+<!-- @dsCard group="Desktop" height=1420 width=1260 subtitle="Updating, ready, nothing new, offline, limit, did not finish, preparing, summaries off, first launch" -->
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Shelf states</title>
@@ -8,7 +8,7 @@
 <div class="px-grid" id="root"></div>
 <script>
 var root = document.getElementById('root');
-root.innerHTML = ['updating', 'ready', 'nonew', 'offline', 'limit', 'failed'].map(function (k) {
+root.innerHTML = ['updating', 'ready', 'nonew', 'offline', 'limit', 'failed', 'preparing', 'off', 'first'].map(function (k) {
   return '<div><h3>' + Sill.statuses[k].toUpperCase() + '</h3>' + Sill.shelf({ status: k, rows: 2, set: k === 'offline' ? 'B' : 'A' }) + '</div>';
 }).join('');
 </script>
