@@ -19,7 +19,6 @@ Setup for every figure: Fedora 44, kernel 7.3.3, Python 3.14.10, SQLite 3.51.2, 
 | Any real model output, the exact text each CLI prints when signed out or at its plan limit, whether `--tools ""` and `--json-schema` work together, memory of a one-shot request | Live model requests wait for the user's word | The user's go-ahead and about four calls: one success per provider, and whatever failure each provider happens to return |
 | How often Wallhop recovers a full text | It sends article addresses to a third party, so I asked before sending any | The user's go-ahead, naming how many addresses and from which sources |
 | Sources that refuse an honest client | I tried to recheck them with a browser-style user agent and the permission system refused it as a way around the sites' bot filtering. I did not retry | The user's decision on whether Sill may ever present itself as a browser. Until then these sources are out |
-| The service over a second run of the transport benchmark | One run each | A repeat at the gate for spread |
 
 ## The service
 
@@ -59,14 +58,14 @@ Search matching is an undefined design case (`plan/DESIGN_REQUESTS.md`, row 10).
 
 ## Transport
 
-All three were built over one core and measured with `service/spike/bench.py`.
+All three were built over one core and measured with `service/spike/bench.py`, twice. Where the two runs differ the table gives both.
 
 | | Session D-Bus | Unix socket | Loopback HTTP |
 | --- | --- | --- | --- |
-| Idle PSS | 19.5 MB | 16.6 MB | 13.3 to 16.2 MB |
-| `shelf.get`, 3.4 kB, median | 0.33 ms | 0.07 ms | 0.40 ms |
-| `article.get`, 9.4 kB, median | 0.34 ms | 0.10 ms | 0.18 ms |
-| Write, then the change event arrives | 0.41 ms | 0.06 ms | 0.68 ms |
+| Idle PSS | 19.5 MB | 16.4 to 16.6 MB | 13.3 to 16.2 MB |
+| `shelf.get`, 3.4 kB, median | 0.21 to 0.33 ms | 0.05 to 0.07 ms | 0.13 to 0.40 ms |
+| `article.get`, 9.4 kB, median | 0.20 to 0.34 ms | 0.07 to 0.10 ms | 0.12 to 0.18 ms |
+| Write, then the change event arrives | 0.14 to 0.41 ms | 0.04 to 0.06 ms | 0.13 to 0.68 ms |
 | Growth over 15,000 calls | none | none | none |
 | Clean stop, 20 start and stop cycles | nothing left | nothing left | nothing left |
 | Who can reach it | Processes on the user's session bus | Processes of the same user, checked by the kernel | Any local process that can open a socket; the token decides |

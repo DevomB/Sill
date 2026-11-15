@@ -39,7 +39,7 @@ httpx client               Rss=33.3 Pss=20.9
 requests session           Rss=29.2 Pss=17.7
 ```
 
-### Transports (`bench.py`, one run; 400 fixture articles of 30 paragraphs)
+### Transports (`bench.py`, first of two runs; 400 fixture articles of 30 paragraphs)
 
 ```
 == dbus
@@ -71,6 +71,14 @@ http negatives   no token 401 | wrong token 401 | wrong Host 421 | Origin set 40
 after 14k more  Rss=27.5 Pss=14.7
 SIGTERM exit code 0; leftovers: none
 20 start/call/stop cycles: 580 ms each; leftovers: none
+```
+
+The second run, same day, medians only. Memory repeats to within 0.2 MB for D-Bus and the Unix socket; latency moves by up to a factor of three between runs and stays under a millisecond.
+
+```
+dbus  idle Pss=19.5  shelf.get 0.205 ms  article.get 0.200 ms  library.search 0.251 ms  write + event 0.135 ms  cycles 69 ms
+uds   idle Pss=16.4  shelf.get 0.050 ms  article.get 0.066 ms  library.search 0.169 ms  write + event 0.044 ms  cycles 48 ms
+http  idle Pss=15.7  shelf.get 0.127 ms  article.get 0.115 ms  library.search 0.305 ms  write + event 0.131 ms  cycles 553 ms
 ```
 
 Two defects found on the way, both fixed in the spike:
