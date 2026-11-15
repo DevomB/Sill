@@ -1,33 +1,210 @@
 {
   "$id": "settings.json",
-  "type": "object", "additionalProperties": false,
-  "required": ["interests", "level", "updates", "general", "advanced", "reader"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "interests",
+    "level",
+    "updates",
+    "general",
+    "advanced",
+    "reader"
+  ],
   "properties": {
-    "interests": {"type": "object", "additionalProperties": false, "required": ["topics", "neighbouring", "primers", "show_why"],
+    "interests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "topics",
+        "neighbouring",
+        "primers",
+        "show_why"
+      ],
       "properties": {
-        "topics": {"type": "object", "additionalProperties": {"enum": ["less", "normal", "more"]}},
-        "neighbouring": {"enum": ["off", "some", "more"]}, "primers": {"enum": ["off", "sometimes", "often"]},
-        "show_why": {"type": "boolean"}}},
-    "level": {"type": "object", "additionalProperties": false, "required": ["areas", "math", "stretch", "notes"],
+        "topics": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "less",
+              "normal",
+              "more"
+            ]
+          }
+        },
+        "neighbouring": {
+          "enum": [
+            "off",
+            "some",
+            "more"
+          ]
+        },
+        "primers": {
+          "enum": [
+            "off",
+            "sometimes",
+            "often"
+          ]
+        },
+        "show_why": {
+          "type": "boolean"
+        }
+      }
+    },
+    "level": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "areas",
+        "math",
+        "stretch",
+        "notes"
+      ],
       "properties": {
-        "areas": {"type": "object", "additionalProperties": {"enum": ["new", "comfortable", "confident"]}},
-        "math": {"type": "array", "maxItems": 4, "items": {"enum": ["algebra", "statistics", "calculus", "linear_algebra"]}},
-        "stretch": {"type": "boolean"}, "notes": {"enum": ["off", "key_terms", "detailed"]}}},
-    "updates": {"type": "object", "additionalProperties": false, "required": ["interval_hours", "articles", "catch_up", "swap", "paused"],
+        "areas": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "new",
+              "comfortable",
+              "confident"
+            ]
+          }
+        },
+        "math": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "enum": [
+              "algebra",
+              "statistics",
+              "calculus",
+              "linear_algebra"
+            ]
+          }
+        },
+        "stretch": {
+          "type": "boolean"
+        },
+        "notes": {
+          "enum": [
+            "off",
+            "key_terms",
+            "detailed"
+          ]
+        }
+      }
+    },
+    "updates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "interval_hours",
+        "articles",
+        "catch_up",
+        "swap",
+        "paused"
+      ],
       "properties": {
-        "interval_hours": {"enum": [2, 4, 6, 8]}, "articles": {"type": "integer", "minimum": 3, "maximum": 8},
-        "catch_up": {"type": "boolean"}, "swap": {"enum": ["away", "ask"]}, "paused": {"type": "boolean"}}},
-    "general": {"type": "object", "additionalProperties": false, "required": ["shelf_edge", "start_at_login", "shortcut"],
+        "interval_hours": {
+          "enum": [
+            2,
+            4,
+            6,
+            8
+          ]
+        },
+        "articles": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 8
+        },
+        "catch_up": {
+          "type": "boolean"
+        },
+        "swap": {
+          "enum": [
+            "away",
+            "ask"
+          ]
+        },
+        "paused": {
+          "type": "boolean"
+        }
+      }
+    },
+    "general": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "shelf_edge",
+        "start_at_login",
+        "shortcut"
+      ],
       "properties": {
-        "shelf_edge": {"enum": ["left", "right"]}, "start_at_login": {"type": "boolean"},
-        "shortcut": {"type": "string", "maxLength": 60}}},
-    "advanced": {"type": "object", "additionalProperties": false, "required": ["call_limit", "full_text_retrieval", "prefer_free"],
+        "shelf_edge": {
+          "enum": [
+            "left",
+            "right"
+          ]
+        },
+        "start_at_login": {
+          "type": "boolean"
+        },
+        "shortcut": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^(<[A-Za-z0-9_]+>)*[A-Za-z0-9_]+$",
+          "description": "GTK accelerator syntax, as the shell's keybinding settings take it."
+        }
+      }
+    },
+    "advanced": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "call_limit",
+        "full_text_retrieval",
+        "prefer_free"
+      ],
       "properties": {
-        "call_limit": {"type": "integer", "minimum": 2, "maximum": 64},
-        "full_text_retrieval": {"type": "boolean"}, "prefer_free": {"type": "boolean"}}},
-    "reader": {"type": "object", "additionalProperties": false, "required": ["appearance", "text_scale", "notes_shown"],
+        "call_limit": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 64
+        },
+        "full_text_retrieval": {
+          "type": "boolean"
+        },
+        "prefer_free": {
+          "type": "boolean"
+        }
+      }
+    },
+    "reader": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "appearance",
+        "text_scale",
+        "notes_shown"
+      ],
       "properties": {
-        "appearance": {"enum": ["system", "ink", "paper"]},
-        "text_scale": {"type": "number", "minimum": 0.8, "maximum": 1.6}, "notes_shown": {"type": "boolean"}}}
+        "appearance": {
+          "enum": [
+            "system",
+            "ink",
+            "paper"
+          ]
+        },
+        "text_scale": {
+          "type": "number",
+          "minimum": 0.8,
+          "maximum": 1.6
+        },
+        "notes_shown": {
+          "type": "boolean"
+        }
+      }
+    }
   }
 }

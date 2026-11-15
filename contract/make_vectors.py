@@ -126,17 +126,21 @@ shelf = {"exchanges": [
 
 p0 = "The committee held its rate at 4.25%, a change of 25 basis points from June."
 p1 = "Growth in the 𝛼 series slowed, and the naïve forecast missed by 0.3 σ 📉 in the third quarter."
+p2 = "The estimate \ufffc was revised, according to the source."
 body = [
     {"type": "heading", "level": 2, "text": "Fixture section"},
     {"type": "paragraph", "text": p0, "marks": [{"type": "em", "span": span(p0, "from June")},
                                                 {"type": "link", "span": span(p0, "committee"), "href": "https://example.org/committee"}]},
     {"type": "paragraph", "text": p1},
+    {"type": "paragraph", "text": p2, "marks": [{"type": "omitted", "what": "math", "span": span(p2, "\ufffc")}]},
     {"type": "quote", "text": "A fixture quotation from the source."},
-    {"type": "list", "ordered": False, "items": [{"text": "First fixture point."}, {"text": "Second fixture point."}]},
+    {"type": "list", "ordered": False, "items": [{"text": "First fixture point.", "level": 0},
+                                                 {"text": "A nested fixture point.", "level": 1},
+                                                 {"text": "Second fixture point.", "level": 0}]},
     {"type": "table", "caption": "Fixture table", "header_rows": 1, "truncated": False,
      "rows": [["Quarter", "Rate"], ["Q2", "4.50%"], ["Q3", "4.25%"]]},
     {"type": "math", "notation": "tex", "source": "r_t = r_{t-1} + \\epsilon_t", "display": True},
-    {"type": "code", "text": "print('fixture')", "language": "python"},
+    {"type": "code", "lines": ["for row in rows:", "    print(row)"], "language": "python"},
     {"type": "figure", "media": "chart", "caption": "Fixture chart caption from the source.", "alt": None},
     {"type": "omitted", "what": "interactive"},
     {"type": "correction", "text": "Fixture correction: an earlier version gave the wrong quarter.", "dated": T2},
@@ -146,7 +150,8 @@ ai = {"written_by": {"provider": "codex", "name": "GPT-6.1 Terra via Codex"}, "w
       "context": ["Fixture context point one.", "Fixture context point two."],
       "notes": [{"key": "basis-point", "term": "Basis point", "text": "One hundredth of a percentage point."},
                 {"key": "sigma", "term": "σ (sigma)", "text": "A standard deviation."}],
-      "terms": [{"key": "basis-point", "block": 1, "span": span(p0, "basis points")},
+      "terms": [{"key": "basis-point", "block": 1, "span": span(p0, "rate")},
+                {"key": "basis-point", "block": 1, "span": span(p0, "basis points")},
                 {"key": "sigma", "block": 2, "span": span(p1, "σ")}]}
 article = {"id": "a_fixture0000", "kind": "news", "topic": "Fixture topic", "subject": "Fixture subject",
            "neighbour_of": None, "source": {"name": "Fixture Source", "label": "News"},
@@ -172,6 +177,12 @@ articles = {"exchanges": [
      "response": err(3, "not_found", "No such article.")},
     {"name": "the selection the reader was opened from", "request": req(4, "selection.get", id="s_fixture0001"),
      "response": ok(4, selection(rows_ready))},
+    {"name": "an article in an open reader's selection has expired; the reader steps past it",
+     "request": req(5, "article.get", id="a_fixture0004"), "response": err(5, "not_found", "No such article.")},
+    {"name": "hide", "request": req(6, "article.set", id="a_fixture0000", hidden=True),
+     "response": ok(6, {"id": "a_fixture0000", "state": state(hidden=True)}, rev=42)},
+    {"name": "undo is the same call with the previous value", "request": req(7, "article.set", id="a_fixture0000", hidden=False),
+     "response": ok(7, {"id": "a_fixture0000", "state": state()}, rev=43)},
 ]}
 
 snippet = "…the naïve forecast missed by 0.3 σ 📉 in the third quarter."
@@ -252,10 +263,23 @@ offset_cases = [
     ("the astral symbol itself", "The 𝛼 series slowed.", "𝛼"),
     ("after a flag pair", "The 🇪🇺 area grew slowly.", "area"),
     ("cjk", "日本銀行は金利を据え置いた。", "金利"),
+    ("after a mark NFC cannot compose", "The q\u0303 factor rose again.", "factor"),
+    ("the uncomposed pair itself", "The q\u0303 factor rose.", "q\u0303"),
+    ("after a joined emoji sequence", "A \U0001f469\u200d\U0001f4bb analyst wrote the note.", "analyst"),
+]
+bad_spans = [
+    {"name": "ends between a letter and its combining mark", "text": "The q\u0303 factor rose.", "spans": [[4, 5]]},
+    {"name": "starts inside a joined emoji sequence", "text": "A \U0001f469\u200d\U0001f4bb analyst.", "spans": [[3, 5]]},
+    {"name": "splits a flag pair", "text": "The \U0001f1ea\U0001f1fa area grew.", "spans": [[4, 5]]},
+    {"name": "overlapping", "text": "A basis point is small.", "spans": [[2, 7], [5, 13]]},
+    {"name": "out of order", "text": "A basis point is small.", "spans": [[8, 13], [2, 7]]},
+    {"name": "past the end", "text": "A basis point.", "spans": [[8, 40]]},
 ]
 offsets = {"note": "Spans are half-open [start, end) and count Unicode code points (scalar values) of the text as "
                    "delivered, which the service normalizes to NFC. utf16_units and utf8_bytes are there so a client "
-                   "can check its own conversion.",
+                   "can check its own conversion. A client drops any span listed under bad_spans and leaves the "
+                   "others where they are.",
+           "bad_spans": bad_spans,
            "offsets": [{"name": n, "text": t, "span": span(t, part), "expect": part, "code_points": len(t),
                         "utf16_units": len(t.encode("utf-16-le")) // 2, "utf8_bytes": len(t.encode("utf-8")),
                         "utf16_span": [len(t[:t.index(part)].encode("utf-16-le")) // 2,

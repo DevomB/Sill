@@ -1,96 +1,608 @@
 {
   "$id": "article.json",
-  "type": "object", "additionalProperties": false,
-  "required": ["id", "kind", "topic", "subject", "neighbour_of", "source", "url", "published_at", "fetched_at",
-               "read_minutes", "headline_original", "opening_lines", "access", "body", "alternatives", "deeper",
-               "prepared", "ai", "why", "state"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "kind",
+    "topic",
+    "subject",
+    "neighbour_of",
+    "source",
+    "url",
+    "published_at",
+    "fetched_at",
+    "read_minutes",
+    "headline_original",
+    "opening_lines",
+    "access",
+    "body",
+    "alternatives",
+    "deeper",
+    "prepared",
+    "ai",
+    "why",
+    "state"
+  ],
   "properties": {
-    "id": {"$ref": "common.json#/$defs/id"}, "kind": {"$ref": "common.json#/$defs/kind"},
-    "topic": {"type": "string", "maxLength": 40}, "subject": {"type": "string", "maxLength": 60},
-    "neighbour_of": {"$ref": "common.json#/$defs/string_or_null"},
-    "source": {"type": "object", "additionalProperties": false, "required": ["name", "label"],
-               "properties": {"name": {"type": "string", "maxLength": 80}, "label": {"$ref": "common.json#/$defs/source_label"}}},
-    "url": {"type": "string", "pattern": "^https?://", "maxLength": 2000},
-    "published_at": {"$ref": "common.json#/$defs/time_or_null"}, "fetched_at": {"$ref": "common.json#/$defs/time"},
-    "read_minutes": {"type": "integer", "minimum": 1, "maximum": 180},
-    "headline_original": {"type": "string", "maxLength": 300},
-    "opening_lines": {"type": ["string", "null"], "maxLength": 600},
-    "access": {"$ref": "common.json#/$defs/access"},
-    "body": {"type": "array", "maxItems": 2000, "items": {"$ref": "article.json#/$defs/block"}},
-    "alternatives": {"type": "array", "maxItems": 3, "items": {
-      "type": "object", "additionalProperties": false, "required": ["source", "headline", "url", "access", "article_id"],
-      "properties": {"source": {"type": "string", "maxLength": 80}, "headline": {"type": "string", "maxLength": 300},
-                     "url": {"type": "string", "pattern": "^https?://", "maxLength": 2000},
-                     "access": {"$ref": "common.json#/$defs/access"},
-                     "article_id": {"anyOf": [{"$ref": "common.json#/$defs/id"}, {"type": "null"}]}}}},
-    "deeper": {"type": "array", "maxItems": 2, "items": {
-      "type": "object", "additionalProperties": false, "required": ["label", "article_id", "headline"],
-      "properties": {"label": {"enum": ["primer", "harder"]}, "article_id": {"$ref": "common.json#/$defs/id"},
-                     "headline": {"type": "string", "maxLength": 300}}}},
-    "prepared": {"$ref": "common.json#/$defs/prepared"},
-    "ai": {"anyOf": [{"type": "null"}, {"$ref": "article.json#/$defs/ai"}]},
-    "why": {"$ref": "common.json#/$defs/why"},
-    "state": {"$ref": "common.json#/$defs/article_state"}
+    "id": {
+      "$ref": "common.json#/$defs/id"
+    },
+    "kind": {
+      "$ref": "common.json#/$defs/kind"
+    },
+    "topic": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "subject": {
+      "type": "string",
+      "maxLength": 60
+    },
+    "neighbour_of": {
+      "$ref": "common.json#/$defs/string_or_null"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "label"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "label": {
+          "$ref": "common.json#/$defs/source_label"
+        }
+      }
+    },
+    "url": {
+      "type": "string",
+      "pattern": "^https?://",
+      "maxLength": 2000
+    },
+    "published_at": {
+      "$ref": "common.json#/$defs/time_or_null"
+    },
+    "fetched_at": {
+      "$ref": "common.json#/$defs/time"
+    },
+    "read_minutes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 180
+    },
+    "headline_original": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "opening_lines": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 600
+    },
+    "access": {
+      "$ref": "common.json#/$defs/access"
+    },
+    "body": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": {
+        "$ref": "article.json#/$defs/block"
+      }
+    },
+    "alternatives": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "headline",
+          "url",
+          "access",
+          "article_id"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "headline": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^https?://",
+            "maxLength": 2000
+          },
+          "access": {
+            "$ref": "common.json#/$defs/access"
+          },
+          "article_id": {
+            "anyOf": [
+              {
+                "$ref": "common.json#/$defs/id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "deeper": {
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label",
+          "article_id",
+          "headline"
+        ],
+        "properties": {
+          "label": {
+            "enum": [
+              "primer",
+              "harder"
+            ]
+          },
+          "article_id": {
+            "$ref": "common.json#/$defs/id"
+          },
+          "headline": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      }
+    },
+    "prepared": {
+      "$ref": "common.json#/$defs/prepared"
+    },
+    "ai": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "article.json#/$defs/ai"
+        }
+      ]
+    },
+    "why": {
+      "$ref": "common.json#/$defs/why"
+    },
+    "state": {
+      "$ref": "common.json#/$defs/article_state"
+    }
   },
   "$defs": {
-    "marks": {"type": "array", "maxItems": 400, "items": {
-      "type": "object", "additionalProperties": false, "required": ["type", "span"],
-      "properties": {"type": {"enum": ["em", "strong", "code", "sup", "sub", "link"]},
-                     "span": {"$ref": "common.json#/$defs/span"},
-                     "href": {"type": "string", "pattern": "^https?://", "maxLength": 2000}}}},
+    "marks": {
+      "type": "array",
+      "maxItems": 400,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "span"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "em",
+              "strong",
+              "code",
+              "sup",
+              "sub",
+              "link",
+              "omitted"
+            ]
+          },
+          "span": {
+            "$ref": "common.json#/$defs/span"
+          },
+          "href": {
+            "type": "string",
+            "pattern": "^https?://",
+            "maxLength": 2000
+          },
+          "what": {
+            "enum": [
+              "math",
+              "image",
+              "other"
+            ]
+          }
+        }
+      }
+    },
     "block": {
       "oneOf": [
-        {"type": "object", "additionalProperties": false, "required": ["type", "text"],
-         "properties": {"type": {"enum": ["paragraph", "quote"]}, "text": {"type": "string", "maxLength": 20000},
-                        "marks": {"$ref": "article.json#/$defs/marks"}}},
-        {"type": "object", "additionalProperties": false, "required": ["type", "level", "text"],
-         "properties": {"type": {"const": "heading"}, "level": {"type": "integer", "minimum": 1, "maximum": 3},
-                        "text": {"type": "string", "maxLength": 400}}},
-        {"type": "object", "additionalProperties": false, "required": ["type", "ordered", "items"],
-         "properties": {"type": {"const": "list"}, "ordered": {"type": "boolean"},
-                        "items": {"type": "array", "maxItems": 200, "items": {
-                          "type": "object", "additionalProperties": false, "required": ["text"],
-                          "properties": {"text": {"type": "string", "maxLength": 4000}, "marks": {"$ref": "article.json#/$defs/marks"}}}}}},
-        {"type": "object", "additionalProperties": false, "required": ["type", "header_rows", "rows", "truncated"],
-         "properties": {"type": {"const": "table"}, "caption": {"type": "string", "maxLength": 400},
-                        "header_rows": {"type": "integer", "minimum": 0, "maximum": 3}, "truncated": {"type": "boolean"},
-                        "rows": {"type": "array", "maxItems": 200, "items": {
-                          "type": "array", "maxItems": 20, "items": {"type": "string", "maxLength": 400}}}}},
-        {"type": "object", "additionalProperties": false, "required": ["type", "text"],
-         "properties": {"type": {"const": "code"}, "text": {"type": "string", "maxLength": 20000},
-                        "language": {"type": "string", "maxLength": 30}}},
-        {"type": "object", "additionalProperties": false, "required": ["type", "notation", "source", "display"],
-         "properties": {"type": {"const": "math"}, "notation": {"enum": ["tex", "mathml", "text"]},
-                        "source": {"type": "string", "maxLength": 4000}, "display": {"type": "boolean"}}},
-        {"type": "object", "additionalProperties": false, "required": ["type", "media", "caption", "alt"],
-         "properties": {"type": {"const": "figure"}, "media": {"enum": ["image", "chart", "video", "audio", "embed"]},
-                        "caption": {"type": ["string", "null"], "maxLength": 1000}, "alt": {"type": ["string", "null"], "maxLength": 1000}}},
-        {"type": "object", "additionalProperties": false, "required": ["type", "text"],
-         "properties": {"type": {"const": "correction"}, "text": {"type": "string", "maxLength": 4000},
-                        "dated": {"$ref": "common.json#/$defs/time_or_null"}}},
-        {"type": "object", "additionalProperties": false, "required": ["type", "what"],
-         "properties": {"type": {"const": "omitted"}, "what": {"enum": ["interactive", "table", "math", "media", "other"]}}}
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "text"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "paragraph",
+                "quote"
+              ]
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "marks": {
+              "$ref": "article.json#/$defs/marks"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "level",
+            "text"
+          ],
+          "properties": {
+            "type": {
+              "const": "heading"
+            },
+            "level": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 400
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "ordered",
+            "items"
+          ],
+          "properties": {
+            "type": {
+              "const": "list"
+            },
+            "ordered": {
+              "type": "boolean"
+            },
+            "items": {
+              "type": "array",
+              "maxItems": 200,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "text",
+                  "level"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "marks": {
+                    "$ref": "article.json#/$defs/marks"
+                  },
+                  "level": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "header_rows",
+            "rows",
+            "truncated"
+          ],
+          "properties": {
+            "type": {
+              "const": "table"
+            },
+            "caption": {
+              "type": "string",
+              "maxLength": 400
+            },
+            "header_rows": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "rows": {
+              "type": "array",
+              "maxItems": 200,
+              "items": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "string",
+                  "maxLength": 400
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "lines"
+          ],
+          "properties": {
+            "type": {
+              "const": "code"
+            },
+            "language": {
+              "type": "string",
+              "maxLength": 30
+            },
+            "lines": {
+              "type": "array",
+              "maxItems": 2000,
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "notation",
+            "source",
+            "display"
+          ],
+          "properties": {
+            "type": {
+              "const": "math"
+            },
+            "notation": {
+              "enum": [
+                "tex",
+                "mathml",
+                "text"
+              ]
+            },
+            "source": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "display": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "media",
+            "caption",
+            "alt"
+          ],
+          "properties": {
+            "type": {
+              "const": "figure"
+            },
+            "media": {
+              "enum": [
+                "image",
+                "chart",
+                "video",
+                "audio",
+                "embed"
+              ]
+            },
+            "caption": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 1000
+            },
+            "alt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 1000
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "text"
+          ],
+          "properties": {
+            "type": {
+              "const": "correction"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "dated": {
+              "$ref": "common.json#/$defs/time_or_null"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "what"
+          ],
+          "properties": {
+            "type": {
+              "const": "omitted"
+            },
+            "what": {
+              "enum": [
+                "interactive",
+                "table",
+                "math",
+                "media",
+                "other"
+              ]
+            }
+          }
+        }
       ]
     },
     "ai": {
-      "type": "object", "additionalProperties": false,
-      "required": ["written_by", "written_at", "headline_rewritten", "summary", "summary_basis", "context", "notes", "terms"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "written_by",
+        "written_at",
+        "headline_rewritten",
+        "summary",
+        "summary_basis",
+        "context",
+        "notes",
+        "terms"
+      ],
       "properties": {
-        "written_by": {"type": "object", "additionalProperties": false, "required": ["provider", "name"],
-                       "properties": {"provider": {"$ref": "common.json#/$defs/provider"}, "name": {"type": "string", "maxLength": 60}}},
-        "written_at": {"$ref": "common.json#/$defs/time"},
-        "headline_rewritten": {"type": "string", "maxLength": 200},
-        "summary": {"type": "string", "maxLength": 1200},
-        "summary_basis": {"enum": ["full", "excerpt"]},
-        "context": {"type": "array", "maxItems": 2, "items": {"type": "string", "maxLength": 400}},
-        "notes": {"type": "array", "maxItems": 24, "items": {
-          "type": "object", "additionalProperties": false, "required": ["key", "term", "text"],
-          "properties": {"key": {"type": "string", "pattern": "^[a-z0-9-]{1,40}$"}, "term": {"type": "string", "maxLength": 80},
-                         "text": {"type": "string", "maxLength": 600}}}},
-        "terms": {"type": "array", "maxItems": 60, "items": {
-          "type": "object", "additionalProperties": false, "required": ["key", "block", "span"],
-          "properties": {"key": {"type": "string", "pattern": "^[a-z0-9-]{1,40}$"}, "block": {"type": "integer", "minimum": 0},
-                         "span": {"$ref": "common.json#/$defs/span"}}}}
+        "written_by": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "provider",
+            "name"
+          ],
+          "properties": {
+            "provider": {
+              "$ref": "common.json#/$defs/provider"
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 60
+            }
+          }
+        },
+        "written_at": {
+          "$ref": "common.json#/$defs/time"
+        },
+        "headline_rewritten": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "summary_basis": {
+          "enum": [
+            "full",
+            "excerpt"
+          ]
+        },
+        "context": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "type": "string",
+            "maxLength": 400
+          }
+        },
+        "notes": {
+          "type": "array",
+          "maxItems": 24,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "term",
+              "text"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]{1,40}$"
+              },
+              "term": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 600
+              }
+            }
+          }
+        },
+        "terms": {
+          "type": "array",
+          "maxItems": 60,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "block",
+              "span"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]{1,40}$"
+              },
+              "block": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "span": {
+                "$ref": "common.json#/$defs/span"
+              }
+            }
+          }
+        }
       }
     }
   }

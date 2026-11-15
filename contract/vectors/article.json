@@ -64,6 +64,20 @@
        "text": "Growth in the 𝛼 series slowed, and the naïve forecast missed by 0.3 σ 📉 in the third quarter."
       },
       {
+       "type": "paragraph",
+       "text": "The estimate ￼ was revised, according to the source.",
+       "marks": [
+        {
+         "type": "omitted",
+         "what": "math",
+         "span": [
+          13,
+          14
+         ]
+        }
+       ]
+      },
+      {
        "type": "quote",
        "text": "A fixture quotation from the source."
       },
@@ -72,10 +86,16 @@
        "ordered": false,
        "items": [
         {
-         "text": "First fixture point."
+         "text": "First fixture point.",
+         "level": 0
         },
         {
-         "text": "Second fixture point."
+         "text": "A nested fixture point.",
+         "level": 1
+        },
+        {
+         "text": "Second fixture point.",
+         "level": 0
         }
        ]
       },
@@ -107,7 +127,10 @@
       },
       {
        "type": "code",
-       "text": "print('fixture')",
+       "lines": [
+        "for row in rows:",
+        "    print(row)"
+       ],
        "language": "python"
       },
       {
@@ -166,6 +189,14 @@
        }
       ],
       "terms": [
+       {
+        "key": "basis-point",
+        "block": 1,
+        "span": [
+         23,
+         27
+        ]
+       },
        {
         "key": "basis-point",
         "block": 1,
@@ -466,6 +497,84 @@
        }
       }
      ]
+    }
+   }
+  },
+  {
+   "name": "an article in an open reader's selection has expired; the reader steps past it",
+   "request": {
+    "v": 1,
+    "id": 5,
+    "method": "article.get",
+    "params": {
+     "id": "a_fixture0004"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 5,
+    "ok": false,
+    "error": {
+     "code": "not_found",
+     "message": "No such article."
+    }
+   }
+  },
+  {
+   "name": "hide",
+   "request": {
+    "v": 1,
+    "id": 6,
+    "method": "article.set",
+    "params": {
+     "id": "a_fixture0000",
+     "hidden": true
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 6,
+    "ok": true,
+    "rev": 42,
+    "result": {
+     "id": "a_fixture0000",
+     "state": {
+      "new": false,
+      "seen": true,
+      "read": false,
+      "kept": false,
+      "kept_at": null,
+      "hidden": true
+     }
+    }
+   }
+  },
+  {
+   "name": "undo is the same call with the previous value",
+   "request": {
+    "v": 1,
+    "id": 7,
+    "method": "article.set",
+    "params": {
+     "id": "a_fixture0000",
+     "hidden": false
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 7,
+    "ok": true,
+    "rev": 43,
+    "result": {
+     "id": "a_fixture0000",
+     "state": {
+      "new": false,
+      "seen": true,
+      "read": false,
+      "kept": false,
+      "kept_at": null,
+      "hidden": false
+     }
     }
    }
   }

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -22,6 +23,61 @@ RESULT_SCHEMA = {  # method -> schema of the result object
     "selection.get": {"$ref": "shelf.json#/$defs/selection"},
 }
 TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
+SMALL = {"shelf.get", "shelf.commit", "shelf.different", "selection.get"}   # what an in-shell client reads
+SMALL_BYTES = 64 * 1024
+
+
+def splits_cluster(text: str, i: int) -> bool:
+    """True when offset i falls inside a grapheme cluster, for the cluster kinds the vectors carry.
+
+    The rule is UAX #29 extended grapheme clusters. This covers combining marks, the zero-width
+    joiner, variation selectors, emoji modifiers and regional-indicator pairs.
+    """
+    if i <= 0 or i >= len(text):
+        return False
+    here, before = text[i], text[i - 1]
+    if unicodedata.category(here) in ("Mn", "Mc", "Me") or here == "\u200d" or before == "\u200d":
+        return True
+    if "\ufe00" <= here <= "\ufe0f" or "\U0001f3fb" <= here <= "\U0001f3ff":
+        return True
+    def regional(c: str) -> bool:
+        return "\U0001f1e6" <= c <= "\U0001f1ff"
+    if regional(here) and regional(before):
+        run = 0
+        j = i - 1
+        while j >= 0 and regional(text[j]):
+            run += 1
+            j -= 1
+        return run % 2 == 1
+    return False
+
+
+def span_problems(text, spans, what: str) -> list[str]:
+    """Spans are in range, on cluster boundaries, sorted and not overlapping."""
+    out, last = [], 0
+    if not isinstance(text, str):
+        return [f"{what}: no text to index"]
+    for s, e in spans:
+        if not 0 <= s < e <= len(text):
+            out.append(f"{what}: span {[s, e]} is out of range")
+        elif splits_cluster(text, s) or splits_cluster(text, e):
+            out.append(f"{what}: span {[s, e]} splits a grapheme cluster")
+        elif s < last:
+            out.append(f"{what}: span {[s, e]} is out of order or overlaps")
+        last = max(last, e)
+    return out
+
+
+def control_chars(node, path: str = "$") -> list[str]:
+    """No string carries a control character, so a client never guesses what a newline means."""
+    if isinstance(node, str):
+        bad = [c for c in node if unicodedata.category(c) == "Cc" or c in "\u2028\u2029"]
+        return [f"{path}: control character U+{ord(bad[0]):04X}"] if bad else []
+    if isinstance(node, dict):
+        return [p for k, v in node.items() for p in control_chars(v, f"{path}.{k}")]
+    if isinstance(node, list):
+        return [p for i, v in enumerate(node) for p in control_chars(v, f"{path}[{i}]")]
+    return []
 
 
 def resolve(ref: str) -> dict:
@@ -94,28 +150,49 @@ def check_exchange(ex: dict) -> list[str]:
     if resp.get("ok") and ex["request"].get("method") in RESULT_SCHEMA:
         out += errors(resp["result"], RESULT_SCHEMA[ex["request"]["method"]], "result")
         out += check_spans(resp["result"])
+        size = len(json.dumps(resp, ensure_ascii=False, separators=(",", ":")).encode())
+        limit = SMALL_BYTES if ex["request"]["method"] in SMALL else 2_000_000
+        if size > limit:
+            out.append(f"response is {size} bytes, over the {limit} bound")
     return out
 
 
 def check_spans(result: dict) -> list[str]:
-    """Every span must lie inside its text, counted in Unicode code points."""
-    out = []
+    """The rules a schema cannot state: spans, term placement, rectangular tables, same-type marks."""
+    out = control_chars(result)
     body = result.get("body")
-    if isinstance(body, list) and result.get("ai"):
-        for term in result["ai"]["terms"]:
-            block = body[term["block"]] if term["block"] < len(body) else None
-            text = (block or {}).get("text")
-            s, e = term["span"]
-            if not isinstance(text, str) or not 0 <= s < e <= len(text):
-                out.append(f"term {term['key']}: span {term['span']} is outside block {term['block']}")
-            if term["key"] not in {n["key"] for n in result["ai"]["notes"]}:
-                out.append(f"term {term['key']}: no note with that key")
-    for row in result.get("rows", []) if isinstance(result.get("rows"), list) else []:
+    if isinstance(body, list):
+        for n, block in enumerate(body):
+            texts = [block] if block.get("type") in ("paragraph", "quote") else block.get("items", []) \
+                if block.get("type") == "list" else []
+            for holder in texts:
+                by_type: dict[str, list] = {}
+                for m in holder.get("marks", []):
+                    by_type.setdefault(m["type"], []).append(m["span"])
+                    if m["type"] == "omitted" and holder["text"][m["span"][0]:m["span"][1]] != "\ufffc":
+                        out.append(f"block {n}: an omitted mark must cover exactly one U+FFFC")
+                for kind, spans in by_type.items():
+                    out += span_problems(holder["text"], sorted(spans), f"block {n} {kind} marks")
+            if block.get("type") == "table" and len({len(r) for r in block["rows"]}) > 1:
+                out.append(f"block {n}: table rows differ in length")
+        if result.get("ai"):
+            keys = {note["key"] for note in result["ai"]["notes"]}
+            per_block: dict[int, list] = {}
+            for term in result["ai"]["terms"]:
+                block = body[term["block"]] if term["block"] < len(body) else {}
+                if block.get("type") not in ("paragraph", "quote"):
+                    out.append(f"term {term['key']}: block {term['block']} is not a paragraph or quote")
+                    continue
+                if term["key"] not in keys:
+                    out.append(f"term {term['key']}: no note with that key")
+                per_block.setdefault(term["block"], []).append(term["span"])
+            for n, spans in per_block.items():
+                out += span_problems(body[n]["text"], spans, f"terms in block {n}")
+    rows = result.get("rows")
+    for row in rows if isinstance(rows, list) else []:
         m = row.get("match") if isinstance(row, dict) else None
         if m:
-            for s, e in m["spans"]:
-                if not 0 <= s < e <= len(m["text"]):
-                    out.append(f"match span {[s, e]} is outside its text")
+            out += span_problems(m["text"], m["spans"], "match")
     return out
 
 
@@ -134,10 +211,14 @@ def main() -> int:
                 problems.append(f"offsets: {case['name']} selects {case['text'][s:e]!r}")
             if len(case["text"]) != case["code_points"]:
                 problems.append(f"offsets: {case['name']} length is {len(case['text'])}")
+            problems += span_problems(case["text"], [case["span"]], f"offsets: {case['name']}")
+        for case in doc.get("bad_spans", []):
+            if not span_problems(case["text"], case["spans"], case["name"]):
+                problems.append(f"bad span {case['name']} was accepted")
         for bad in doc.get("invalid", []):
             if not errors(bad["value"], {"$ref": bad["schema"]}):
                 problems.append(f"invalid case {bad['name']} was accepted")
-        n = len(doc.get("exchanges", [])) + len(doc.get("events", [])) + len(doc.get("offsets", [])) + len(doc.get("invalid", []))
+        n = sum(len(doc.get(k, [])) for k in ("exchanges", "events", "offsets", "invalid", "bad_spans"))
         print(f"{'FAIL' if problems else 'ok  '} {path.name} ({n} cases)")
         for p in problems[:12]:
             print("     ", p)

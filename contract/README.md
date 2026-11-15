@@ -1,6 +1,6 @@
 # Service contract
 
-Revision r1, draft. Not agreed until Agent B acks it; the phase record in `plan/phase-1-foundation.md` names the agreed revision.
+Revision r2: the r1 draft with the amendments from Agent B's review applied. The phase record in `plan/phase-1-foundation.md` names the agreed revision.
 
 The contract is a set of JSON documents and the rules for exchanging them. The transport is a thin envelope around them, so the Rust application and a shelf written in any language run the same vectors. Requirements are in `PRODUCT_BRIEF.md` and the approved design; this file says how the service exposes them and does not restate them.
 
@@ -25,7 +25,7 @@ Event: `{"v": 1, "event": "changed", "rev": <integer>, "topics": ["shelf" | "sta
 
 - `rev` is one counter for the whole store. It rises on every stored change.
 - An event carries no content. A client that receives one re-reads what it shows. Startup and reconnect are the same code path: read, then listen.
-- A request is at most 64 kB. A response is at most 2 MB.
+- A request is at most 64 kB. A response to `shelf.get`, `shelf.commit`, `shelf.different` or `selection.get` is at most 64 kB, so a client inside GNOME Shell can refuse anything larger before parsing it. Any other response is at most 2 MB.
 - Error codes: `unsupported_version`, `unknown_method`, `invalid_params`, `not_found`, `conflict`, `not_pending`, `limit_reached`, `offline`, `busy`, `too_large`, `internal`. `message` is for logs, not for display; the interface's wording comes from the design.
 
 ## Transport
@@ -42,11 +42,15 @@ Proposed for every shelf route still on the table: the session D-Bus.
 
 The service checks that the caller's uid, as reported by the bus daemon, is its own, and answers nothing otherwise. The application id is a placeholder (`invalid.sill.Sill`) until the user chooses one.
 
+**Who may start the service.** Only the application the user launches, or the opt-in login unit. A shelf client calls with auto-start off (`G_DBUS_CALL_FLAGS_NO_AUTO_START`) and watches the bus name instead. An extension is enabled at login, so a shelf call that could activate the service would start Sill at login without the opt-in.
+
 The envelope does not depend on D-Bus. `service/spike` serves the same documents over a Unix socket and over loopback HTTP built to the brief's rules, and either can be added later for another desktop without changing a document.
 
 ## Units and identifiers
 
 - **Offsets.** Every span is `[start, end)` in Unicode code points of the text exactly as delivered. The service normalizes text to NFC before it stores it. A client that indexes by UTF-16 units or UTF-8 bytes converts; `vectors/offsets.json` gives all three for each case.
+- **Spans.** A span starts and ends on a grapheme-cluster boundary (UAX #29, extended), and the service rejects model output that would split one. Spans of one kind within one block are sorted, in range and do not overlap. Marks of different types may nest. A client drops a span that breaks a rule and never moves the others; `offsets.json` lists spans that must be dropped.
+- **Text.** No string contains U+000A or any other control character, so a client never has to guess whether a newline is a break. A break is a new block, a new list item or a new code line.
 - **Times** are UTC, `YYYY-MM-DDTHH:MM:SSZ`. The ledger's day is a local calendar date.
 - **Ids** are opaque strings with a short prefix (`a_` article, `s_` selection, `f_` feedback). An article's id is derived from its canonical address, so it is the same on any machine.
 
@@ -56,14 +60,13 @@ The envelope does not depend on D-Bus. `service/spike` serves the same documents
 | --- | --- | --- | --- |
 | `service.hello` | `client`, `contract` | versions, profile, `rev` | First call. Refuses a client that cannot speak version 1. |
 | `shelf.get` | | `shelf.json` | Everything the shelf draws: status, the shown selection, a pending one, the first-launch block, the Different selection hint. Never an article body. |
-| `shelf.commit` | `selection_id` | `shelf.json` | The client shows a ready selection. Only the client knows whether the shelf is in use, so the service never swaps by itself. `not_pending` if it is not waiting. |
+| `shelf.commit` | `selection_id` | `shelf.json` | The shelf shows a ready selection. Only the shelf knows whether it is in use, so only the shelf commits and the service never swaps by itself. A shelf that starts and finds one pending commits it on first draw. `not_pending` if it is not waiting. |
 | `shelf.mark_seen` | `selection_id` | `{}` | Clears the new markers. |
 | `shelf.different` | | `shelf.json` | Rotates to saved unread articles, or starts preparing new ones. |
 | `update.request` | | `{}` | Try now. |
 | `selection.get` | `id` | a selection | Selections never change once written. The reader keeps the id it was opened from and steps through that. |
-| `article.get` | `id` | `article.json` | The full article. |
-| `article.set` | `id`, `kept`?, `hidden`? | state, `undo` token | Keep and Hide. |
-| `article.undo` | `token` | state | |
+| `article.get` | `id` | `article.json` | The full article. `not_found` when it has expired; a reader stepping through an old selection steps past it. |
+| `article.set` | `id`, `kept`?, `hidden`? | state | Keep and Hide. Undo is the same call with the previous value, so an Undo line survives a client restart. |
 | `article.reading` | `id`, `opened`?, `reached_end`? | `{}` | Seen markers and the read-to-the-end signal. |
 | `feedback.add` | `article_id`, `direction`, `scope`, `detail`? | `feedback_id`, what was noted | More and Less. `scope` is topic, subject, source or difficulty. |
 | `feedback.undo` | `feedback_id` | `{}` | |
@@ -81,9 +84,30 @@ The spike in `service/spike` implements `service.hello`, `shelf.get`, `article.g
 
 - **Source text and AI text are separate fields.** `body` is only the source's words. Everything a model wrote is inside `ai`, including the term spans, and `ai` is null unless `prepared` is `ready`. A row's `headline_rewritten` and `summary` are null in the same way. No document carries a model name outside `ai.written_by`.
 - **Access is explicit.** `access` is on every row and article. A body that stops early has `access: partial`; nothing fills the gap.
-- **A block is never dropped silently.** Content the extractor cannot represent becomes an `omitted` block saying what was there, so the reader can say so. Block types: `paragraph`, `quote`, `heading`, `list`, `table`, `code`, `math`, `figure`, `correction`, `omitted`. Images and other media are not stored; a `figure` carries the source's caption and alternative text.
+- **Nothing is dropped silently.** Content the extractor cannot represent becomes an `omitted` block saying what was there. Inside a paragraph it becomes one U+FFFC with an `omitted` mark over it. Block types: `paragraph`, `quote`, `heading`, `list`, `table`, `code`, `math`, `figure`, `correction`, `omitted`.
+  - A `list` item has a `level` from 0 to 3, because flattening a nested list changes its meaning.
+  - A `table` is rectangular text: every row has the same number of cells and no cell spans. Any other table is an `omitted` block.
+  - `code` is a list of lines.
+  - `math` keeps the publisher's source, so a stored article gains rendering later without a refetch. In the first release the reader shows notation `text` as it is and treats `tex` and `mathml` as omitted.
+  - Images and other media are not stored; a `figure` carries the source's caption and alternative text.
+- **Term spans** point only at `paragraph` and `quote` blocks. A key may have several spans; its note is placed beside the first block it occurs in.
+- **The shortcut** in settings is in GTK accelerator syntax (`<Super><Shift>r`), which is what the shell's keybinding settings take.
 - **Bounds are in the schema.** At most two context points, two Go deeper links, three alternatives, eight rows.
 - **Status has one answer.** `status.state` is the single state the design's order selects. The flags beside it (`updating`, `offline`, `paused`, `summaries`) let a client draw the header.
+
+## Opening application windows
+
+Owned by Agent B. This is between the shelf and the application and does not pass through the service.
+
+The reader, library and settings are one single-instance, D-Bus activatable `GApplication`. The shelf opens them by calling `org.freedesktop.Application.ActivateAction` on it, with an `activation-token` in the call's platform data taken from the click or key press that asked.
+
+| Action | Parameter | Opens |
+| --- | --- | --- |
+| `open-article` | `(ss)`: selection id, article id | The reader on that article, stepping through that selection |
+| `open-library` | `b`: true focuses search with All saved selected | The library |
+| `open-settings` | `s`: `interests`, `level`, `updates`, `general` or `advanced` | Settings on that tab |
+
+With a token the window opens focused and on top whether or not the application was running. Without one an already open window only demands attention and GNOME posts "is ready". An in-shell shelf mints the token with `global.create_app_launch_context`; a GTK shelf takes it from `GdkAppLaunchContext`.
 
 ## Changing the contract
 

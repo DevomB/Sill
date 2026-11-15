@@ -152,6 +152,14 @@
       "key": "basis-point",
       "block": 1,
       "span": [
+       23,
+       27
+      ]
+     },
+     {
+      "key": "basis-point",
+      "block": 1,
+      "span": [
        53,
        65
       ]
@@ -219,6 +227,20 @@
       "text": "Growth in the 𝛼 series slowed, and the naïve forecast missed by 0.3 σ 📉 in the third quarter."
      },
      {
+      "type": "paragraph",
+      "text": "The estimate ￼ was revised, according to the source.",
+      "marks": [
+       {
+        "type": "omitted",
+        "what": "math",
+        "span": [
+         13,
+         14
+        ]
+       }
+      ]
+     },
+     {
       "type": "quote",
       "text": "A fixture quotation from the source."
      },
@@ -227,10 +249,16 @@
       "ordered": false,
       "items": [
        {
-        "text": "First fixture point."
+        "text": "First fixture point.",
+        "level": 0
        },
        {
-        "text": "Second fixture point."
+        "text": "A nested fixture point.",
+        "level": 1
+       },
+       {
+        "text": "Second fixture point.",
+        "level": 0
        }
       ]
      },
@@ -262,7 +290,10 @@
      },
      {
       "type": "code",
-      "text": "print('fixture')",
+      "lines": [
+       "for row in rows:",
+       "    print(row)"
+      ],
       "language": "python"
      },
      {
@@ -326,6 +357,14 @@
       }
      ],
      "terms": [
+      {
+       "key": "basis-point",
+       "block": 1,
+       "span": [
+        23,
+        27
+       ]
+      },
       {
        "key": "basis-point",
        "block": 1,

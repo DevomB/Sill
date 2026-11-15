@@ -1,5 +1,75 @@
 {
- "note": "Spans are half-open [start, end) and count Unicode code points (scalar values) of the text as delivered, which the service normalizes to NFC. utf16_units and utf8_bytes are there so a client can check its own conversion.",
+ "note": "Spans are half-open [start, end) and count Unicode code points (scalar values) of the text as delivered, which the service normalizes to NFC. utf16_units and utf8_bytes are there so a client can check its own conversion. A client drops any span listed under bad_spans and leaves the others where they are.",
+ "bad_spans": [
+  {
+   "name": "ends between a letter and its combining mark",
+   "text": "The q̃ factor rose.",
+   "spans": [
+    [
+     4,
+     5
+    ]
+   ]
+  },
+  {
+   "name": "starts inside a joined emoji sequence",
+   "text": "A 👩‍💻 analyst.",
+   "spans": [
+    [
+     3,
+     5
+    ]
+   ]
+  },
+  {
+   "name": "splits a flag pair",
+   "text": "The 🇪🇺 area grew.",
+   "spans": [
+    [
+     4,
+     5
+    ]
+   ]
+  },
+  {
+   "name": "overlapping",
+   "text": "A basis point is small.",
+   "spans": [
+    [
+     2,
+     7
+    ],
+    [
+     5,
+     13
+    ]
+   ]
+  },
+  {
+   "name": "out of order",
+   "text": "A basis point is small.",
+   "spans": [
+    [
+     8,
+     13
+    ],
+    [
+     2,
+     7
+    ]
+   ]
+  },
+  {
+   "name": "past the end",
+   "text": "A basis point.",
+   "spans": [
+    [
+     8,
+     40
+    ]
+   ]
+  }
+ ],
  "offsets": [
   {
    "name": "ascii",
@@ -158,6 +228,66 @@
    ],
    "utf8_span": [
     15,
+    21
+   ]
+  },
+  {
+   "name": "after a mark NFC cannot compose",
+   "text": "The q̃ factor rose again.",
+   "span": [
+    7,
+    13
+   ],
+   "expect": "factor",
+   "code_points": 25,
+   "utf16_units": 25,
+   "utf8_bytes": 26,
+   "utf16_span": [
+    7,
+    13
+   ],
+   "utf8_span": [
+    8,
+    14
+   ]
+  },
+  {
+   "name": "the uncomposed pair itself",
+   "text": "The q̃ factor rose.",
+   "span": [
+    4,
+    6
+   ],
+   "expect": "q̃",
+   "code_points": 19,
+   "utf16_units": 19,
+   "utf8_bytes": 20,
+   "utf16_span": [
+    4,
+    6
+   ],
+   "utf8_span": [
+    4,
+    7
+   ]
+  },
+  {
+   "name": "after a joined emoji sequence",
+   "text": "A 👩‍💻 analyst wrote the note.",
+   "span": [
+    6,
+    13
+   ],
+   "expect": "analyst",
+   "code_points": 29,
+   "utf16_units": 31,
+   "utf8_bytes": 37,
+   "utf16_span": [
+    8,
+    15
+   ],
+   "utf8_span": [
+    14,
     21
    ]
   }
