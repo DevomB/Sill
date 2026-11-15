@@ -1,6 +1,6 @@
 # Phase 1: architecture and feasibility
 
-Status: awaiting the user's instruction.
+Status: authorized by the user on 2026-11-15. In progress; not yet at the gate.
 
 Agent A: assess the Python service, storage, sources, the Claude and Codex CLIs and the IPC options. Trace the approved design's behavior to the state and data it needs. Propose a starter source list from the allowed types.
 
@@ -41,3 +41,28 @@ Each needs a proposed answer in the phase report, for the user's review.
 
 - Install `gtk4-devel` and `libadwaita-devel`, and decide on `mutter-devkit`. Workers do not install system packages themselves.
 - Sign in to the Claude CLI again, confirm the Codex login, and say when live requests may be made.
+
+## Phase record
+
+Kept by the integration owner. Reports are in `report/phase-1/`.
+
+- **Authorization.** The user to Agent A on 2026-11-15: "You are Agent 1. Phase 1 is authorized. Please start." The user gave Agent B the same as "Agent 2", and confirmed the authorization to the advisor directly. Through the advisor, the user also allowed fetching build dependencies from package registries; model and inference-runtime downloads and system packages stay as before.
+- **Sessions.** Agent A: `news-list-n-hop-21`, id `d1abfeb2-7391-4fd1-867b-5dad92a5a712`. Agent B: `news-list-n-hop-f3`, id `cda59763-d6d6-4d9f-9d46-d102f8d0943a`. Advisor: `news-list-n-hop-9f`.
+- **Owned paths.** A: `service/**`, `report/phase-1/a-service.md`. B: `app/**`, `shelf/**`, `report/phase-1/b-desktop.md`. Integration owner, after B's ack: `contract/**`, `report/phase-1/joint.md`, root manifests, `.gitignore`, this record. Each worker owns the manifests and lockfiles inside its own tree.
+- **Integration owner.** Agent A.
+- **Rules agreed.** One checkout on `phase-1`; explicit paths and `flock .git/sill-worker.lock` for every add and commit; profiles `dev-a` and `dev-b`; fake CLIs by default; no live model request and no shell code in the live session without the user's word; anything that can show on the user's desktop stays in the nested environment or is announced first.
+- **Contract revision.** r3 at `a70ecea`. r1 (`09a56da`) was acked by B with amendments, applied as r2 (`e0fa3f0`). r3 adds three field changes from the advisor's read, awaiting B's ack.
+- **Checkpoints.** C1 handshake: done. C2 contract draft from A, layering evidence and route notes from B: done. C3 clients and service exchange a selection over the transport: the replay service is ready (`a70ecea`); B's client side pending. C4 memory by one method: service done, shelf routes in the nested shell done, reader and model CLIs blocked. C5 joint report, cross-review and gate report: open.
+- **Ready commits, A.** `57423cd` transport spike. `ccc0ed7` CLI adapters, source check, memory-limit test. `09a56da` contract r1. `04e6864` memory-limit test fix. `e0fa3f0` contract r2 and A's report. `a70ecea` contract r3 and the replay service.
+- **Ready commits, B.** `e6bb0b3` route spikes and nested-shell harness. `de3e467` lifecycle, memory and renderer checks. `5ee0db1` focus hand-off. `c4e9cc1` Xwayland route probe.
+- **Reviews.** B reviewed contract r1. The advisor reviewed r1 against the brief and found no conflict. A's review of B's shelf work: not yet done.
+- **Checks, A.** `python3 contract/check.py`: 7 files, 54 cases, exit 0. `service/spike/cli` unit tests: 14 pass. `service/spike/bench.py`: all three transports, exit 0. `service/spike/replay_check.py`: exit 0. `service/spike/memlimit.py`: exit 0, no journal entry.
+- **Checks, B, as reported in B's handoff.** Layering 33 of 33 on both routes; lifecycle 10 of 10 in-shell and 14 of 14 pinned window; focus 7 of 7. All in a headless nested shell.
+- **Defects.**
+  1. A's first memory-limit test let the kernel kill a process in a 64 MB scope without telling the user, who then saw a system alert. Fixed in `04e6864`: the default run sets no limit. Verified by the advisor.
+  2. PyGObject's `register_object` leaks about 1.6 kB per D-Bus call. The spike uses `register_object_with_closures2`. Phase 2 must do the same.
+  3. Unbuffered loopback HTTP cost 42 ms per call. Fixed in the spike.
+  4. A tried to recheck sources that refuse an honest client with a browser-style user agent. The permission system refused it and A did not retry. Those sources are out pending the user's decision.
+- **Advisor findings.** Two phase-1 outputs had no owner (the excerpt-only cap, reset and export); now questions 13 and 14, drafted by A. Memory figures must be one kind of number for every route; `joint.md` names summed PSS. Fetched publisher text must not be committed; none is. Contract r1: five points, all applied in r2 and r3.
+- **Open concerns.** The Rust application cannot be compiled until `gtk4-devel` and `libadwaita-devel` are installed. Nothing about the model CLIs beyond their status commands is verified. Layering is not yet shown in the live session. Quantitative finance has four sources. Wallhop is unmeasured.
+- **The user's completion decision.** Not yet asked.

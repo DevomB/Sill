@@ -120,7 +120,14 @@ By area, counting a feed once for each area it covers: macro 32 feeds, AI 20, fi
 
 Of 124 candidates, 34 could not be used at all (no feed at the address, or the feed refused the request) and 31 were reachable but left out, each with its reason in the file. The ones the user may want to overrule:
 
-- **Refuse an honest client:** AP, Reuters, IMF, BLS, SEC, CBO, GAO, OpenAI, VoxEU, UK Parliament POST, Marketplace, ABC Australia. Several are among the best primary sources for this brief.
+- **Refuse an honest client:** AP, Reuters, IMF, BLS, SEC, CBO, GAO, OpenAI, VoxEU, UK Parliament POST, Marketplace, ABC Australia. Several are among the best primary sources for this brief. What I could establish about each without pretending to be a browser:
+  - *Reuters* disallows every automated client in its `robots.txt`. It stays out.
+  - *GAO and CBO* refuse even `robots.txt`, but the US Government Publishing Office republishes GAO reports and budget documents as feeds meant for programs (`govinfo.gov/rss/gaoreports.xml` answered 200). That is a route for phase 3.
+  - *SEC* publishes a fair-access policy that, as far as I know, asks automated clients to name themselves with a contact address in the user agent. Nothing about the user goes into a request without their say, so this is the user's decision. The Federal Register's API, which carries SEC documents, answered an honest client.
+  - *BLS* serves its feed and a public data API but refuses its release pages.
+  - *Congress.gov* has an API for Congressional Research Service reports that needs a free key.
+  - *AP, IMF, OpenAI, VoxEU, POST, Marketplace, ABC Australia*: I found no route meant for programs. AP and Reuters license their feeds commercially.
+- **Feeds at addresses their site's `robots.txt` disallows for crawlers:** Axios, The Register, BEA and arXiv's API (`sources/checked-robots.json`). A feed is published for programs to read and arXiv documents its API for that use, so I kept them, but the user should know. Phase 3 should read `robots.txt` for every host and treat a disallowed article page as not retrievable directly.
 - **Paid or metered, returning an excerpt:** MarketWatch, the New York Times, Fortune, Project Syndicate. These are the cases Wallhop exists for.
 - **Possibly the excluded "educational blogs":** Alpha Architect, the AWS machine learning blog. The line between an asset manager's research blog and an educational blog is the user's to draw.
 - **Company posts are included as primary sources** (DeepMind, Google Research, Microsoft Research, Meta Engineering, Hugging Face), labelled as the company's own account. The user may prefer them out.
