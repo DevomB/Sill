@@ -10,11 +10,11 @@ Status on 2026-11-15: in progress. The phase is not ready for the gate; the tabl
 | --- | --- | --- |
 | The user's architecture decision | Not yet asked. The route comparison is Agent B's and is still being written | `b-desktop.md` |
 | Layering demonstrated on the real desktop | Shown in a headless nested GNOME Shell for two routes (Agent B's tests). Not yet shown in the live session, which needs the user's go-ahead | `shelf/tests` |
-| A stable first contract | Revision r3. Agent B acked r1 with amendments, which are r2. Three field changes in r3 await Agent B's ack | `contract/` |
+| A stable first contract | Revision r4. Agent B acked r3. r4 adds the `service.hello` documents, which Agent B asked for and acked in advance; its confirmation of the exact shape is pending | `contract/` |
 | A proposed answer to each open question | 1, 2, 3, 7, 10, 13, 14 drafted by Agent A. 6, 8, 9 drafted by Agent A, awaiting Agent B. 4, 5 and the client side of 11 and 12 are Agent B's | Below |
 | Agreed phase-2 ownership | Proposed below, awaiting Agent B | Below |
-| Memory against the provisional tiers | Service measured. Shelf routes measured in the nested shell. Reader not measurable until `gtk4-devel` is installed. Model CLIs not measurable until live requests are allowed | Below |
-| Cross-review | Agent B reviewed the contract. Agent A has not yet reviewed Agent B's shelf work | |
+| Memory against the provisional tiers | Service measured. Shelf routes measured in the nested shell. Reader not yet built or measured; the GTK build packages were installed during the phase. Model CLIs not measurable until live requests are allowed | Below |
+| Cross-review | Agent B reviewed the contract. Agent A reviewed Agent B's shelf work at `c4e9cc1` and sent twelve findings; Agent B's answers are pending | Phase record |
 
 ## Decisions between the workers
 
@@ -45,7 +45,7 @@ What to know when reading it:
 | Service | Fetching and parsing 124 feeds and 175 pages | 60.9 peak | `a-service.md` |
 | Shelf, in-shell | Placeholder content | Below the noise of whole-shell readings | Agent B |
 | Shelf, pinned GTK window | Placeholder content, GJS standing in for Rust | 20.6 to 46.6 warm depending on the renderer | Agent B |
-| Reader and settings | | Not measured: cannot be compiled yet | |
+| Reader and settings | | Not measured yet | Agent B |
 | Claude CLI | Status command only | 138 peak RSS | `a-service.md` |
 | Codex CLI | Status command only | 48 peak RSS | `a-service.md` |
 
@@ -86,7 +86,8 @@ All of `service/spike` and the route spikes under `shelf/` are throwaway. `contr
 
 ## Needed from the user
 
-1. Install `gtk4-devel` and `libadwaita-devel`. Without them the Rust application cannot be compiled or measured.
-2. The go-ahead to load shelf code in the live session, for the layering demonstration the gate requires.
-3. The go-ahead for live model requests, with a budget. About four calls settle what this phase left unverified.
-4. The decisions listed at the end of `a-service.md`.
+1. The go-ahead to load shelf code in the live session, for the layering demonstration the gate requires.
+2. The go-ahead for live model requests, with a budget. About four calls settle what this phase left unverified.
+3. The decisions listed at the end of `a-service.md`.
+
+`gtk4-devel` 4.22.5 and `libadwaita-devel` 1.9.4 are now installed. `mutter-devkit` and the design's fonts are not; neither has blocked this phase so far.

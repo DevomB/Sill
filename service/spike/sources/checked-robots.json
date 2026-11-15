@@ -1,360 +1,656 @@
 {
  "checked_at": "2026-11-15",
- "note": "robots.txt read with the honest user agent for every proposed feed's host. allowed_* is what the rules for a generic client say about the feed address and the site root.",
+ "user_agent": "sill-source-check/0.1 (desktop feed reader)",
+ "note": "robots.txt of each proposed feed's host, and of the host its first article links point to, read for a client with no group of its own. pages_allowed counts the sampled article addresses the rules allow. A link is judged on its own host; redirects are not followed.",
  "feeds": [
   {
    "id": "bbc-business",
+   "feed_host": "feeds.bbci.co.uk",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.bbc.co.uk",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "bbc-technology",
+   "feed_host": "feeds.bbci.co.uk",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.bbc.co.uk",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "npr-economy",
+   "feed_host": "feeds.npr.org",
    "robots_status": 404,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.npr.org",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "guardian-economics",
+   "feed_host": "www.theguardian.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.theguardian.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "guardian-business",
+   "feed_host": "www.theguardian.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.theguardian.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "guardian-technology",
+   "feed_host": "www.theguardian.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.theguardian.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "guardian-ai",
+   "feed_host": "www.theguardian.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.theguardian.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "cnbc-economy",
+   "feed_host": "www.cnbc.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.cnbc.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "cnbc-finance",
+   "feed_host": "www.cnbc.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.cnbc.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "cnbc-technology",
+   "feed_host": "www.cnbc.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.cnbc.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "pbs-economy",
+   "feed_host": "www.pbs.org",
    "robots_status": 403,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.pbs.org",
+   "pages_robots_status": 403,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "dw-business",
+   "feed_host": "rss.dw.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.dw.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "cbc-business",
+   "feed_host": "www.cbc.ca",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.cbc.ca",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "euronews-business",
+   "feed_host": "www.euronews.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.euronews.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "france24-business",
+   "feed_host": "www.france24.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.france24.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "axios",
+   "feed_host": "api.axios.com",
    "robots_status": 200,
    "allowed_feed": false,
-   "allowed_root": false
+   "allowed_root": false,
+   "pages_host": "www.axios.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "arstechnica",
+   "feed_host": "feeds.arstechnica.com",
    "robots_status": 404,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "arstechnica.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "arstechnica-ai",
+   "feed_host": "arstechnica.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "arstechnica.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "techcrunch",
+   "feed_host": "techcrunch.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "techcrunch.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "techcrunch-ai",
+   "feed_host": "techcrunch.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "techcrunch.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "theregister",
+   "feed_host": "www.theregister.com",
    "robots_status": 200,
    "allowed_feed": false,
-   "allowed_root": false
+   "allowed_root": false,
+   "pages_host": "www.theregister.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 0
   },
   {
    "id": "ieee-spectrum",
+   "feed_host": "spectrum.ieee.org",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "spectrum.ieee.org",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "ieee-spectrum-ai",
+   "feed_host": "spectrum.ieee.org",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "spectrum.ieee.org",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "mit-tech-review",
+   "feed_host": "www.technologyreview.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.technologyreview.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "wired",
+   "feed_host": "www.wired.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.wired.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "quanta",
+   "feed_host": "www.quantamagazine.org",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.quantamagazine.org",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "404media",
+   "feed_host": "www.404media.co",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.404media.co",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "fed-press",
+   "feed_host": "www.federalreserve.gov",
    "robots_status": 404,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.federalreserve.gov",
+   "pages_robots_status": 404,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "fed-speeches",
+   "feed_host": "www.federalreserve.gov",
    "robots_status": 404,
    "allowed_feed": true,
-   "allowed_root": true
-  },
-  {
-   "id": "fed-notes",
-   "robots_status": 404,
-   "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.federalreserve.gov",
+   "pages_robots_status": 404,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "ecb-press",
+   "feed_host": "www.ecb.europa.eu",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
-  },
-  {
-   "id": "ecb-blog",
-   "robots_status": 200,
-   "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.ecb.europa.eu",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "boe-news",
+   "feed_host": "www.bankofengland.co.uk",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.bankofengland.co.uk",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "boe-speeches",
+   "feed_host": "www.bankofengland.co.uk",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.bankofengland.co.uk",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "bis-speeches",
+   "feed_host": "www.bis.org",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
-  },
-  {
-   "id": "bis-research",
-   "robots_status": 200,
-   "allowed_feed": true,
-   "allowed_root": true
-  },
-  {
-   "id": "bis-working-papers",
-   "robots_status": 200,
-   "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.bis.org",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "bea-news",
+   "feed_host": "apps.bea.gov",
    "robots_status": 200,
    "allowed_feed": false,
-   "allowed_root": false
+   "allowed_root": false,
+   "pages_host": "www.bea.gov",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "boc-press",
+   "feed_host": "www.bankofcanada.ca",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.bankofcanada.ca",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "nist-news",
+   "feed_host": "www.nist.gov",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.nist.gov",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "deepmind-blog",
+   "feed_host": "deepmind.google",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "deepmind.google",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "google-research",
+   "feed_host": "research.google",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "research.google",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "microsoft-research",
+   "feed_host": "www.microsoft.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.microsoft.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "meta-engineering",
+   "feed_host": "engineering.fb.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "engineering.fb.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "huggingface-blog",
+   "feed_host": "huggingface.co",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "huggingface.co",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
+  },
+  {
+   "id": "fed-notes",
+   "feed_host": "www.federalreserve.gov",
+   "robots_status": 404,
+   "allowed_feed": true,
+   "allowed_root": true,
+   "pages_host": "www.federalreserve.gov",
+   "pages_robots_status": 404,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "nyfed-liberty",
+   "feed_host": "libertystreeteconomics.newyorkfed.org",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "libertystreeteconomics.newyorkfed.org",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "frbsf-all",
+   "feed_host": "www.frbsf.org",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.frbsf.org",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "atlfed-macroblog",
+   "feed_host": "www.atlantafed.org",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.atlantafed.org",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "bankunderground",
+   "feed_host": "bankunderground.co.uk",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "bankunderground.co.uk",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
+  },
+  {
+   "id": "ecb-blog",
+   "feed_host": "www.ecb.europa.eu",
+   "robots_status": 200,
+   "allowed_feed": true,
+   "allowed_root": true,
+   "pages_host": "www.ecb.europa.eu",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
+  },
+  {
+   "id": "bis-research",
+   "feed_host": "www.bis.org",
+   "robots_status": 200,
+   "allowed_feed": true,
+   "allowed_root": true,
+   "pages_host": "www.bis.org",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
+  },
+  {
+   "id": "bis-working-papers",
+   "feed_host": "www.bis.org",
+   "robots_status": 200,
+   "allowed_feed": true,
+   "allowed_root": true,
+   "pages_host": "www.bis.org",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "oecd-ecoscope",
+   "feed_host": "oecdecoscope.blog",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "oecdecoscope.blog",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "rba-bulletin",
+   "feed_host": "www.rba.gov.au",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.rba.gov.au",
+   "pages_robots_status": 200,
+   "pages_checked": 2,
+   "pages_allowed": 2
   },
   {
    "id": "nber-new",
+   "feed_host": "www.nber.org",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "www.nber.org",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "arxiv-qfin-atom",
+   "feed_host": "export.arxiv.org",
    "robots_status": 200,
    "allowed_feed": false,
-   "allowed_root": false
+   "allowed_root": false,
+   "pages_host": "arxiv.org",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "apple-ml",
+   "feed_host": "machinelearning.apple.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "machinelearning.apple.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "bair-blog",
+   "feed_host": "bair.berkeley.edu",
    "robots_status": 404,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "bair.berkeley.edu",
+   "pages_robots_status": 404,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "mit-news-ai",
+   "feed_host": "news.mit.edu",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "news.mit.edu",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "conversation-economy",
+   "feed_host": "theconversation.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "theconversation.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "conversation-tech",
+   "feed_host": "theconversation.com",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "theconversation.com",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   },
   {
    "id": "tax-foundation",
+   "feed_host": "taxfoundation.org",
    "robots_status": 200,
    "allowed_feed": true,
-   "allowed_root": true
+   "allowed_root": true,
+   "pages_host": "taxfoundation.org",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
   }
  ]
 }

@@ -127,7 +127,16 @@ Of 124 candidates, 34 could not be used at all (no feed at the address, or the f
   - *BLS* serves its feed and a public data API but refuses its release pages.
   - *Congress.gov* has an API for Congressional Research Service reports that needs a free key.
   - *AP, IMF, OpenAI, VoxEU, POST, Marketplace, ABC Australia*: I found no route meant for programs. AP and Reuters license their feeds commercially.
-- **Feeds at addresses their site's `robots.txt` disallows for crawlers:** Axios, The Register, BEA and arXiv's API (`sources/checked-robots.json`). A feed is published for programs to read and arXiv documents its API for that use, so I kept them, but the user should know. Phase 3 should read `robots.txt` for every host and treat a disallowed article page as not retrievable directly.
+- **Feeds at addresses their site's `robots.txt` disallows for crawlers:** Axios, The Register, BEA and arXiv's API. A feed is published for programs to read and arXiv documents its API for that use, so I kept them, but the user should know. Sill fetches the feed and the article pages, often from different hosts, so the two are separate questions (`sources/check_robots.py` writes `checked-robots.json`):
+
+  | Source | Feed address | Article pages | What Sill would read |
+  | --- | --- | --- | --- |
+  | Axios | Disallowed | Allowed by the rules, but the pages answered the honest client 403 | The feed only, which carries the full text |
+  | The Register | Disallowed | Disallowed: it is one host, and its rules exclude all three sampled articles | The feed carries the full text, so the pages are not needed. This is the one source where the rules exclude everything Sill would fetch |
+  | BEA | Disallowed | Allowed | The feed, and pages the rules allow |
+  | arXiv API | Disallowed | Allowed (abstract pages on the main site) | The abstract from the API feed |
+
+  For the other 55 feeds the rules allow the feed address and every sampled article address. Phase 3 should read `robots.txt` for every host and treat a disallowed article page as not retrievable directly.
 - **Paid or metered, returning an excerpt:** MarketWatch, the New York Times, Fortune, Project Syndicate. These are the cases Wallhop exists for.
 - **Possibly the excluded "educational blogs":** Alpha Architect, the AWS machine learning blog. The line between an asset manager's research blog and an educational blog is the user's to draw.
 - **Company posts are included as primary sources** (DeepMind, Google Research, Microsoft Research, Meta Engineering, Hugging Face), labelled as the company's own account. The user may prefer them out.
@@ -232,7 +241,13 @@ The design's sample lines that link stories by meaning ("explains why yields fel
 ### 2. Calls per update
 
 - **One call per article** writes the headline, summary, context and notes together, checked against one schema. Putting several articles in one call would save calls, but one bad answer would lose them all and untrusted text from one article would sit beside another.
-- **A scheduled update of five articles makes five calls**, fewer when an explainer is already written, since explainers are kept. When an attempt fails, the update may write up to two replacement articles, so the most it can use is seven.
+- **A scheduled update of five articles makes five calls**, fewer when an explainer is already written, since explainers are kept. The most it can use is seven: five articles and two replacements.
+- **When an attempt fails**, that article is not tried again in the update and its work does not move to Codex, as the brief says. Calls run one at a time, and what happens to the article's slot depends on the kind of failure:
+  - *Invalid output*: the CLI answered and the answer failed the schema or the checks. The fault is about that article. The slot is filled from the reserve of written, unseen articles, and only if the reserve has nothing suitable does the update write a replacement, at most two per update.
+  - *Timeout or CLI error*: the fault is probably the network, the provider or the CLI, and a replacement would meet it too. The slot is filled from the reserve and no replacement is written.
+  - *Signed out or plan limit*: the latch and the fallback under question 3.
+- **An update stops making calls** at its second timeout or CLI error, or at its third failure of any kind. An update that follows a stopped one stops at its first. Articles not yet attempted wait for the next update, anything already written joins the reserve, and if five written articles cannot be assembled the shelf keeps the previous selection. So a provider that fails all day costs two calls, then one per update: five of 32 over four updates. Without the stop rule it would cost 28.
+- **For the user to confirm.** The brief says a one-off error or timeout "retries at the next update and does not fall back". Writing a different article in the same update is neither a retry of the failed one nor a fallback, so I read replacements as allowed, and only after invalid output. The advisor reads it the same way and has put it to the user. If the answer is no, no replacement is ever written: a slot is filled from the reserve or the selection waits.
 - **Spare articles.** Selections that were replaced before the user saw them are already written and unseen, so they are the reserve. Only when fewer than five such articles exist does an update write up to two spares, and only if the day's remaining calls still cover the remaining scheduled updates.
 - **The candidate pool** is no longer tied to calls. It is every feed item from the last week after de-duplication, about 750 from the proposed list. Ranking uses feed data only. Full text is retrieved for the top twelve per update, enough to find five within the excerpt-only cap.
 - **The daily limit: 32.** A sixteen-hour day at four-hour intervals is four updates, twenty calls before any spare or replacement. At 16 the fourth update is skipped every day. 32 covers four updates with spares and leaves four over. If the user would rather keep 16, the matching interval is six hours.
@@ -312,6 +327,6 @@ What the reader shows for each block is the renderer's question and, for wording
 1. The go-ahead for live model requests and a budget; four calls would settle what this phase left unverified.
 2. Whether a handful of article addresses may be sent to Wallhop to measure it, and from which sources.
 3. Whether Sill may present itself as a browser to sources that refuse an honest client, or leave them out.
-4. Review of the starter list, and where the line falls for educational blogs and company posts.
-5. The daily limit, the excerpt-only cap, and hard memory limit or none.
+4. Review of the starter list: where the line falls for educational blogs and company posts, and whether to keep the four feeds whose addresses `robots.txt` disallows (for The Register, the article pages too).
+5. The daily limit, the excerpt-only cap, hard memory limit or none, and whether a replacement article may be written in the same update after invalid output (question 2).
 6. An application id. `invalid.sill.Sill` is a placeholder.

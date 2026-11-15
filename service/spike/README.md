@@ -15,6 +15,7 @@ Setup for every figure: Fedora 44, kernel 7.3.3, Python 3.14.10, SQLite 3.51.2, 
 | `cd cli && python3 -W error::ResourceWarning -m unittest test_adapters` | Adapter and ledger rules against a fake CLI, 14 tests |
 | `cd sources && python3 check_sources.py` | Fetches every candidate feed and two pages each; rewrites `checked.json` |
 | `cd sources && python3 check_explainers.py` | Fetches the explainer indexes; rewrites `checked-explainers.json` |
+| `cd sources && python3 check_robots.py` | Reads `robots.txt` for each proposed feed's host and for the host of its first three article links; rewrites `checked-robots.json` |
 | `cd sources && python3 build_starter.py` | Rebuilds `starter-sources.json` from `checked.json` |
 
 The service spike runs under the profile `dev-a` (`SILL_PROFILE`), so its runtime directory is `$XDG_RUNTIME_DIR/sill-dev-a` and its bus name ends in `.DevA`. Set `SILL_DATA_DIR` to keep its database out of `~/.local/share`.
