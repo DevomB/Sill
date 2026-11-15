@@ -22,7 +22,7 @@ Each needs a proposed answer in the phase report, for the user's review.
 6. **Shared singletons.** The two workers share one live shell, extension id, service address, data directory, call ledger and CLI logins. What do development builds use instead?
 7. **Live model output.** "Reject a rewrite more certain than the original" cannot be checked by a schema, and prompts can only be tuned on real output. Should working CLI logins be a precondition for phase 3?
 8. **First usable version.** Ranking rules need the user's judgment on real selections, and the shelf arrives in phase 5. Can the feasibility spike grow into a bare shelf showing real articles by the end of phase 3?
-9. **Selection slots.** The explainer, the stretch article and the neighbouring-subject article each claim one of five slots. What is the combined rule?
+9. **Selection slots.** The explainer, the stretch article and the neighbouring-subject article each claim a slot, and the brief now lets a selection hold three to eight articles. What is the combined rule at each size, what decides the size from how much is new, and what does the Articles per update setting then set?
 10. **Explainers.** Feeds do not carry evergreen material. Where does the explainer index come from, how is one matched to a current story, and which phase builds it?
 11. **Second client.** A GJS shelf needs its own client beside the Rust one. How are both held to the same contract tests, and does that settle the transport?
 12. **Content model.** How are tables, charts, math, code and source corrections represented so the reader shows them accurately?
@@ -32,15 +32,17 @@ Each needs a proposed answer in the phase report, for the user's review.
 ## Environment, checked 2026-11-15
 
 - GNOME Shell 50.6 on Wayland. Mutter has no layer-shell support, so every shelf route needs a Shell extension. `gnome-shell --devkit` exists, but `mutter-devkit` is not installed.
-- Rust 1.100, Python 3.14.10, GJS 1.88.1. GTK4 4.22.5 and libadwaita 1.9.4 are installed without their `-devel` packages, so the Rust application cannot be compiled yet.
+- Rust 1.100, Python 3.14.10, GJS 1.88.1. GTK4 4.22.5 and libadwaita 1.9.4. Their `-devel` packages were missing when the phase started; the user installed them during it.
 - Claude Code CLI 2.1.325 and Codex CLI 0.169.0, which lists `gpt-6.1-terra`. Neither login is verified; an earlier Claude request returned an expired token.
 - IBM Plex and Newsreader fonts are not installed.
 - Memory seen: GNOME Shell about 326 MB resident, the Claude CLI about 275 MB in an interactive session, the Codex CLI about 120 MB. A one-shot Claude request has not been measured.
 
 ## Needed from the user before or during this phase
 
-- Install `gtk4-devel` and `libadwaita-devel`, and decide on `mutter-devkit`. Workers do not install system packages themselves.
-- Sign in to the Claude CLI again, confirm the Codex login, and say when live requests may be made.
+- The go-ahead to show layering in the live session. On Wayland that needs a logout, which ends every agent's session.
+- A decision on `mutter-devkit`, only if the workers ask for one: the nested tests run headless without it. Workers do not install system packages themselves.
+
+Given during the phase and recorded in the phase record: the `-devel` packages, dependency downloads, live model requests and the Wallhop measurement.
 
 ## Phase record
 

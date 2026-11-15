@@ -13,7 +13,7 @@ What must be shown before Sill is called done. The requirements themselves are i
 | A07 | Scoped More and Less, confirmation and Undo | 2/4/5 | Persistence and UI round trips |
 | A08 | Hide and Undo without a topic penalty; hidden articles never return | 2/3/5 | Selector and interaction tests |
 | A09 | Seen and new markers, and the mild read-completion signal | 2/4/5 | Persisted state tests |
-| A10 | Different selection prefers unseen saved articles and excludes recent ones | 3/5 | Zero-model-call rotation tests |
+| A10 | Different selection is on the shelf, prefers unseen saved articles and excludes recent ones | 3/5 | Zero-model-call rotation tests; shelf button and key check |
 | A11 | Scheduled updates, one catch-up after sleep, no overlaps or retry storms | 3 | Fake-clock and concurrency tests |
 | A12 | A ready selection waits while the pointer, focus or an open disclosure is on the shelf | 3/5 | End-to-end pending and commit tests |
 | A13 | Every designed state, one footer line at a time in the designed order | 3/4/5 | Honest-state and preserved-reading tests |
