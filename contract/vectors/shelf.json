@@ -1,0 +1,1491 @@
+{
+ "exchanges": [
+  {
+   "name": "up to date",
+   "request": {
+    "v": 1,
+    "id": 1,
+    "method": "shelf.get",
+    "params": {}
+   },
+   "response": {
+    "v": 1,
+    "id": 1,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "status": {
+      "state": "up_to_date",
+      "updating": false,
+      "offline": false,
+      "paused": false,
+      "summaries": "on",
+      "updated_at": "2026-11-15T14:10:00Z",
+      "checked_at": null,
+      "next_update_at": "2026-11-15T18:10:00Z",
+      "failed_update_at": null,
+      "preparing": null,
+      "calls": {
+       "day": "2026-11-15",
+       "used": 5,
+       "limit": 16,
+       "by_provider": {
+        "claude": 5,
+        "codex": 0
+       },
+       "recent_per_update": 5
+      },
+      "models": [
+       {
+        "provider": "claude",
+        "name": "Claude Sonnet",
+        "role": "primary",
+        "state": "ready",
+        "checked_at": "2026-11-15T14:10:00Z"
+       },
+       {
+        "provider": "codex",
+        "name": "GPT-6.1 Terra via Codex",
+        "role": "fallback",
+        "state": "ready",
+        "checked_at": "2026-11-15T14:10:00Z"
+       }
+      ]
+     },
+     "selection": {
+      "id": "s_fixture0001",
+      "origin": "scheduled",
+      "created_at": "2026-11-15T14:10:00Z",
+      "committed_at": "2026-11-15T14:10:00Z",
+      "rows": [
+       {
+        "position": 0,
+        "article_id": "a_fixture0000",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 0",
+        "headline_rewritten": "Fixture rewritten headline 0",
+        "summary": "Fixture summary 0.",
+        "opening_lines": "Fixture opening lines 0.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": true,
+         "seen": false,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 1,
+        "article_id": "a_fixture0001",
+        "kind": "primer",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Institute",
+         "label": "Primary source"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 1",
+        "headline_rewritten": "Fixture rewritten headline 1",
+        "summary": "Fixture summary 1.",
+        "opening_lines": "Fixture opening lines 1.",
+        "why": {
+         "code": "primer",
+         "text": "A primer. It uses arithmetic only."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 2,
+        "article_id": "a_fixture0002",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "partial",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 2",
+        "headline_rewritten": "Fixture rewritten headline 2",
+        "summary": "Fixture summary 2.",
+        "opening_lines": "Fixture opening lines 2.",
+        "why": {
+         "code": "asked_more_subject",
+         "text": "You asked for more on Fixture subject."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 3,
+        "article_id": "a_fixture0003",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 3",
+        "headline_rewritten": "Fixture rewritten headline 3",
+        "summary": "Fixture summary 3.",
+        "opening_lines": "Fixture opening lines 3.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": true,
+         "kept_at": "2026-11-15T14:10:00Z",
+         "hidden": false
+        }
+       },
+       {
+        "position": 4,
+        "article_id": "a_fixture0004",
+        "kind": "news",
+        "topic": "Fixture neighbour",
+        "subject": "Fixture subject",
+        "neighbour_of": "Fixture topic",
+        "source": {
+         "name": "Fixture Review",
+         "label": "Research"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 4",
+        "headline_rewritten": "Fixture rewritten headline 4",
+        "summary": "Fixture summary 4.",
+        "opening_lines": "Fixture opening lines 4.",
+        "why": {
+         "code": "neighbour",
+         "text": "Next to Fixture topic, which you follow."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       }
+      ]
+     },
+     "pending": null,
+     "first_launch": null,
+     "different": {
+      "shown": true,
+      "enabled": true,
+      "hint": "saved_unread",
+      "saved_unread": 5
+     }
+    }
+   }
+  },
+  {
+   "name": "first launch, nothing cached",
+   "request": {
+    "v": 1,
+    "id": 2,
+    "method": "shelf.get",
+    "params": {}
+   },
+   "response": {
+    "v": 1,
+    "id": 2,
+    "ok": true,
+    "rev": 1,
+    "result": {
+     "status": {
+      "state": "first_launch",
+      "updating": true,
+      "offline": false,
+      "paused": false,
+      "summaries": "on",
+      "updated_at": null,
+      "checked_at": null,
+      "next_update_at": null,
+      "failed_update_at": null,
+      "preparing": null,
+      "calls": {
+       "day": "2026-11-15",
+       "used": 0,
+       "limit": 16,
+       "by_provider": {
+        "claude": 0,
+        "codex": 0
+       },
+       "recent_per_update": null
+      },
+      "models": [
+       {
+        "provider": "claude",
+        "name": "Claude Sonnet",
+        "role": "primary",
+        "state": "ready",
+        "checked_at": "2026-11-15T14:10:00Z"
+       },
+       {
+        "provider": "codex",
+        "name": "GPT-6.1 Terra via Codex",
+        "role": "fallback",
+        "state": "ready",
+        "checked_at": "2026-11-15T14:10:00Z"
+       }
+      ]
+     },
+     "selection": null,
+     "pending": null,
+     "first_launch": {
+      "interests": [
+       "Macro",
+       "Finance",
+       "Quant finance",
+       "AI",
+       "Technology"
+      ],
+      "start_at_login": false
+     },
+     "different": {
+      "shown": false,
+      "enabled": false,
+      "hint": "none",
+      "saved_unread": 0
+     }
+    }
+   }
+  },
+  {
+   "name": "summaries off: only the source's words",
+   "request": {
+    "v": 1,
+    "id": 3,
+    "method": "shelf.get",
+    "params": {}
+   },
+   "response": {
+    "v": 1,
+    "id": 3,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "status": {
+      "state": "summaries_off",
+      "updating": false,
+      "offline": false,
+      "paused": false,
+      "summaries": "off",
+      "updated_at": "2026-11-15T14:10:00Z",
+      "checked_at": null,
+      "next_update_at": "2026-11-15T18:10:00Z",
+      "failed_update_at": null,
+      "preparing": null,
+      "calls": {
+       "day": "2026-11-15",
+       "used": 5,
+       "limit": 16,
+       "by_provider": {
+        "claude": 5,
+        "codex": 0
+       },
+       "recent_per_update": 5
+      },
+      "models": [
+       {
+        "provider": "claude",
+        "name": "Claude Sonnet",
+        "role": "primary",
+        "state": "signed_out",
+        "checked_at": "2026-11-15T14:10:00Z"
+       },
+       {
+        "provider": "codex",
+        "name": "GPT-6.1 Terra via Codex",
+        "role": "fallback",
+        "state": "missing",
+        "checked_at": "2026-11-15T14:10:00Z"
+       }
+      ]
+     },
+     "selection": {
+      "id": "s_fixture0001",
+      "origin": "scheduled",
+      "created_at": "2026-11-15T14:10:00Z",
+      "committed_at": "2026-11-15T14:10:00Z",
+      "rows": [
+       {
+        "position": 0,
+        "article_id": "a_fixture0000",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "none",
+        "headline_original": "Fixture original headline 0",
+        "headline_rewritten": null,
+        "summary": null,
+        "opening_lines": "Fixture opening lines 0.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 1,
+        "article_id": "a_fixture0001",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "none",
+        "headline_original": "Fixture original headline 1",
+        "headline_rewritten": null,
+        "summary": null,
+        "opening_lines": "Fixture opening lines 1.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 2,
+        "article_id": "a_fixture0002",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "none",
+        "headline_original": "Fixture original headline 2",
+        "headline_rewritten": null,
+        "summary": null,
+        "opening_lines": "Fixture opening lines 2.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 3,
+        "article_id": "a_fixture0003",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "none",
+        "headline_original": "Fixture original headline 3",
+        "headline_rewritten": null,
+        "summary": null,
+        "opening_lines": "Fixture opening lines 3.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 4,
+        "article_id": "a_fixture0004",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "none",
+        "headline_original": "Fixture original headline 4",
+        "headline_rewritten": null,
+        "summary": null,
+        "opening_lines": "Fixture opening lines 4.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       }
+      ]
+     },
+     "pending": null,
+     "first_launch": null,
+     "different": {
+      "shown": true,
+      "enabled": true,
+      "hint": "saved_unread",
+      "saved_unread": 5
+     }
+    }
+   }
+  },
+  {
+   "name": "some rows still preparing",
+   "request": {
+    "v": 1,
+    "id": 4,
+    "method": "shelf.get",
+    "params": {}
+   },
+   "response": {
+    "v": 1,
+    "id": 4,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "status": {
+      "state": "preparing",
+      "updating": false,
+      "offline": false,
+      "paused": false,
+      "summaries": "on",
+      "updated_at": "2026-11-15T14:10:00Z",
+      "checked_at": null,
+      "next_update_at": "2026-11-15T18:10:00Z",
+      "failed_update_at": null,
+      "preparing": {
+       "ready": 2,
+       "total": 5
+      },
+      "calls": {
+       "day": "2026-11-15",
+       "used": 5,
+       "limit": 16,
+       "by_provider": {
+        "claude": 5,
+        "codex": 0
+       },
+       "recent_per_update": 5
+      },
+      "models": [
+       {
+        "provider": "claude",
+        "name": "Claude Sonnet",
+        "role": "primary",
+        "state": "ready",
+        "checked_at": "2026-11-15T14:10:00Z"
+       },
+       {
+        "provider": "codex",
+        "name": "GPT-6.1 Terra via Codex",
+        "role": "fallback",
+        "state": "ready",
+        "checked_at": "2026-11-15T14:10:00Z"
+       }
+      ]
+     },
+     "selection": {
+      "id": "s_fixture0001",
+      "origin": "different",
+      "created_at": "2026-11-15T14:10:00Z",
+      "committed_at": "2026-11-15T14:10:00Z",
+      "rows": [
+       {
+        "position": 0,
+        "article_id": "a_fixture0000",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 0",
+        "headline_rewritten": "Fixture rewritten headline 0",
+        "summary": "Fixture summary 0.",
+        "opening_lines": "Fixture opening lines 0.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 1,
+        "article_id": "a_fixture0001",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 1",
+        "headline_rewritten": "Fixture rewritten headline 1",
+        "summary": "Fixture summary 1.",
+        "opening_lines": "Fixture opening lines 1.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 2,
+        "article_id": "a_fixture0002",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "waiting",
+        "headline_original": "Fixture original headline 2",
+        "headline_rewritten": null,
+        "summary": null,
+        "opening_lines": "Fixture opening lines 2.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 3,
+        "article_id": "a_fixture0003",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "waiting",
+        "headline_original": "Fixture original headline 3",
+        "headline_rewritten": null,
+        "summary": null,
+        "opening_lines": "Fixture opening lines 3.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 4,
+        "article_id": "a_fixture0004",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "none",
+        "prepared": "waiting",
+        "headline_original": "Fixture original headline 4",
+        "headline_rewritten": null,
+        "summary": null,
+        "opening_lines": null,
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       }
+      ]
+     },
+     "pending": null,
+     "first_launch": null,
+     "different": {
+      "shown": true,
+      "enabled": false,
+      "hint": "wait_for_preparing",
+      "saved_unread": 0
+     }
+    }
+   }
+  },
+  {
+   "name": "a written selection is waiting to be committed",
+   "request": {
+    "v": 1,
+    "id": 5,
+    "method": "shelf.get",
+    "params": {}
+   },
+   "response": {
+    "v": 1,
+    "id": 5,
+    "ok": true,
+    "rev": 57,
+    "result": {
+     "status": {
+      "state": "new_selection_ready",
+      "updating": false,
+      "offline": false,
+      "paused": false,
+      "summaries": "on",
+      "updated_at": "2026-11-15T14:10:00Z",
+      "checked_at": null,
+      "next_update_at": "2026-11-15T18:10:00Z",
+      "failed_update_at": null,
+      "preparing": null,
+      "calls": {
+       "day": "2026-11-15",
+       "used": 5,
+       "limit": 16,
+       "by_provider": {
+        "claude": 5,
+        "codex": 0
+       },
+       "recent_per_update": 5
+      },
+      "models": [
+       {
+        "provider": "claude",
+        "name": "Claude Sonnet",
+        "role": "primary",
+        "state": "ready",
+        "checked_at": "2026-11-15T14:10:00Z"
+       },
+       {
+        "provider": "codex",
+        "name": "GPT-6.1 Terra via Codex",
+        "role": "fallback",
+        "state": "ready",
+        "checked_at": "2026-11-15T14:10:00Z"
+       }
+      ]
+     },
+     "selection": {
+      "id": "s_fixture0001",
+      "origin": "scheduled",
+      "created_at": "2026-11-15T14:10:00Z",
+      "committed_at": "2026-11-15T14:10:00Z",
+      "rows": [
+       {
+        "position": 0,
+        "article_id": "a_fixture0000",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 0",
+        "headline_rewritten": "Fixture rewritten headline 0",
+        "summary": "Fixture summary 0.",
+        "opening_lines": "Fixture opening lines 0.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": true,
+         "seen": false,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 1,
+        "article_id": "a_fixture0001",
+        "kind": "primer",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Institute",
+         "label": "Primary source"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 1",
+        "headline_rewritten": "Fixture rewritten headline 1",
+        "summary": "Fixture summary 1.",
+        "opening_lines": "Fixture opening lines 1.",
+        "why": {
+         "code": "primer",
+         "text": "A primer. It uses arithmetic only."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 2,
+        "article_id": "a_fixture0002",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "partial",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 2",
+        "headline_rewritten": "Fixture rewritten headline 2",
+        "summary": "Fixture summary 2.",
+        "opening_lines": "Fixture opening lines 2.",
+        "why": {
+         "code": "asked_more_subject",
+         "text": "You asked for more on Fixture subject."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 3,
+        "article_id": "a_fixture0003",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 3",
+        "headline_rewritten": "Fixture rewritten headline 3",
+        "summary": "Fixture summary 3.",
+        "opening_lines": "Fixture opening lines 3.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": true,
+         "kept_at": "2026-11-15T14:10:00Z",
+         "hidden": false
+        }
+       },
+       {
+        "position": 4,
+        "article_id": "a_fixture0004",
+        "kind": "news",
+        "topic": "Fixture neighbour",
+        "subject": "Fixture subject",
+        "neighbour_of": "Fixture topic",
+        "source": {
+         "name": "Fixture Review",
+         "label": "Research"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 4",
+        "headline_rewritten": "Fixture rewritten headline 4",
+        "summary": "Fixture summary 4.",
+        "opening_lines": "Fixture opening lines 4.",
+        "why": {
+         "code": "neighbour",
+         "text": "Next to Fixture topic, which you follow."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       }
+      ]
+     },
+     "pending": {
+      "selection_id": "s_fixture0002",
+      "ready_at": "2026-11-15T18:10:00Z"
+     },
+     "first_launch": null,
+     "different": {
+      "shown": true,
+      "enabled": true,
+      "hint": "saved_unread",
+      "saved_unread": 5
+     }
+    }
+   }
+  },
+  {
+   "name": "the client commits it",
+   "request": {
+    "v": 1,
+    "id": 6,
+    "method": "shelf.commit",
+    "params": {
+     "selection_id": "s_fixture0002"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 6,
+    "ok": true,
+    "rev": 58,
+    "result": {
+     "status": {
+      "state": "up_to_date",
+      "updating": false,
+      "offline": false,
+      "paused": false,
+      "summaries": "on",
+      "updated_at": "2026-11-15T18:10:00Z",
+      "checked_at": null,
+      "next_update_at": "2026-11-15T22:10:00Z",
+      "failed_update_at": null,
+      "preparing": null,
+      "calls": {
+       "day": "2026-11-15",
+       "used": 5,
+       "limit": 16,
+       "by_provider": {
+        "claude": 5,
+        "codex": 0
+       },
+       "recent_per_update": 5
+      },
+      "models": [
+       {
+        "provider": "claude",
+        "name": "Claude Sonnet",
+        "role": "primary",
+        "state": "ready",
+        "checked_at": "2026-11-15T14:10:00Z"
+       },
+       {
+        "provider": "codex",
+        "name": "GPT-6.1 Terra via Codex",
+        "role": "fallback",
+        "state": "ready",
+        "checked_at": "2026-11-15T14:10:00Z"
+       }
+      ]
+     },
+     "selection": {
+      "id": "s_fixture0002",
+      "origin": "scheduled",
+      "created_at": "2026-11-15T14:10:00Z",
+      "committed_at": "2026-11-15T18:10:00Z",
+      "rows": [
+       {
+        "position": 0,
+        "article_id": "a_fixture0010",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 0",
+        "headline_rewritten": "Fixture rewritten headline 0",
+        "summary": "Fixture summary 0.",
+        "opening_lines": "Fixture opening lines 0.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": true,
+         "seen": false,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 1,
+        "article_id": "a_fixture0011",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 1",
+        "headline_rewritten": "Fixture rewritten headline 1",
+        "summary": "Fixture summary 1.",
+        "opening_lines": "Fixture opening lines 1.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": true,
+         "seen": false,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 2,
+        "article_id": "a_fixture0012",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 2",
+        "headline_rewritten": "Fixture rewritten headline 2",
+        "summary": "Fixture summary 2.",
+        "opening_lines": "Fixture opening lines 2.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": true,
+         "seen": false,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 3,
+        "article_id": "a_fixture0013",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 3",
+        "headline_rewritten": "Fixture rewritten headline 3",
+        "summary": "Fixture summary 3.",
+        "opening_lines": "Fixture opening lines 3.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": true,
+         "seen": false,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 4,
+        "article_id": "a_fixture0014",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 4",
+        "headline_rewritten": "Fixture rewritten headline 4",
+        "summary": "Fixture summary 4.",
+        "opening_lines": "Fixture opening lines 4.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": true,
+         "seen": false,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       }
+      ]
+     },
+     "pending": null,
+     "first_launch": null,
+     "different": {
+      "shown": true,
+      "enabled": true,
+      "hint": "saved_unread",
+      "saved_unread": 5
+     }
+    }
+   }
+  },
+  {
+   "name": "committing a selection that is not pending",
+   "request": {
+    "v": 1,
+    "id": 7,
+    "method": "shelf.commit",
+    "params": {
+     "selection_id": "s_fixture0002"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 7,
+    "ok": false,
+    "error": {
+     "code": "not_pending",
+     "message": "That selection is not waiting to be shown."
+    }
+   }
+  },
+  {
+   "name": "limit reached",
+   "request": {
+    "v": 1,
+    "id": 8,
+    "method": "shelf.get",
+    "params": {}
+   },
+   "response": {
+    "v": 1,
+    "id": 8,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "status": {
+      "state": "processing_limit",
+      "updating": false,
+      "offline": false,
+      "paused": false,
+      "summaries": "on",
+      "updated_at": "2026-11-15T14:10:00Z",
+      "checked_at": null,
+      "next_update_at": null,
+      "failed_update_at": null,
+      "preparing": null,
+      "calls": {
+       "day": "2026-11-15",
+       "used": 16,
+       "limit": 16,
+       "by_provider": {
+        "claude": 13,
+        "codex": 3
+       },
+       "recent_per_update": 5
+      },
+      "models": [
+       {
+        "provider": "claude",
+        "name": "Claude Sonnet",
+        "role": "primary",
+        "state": "ready",
+        "checked_at": "2026-11-15T14:10:00Z"
+       },
+       {
+        "provider": "codex",
+        "name": "GPT-6.1 Terra via Codex",
+        "role": "fallback",
+        "state": "ready",
+        "checked_at": "2026-11-15T14:10:00Z"
+       }
+      ]
+     },
+     "selection": {
+      "id": "s_fixture0001",
+      "origin": "scheduled",
+      "created_at": "2026-11-15T14:10:00Z",
+      "committed_at": "2026-11-15T14:10:00Z",
+      "rows": [
+       {
+        "position": 0,
+        "article_id": "a_fixture0000",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 0",
+        "headline_rewritten": "Fixture rewritten headline 0",
+        "summary": "Fixture summary 0.",
+        "opening_lines": "Fixture opening lines 0.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": true,
+         "seen": false,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 1,
+        "article_id": "a_fixture0001",
+        "kind": "primer",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Institute",
+         "label": "Primary source"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 1",
+        "headline_rewritten": "Fixture rewritten headline 1",
+        "summary": "Fixture summary 1.",
+        "opening_lines": "Fixture opening lines 1.",
+        "why": {
+         "code": "primer",
+         "text": "A primer. It uses arithmetic only."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 2,
+        "article_id": "a_fixture0002",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "partial",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 2",
+        "headline_rewritten": "Fixture rewritten headline 2",
+        "summary": "Fixture summary 2.",
+        "opening_lines": "Fixture opening lines 2.",
+        "why": {
+         "code": "asked_more_subject",
+         "text": "You asked for more on Fixture subject."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       },
+       {
+        "position": 3,
+        "article_id": "a_fixture0003",
+        "kind": "news",
+        "topic": "Fixture topic",
+        "subject": "Fixture subject",
+        "neighbour_of": null,
+        "source": {
+         "name": "Fixture Source",
+         "label": "News"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 3",
+        "headline_rewritten": "Fixture rewritten headline 3",
+        "summary": "Fixture summary 3.",
+        "opening_lines": "Fixture opening lines 3.",
+        "why": {
+         "code": "follows_topic",
+         "text": "You follow Fixture topic."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": true,
+         "kept_at": "2026-11-15T14:10:00Z",
+         "hidden": false
+        }
+       },
+       {
+        "position": 4,
+        "article_id": "a_fixture0004",
+        "kind": "news",
+        "topic": "Fixture neighbour",
+        "subject": "Fixture subject",
+        "neighbour_of": "Fixture topic",
+        "source": {
+         "name": "Fixture Review",
+         "label": "Research"
+        },
+        "published_at": "2026-11-15T14:10:00Z",
+        "read_minutes": 6,
+        "access": "full",
+        "prepared": "ready",
+        "headline_original": "Fixture original headline 4",
+        "headline_rewritten": "Fixture rewritten headline 4",
+        "summary": "Fixture summary 4.",
+        "opening_lines": "Fixture opening lines 4.",
+        "why": {
+         "code": "neighbour",
+         "text": "Next to Fixture topic, which you follow."
+        },
+        "state": {
+         "new": false,
+         "seen": true,
+         "read": false,
+         "kept": false,
+         "kept_at": null,
+         "hidden": false
+        }
+       }
+      ]
+     },
+     "pending": null,
+     "first_launch": null,
+     "different": {
+      "shown": true,
+      "enabled": true,
+      "hint": "saved_unread",
+      "saved_unread": 5
+     }
+    }
+   }
+  }
+ ]
+}

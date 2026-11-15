@@ -1,0 +1,286 @@
+{
+ "exchanges": [
+  {
+   "name": "defaults",
+   "request": {
+    "v": 1,
+    "id": 1,
+    "method": "settings.get",
+    "params": {}
+   },
+   "response": {
+    "v": 1,
+    "id": 1,
+    "ok": true,
+    "rev": 1,
+    "result": {
+     "interests": {
+      "topics": {
+       "Macro": "normal",
+       "Finance": "normal",
+       "Quant finance": "normal",
+       "AI": "normal",
+       "Technology": "normal"
+      },
+      "neighbouring": "some",
+      "primers": "often",
+      "show_why": true
+     },
+     "level": {
+      "areas": {
+       "Macro": "new",
+       "Finance": "new",
+       "Quant finance": "new",
+       "AI": "comfortable",
+       "Technology": "comfortable"
+      },
+      "math": [
+       "algebra",
+       "statistics"
+      ],
+      "stretch": true,
+      "notes": "key_terms"
+     },
+     "updates": {
+      "interval_hours": 4,
+      "articles": 5,
+      "catch_up": true,
+      "swap": "away",
+      "paused": false
+     },
+     "general": {
+      "shelf_edge": "right",
+      "start_at_login": false,
+      "shortcut": "<Super><Shift>r"
+     },
+     "advanced": {
+      "call_limit": 16,
+      "full_text_retrieval": true,
+      "prefer_free": true
+     },
+     "reader": {
+      "appearance": "system",
+      "text_scale": 1.0,
+      "notes_shown": true
+     }
+    }
+   }
+  },
+  {
+   "name": "one valid change",
+   "request": {
+    "v": 1,
+    "id": 2,
+    "method": "settings.set",
+    "params": {
+     "changes": {
+      "general": {
+       "shelf_edge": "left"
+      }
+     }
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 2,
+    "ok": true,
+    "rev": 2,
+    "result": {
+     "interests": {
+      "topics": {
+       "Macro": "normal",
+       "Finance": "normal",
+       "Quant finance": "normal",
+       "AI": "normal",
+       "Technology": "normal"
+      },
+      "neighbouring": "some",
+      "primers": "often",
+      "show_why": true
+     },
+     "level": {
+      "areas": {
+       "Macro": "new",
+       "Finance": "new",
+       "Quant finance": "new",
+       "AI": "comfortable",
+       "Technology": "comfortable"
+      },
+      "math": [
+       "algebra",
+       "statistics"
+      ],
+      "stretch": true,
+      "notes": "key_terms"
+     },
+     "updates": {
+      "interval_hours": 4,
+      "articles": 5,
+      "catch_up": true,
+      "swap": "away",
+      "paused": false
+     },
+     "general": {
+      "shelf_edge": "left",
+      "start_at_login": false,
+      "shortcut": "<Super><Shift>r"
+     },
+     "advanced": {
+      "call_limit": 16,
+      "full_text_retrieval": true,
+      "prefer_free": true
+     },
+     "reader": {
+      "appearance": "system",
+      "text_scale": 1.0,
+      "notes_shown": true
+     }
+    }
+   }
+  },
+  {
+   "name": "an invalid change applies nothing",
+   "request": {
+    "v": 1,
+    "id": 3,
+    "method": "settings.set",
+    "params": {
+     "changes": {
+      "updates": {
+       "articles": 9
+      },
+      "general": {
+       "shelf_edge": "right"
+      }
+     }
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 3,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "One or more settings are not valid.",
+     "detail": {
+      "invalid": [
+       "updates.articles"
+      ]
+     }
+    }
+   }
+  }
+ ],
+ "invalid": [
+  {
+   "name": "primers value outside the design's three",
+   "schema": "settings.json",
+   "value": {
+    "interests": {
+     "topics": {
+      "Macro": "normal",
+      "Finance": "normal",
+      "Quant finance": "normal",
+      "AI": "normal",
+      "Technology": "normal"
+     },
+     "neighbouring": "some",
+     "primers": "always",
+     "show_why": true
+    },
+    "level": {
+     "areas": {
+      "Macro": "new",
+      "Finance": "new",
+      "Quant finance": "new",
+      "AI": "comfortable",
+      "Technology": "comfortable"
+     },
+     "math": [
+      "algebra",
+      "statistics"
+     ],
+     "stretch": true,
+     "notes": "key_terms"
+    },
+    "updates": {
+     "interval_hours": 4,
+     "articles": 5,
+     "catch_up": true,
+     "swap": "away",
+     "paused": false
+    },
+    "general": {
+     "shelf_edge": "right",
+     "start_at_login": false,
+     "shortcut": "<Super><Shift>r"
+    },
+    "advanced": {
+     "call_limit": 16,
+     "full_text_retrieval": true,
+     "prefer_free": true
+    },
+    "reader": {
+     "appearance": "system",
+     "text_scale": 1.0,
+     "notes_shown": true
+    }
+   }
+  },
+  {
+   "name": "call limit above the designed range",
+   "schema": "settings.json",
+   "value": {
+    "interests": {
+     "topics": {
+      "Macro": "normal",
+      "Finance": "normal",
+      "Quant finance": "normal",
+      "AI": "normal",
+      "Technology": "normal"
+     },
+     "neighbouring": "some",
+     "primers": "often",
+     "show_why": true
+    },
+    "level": {
+     "areas": {
+      "Macro": "new",
+      "Finance": "new",
+      "Quant finance": "new",
+      "AI": "comfortable",
+      "Technology": "comfortable"
+     },
+     "math": [
+      "algebra",
+      "statistics"
+     ],
+     "stretch": true,
+     "notes": "key_terms"
+    },
+    "updates": {
+     "interval_hours": 4,
+     "articles": 5,
+     "catch_up": true,
+     "swap": "away",
+     "paused": false
+    },
+    "general": {
+     "shelf_edge": "right",
+     "start_at_login": false,
+     "shortcut": "<Super><Shift>r"
+    },
+    "advanced": {
+     "call_limit": 65,
+     "full_text_retrieval": true,
+     "prefer_free": true
+    },
+    "reader": {
+     "appearance": "system",
+     "text_scale": 1.0,
+     "notes_shown": true
+    }
+   }
+  }
+ ]
+}

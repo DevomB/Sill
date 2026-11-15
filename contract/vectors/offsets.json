@@ -1,0 +1,165 @@
+{
+ "note": "Spans are half-open [start, end) and count Unicode code points (scalar values) of the text as delivered, which the service normalizes to NFC. utf16_units and utf8_bytes are there so a client can check its own conversion.",
+ "offsets": [
+  {
+   "name": "ascii",
+   "text": "A basis point is small.",
+   "span": [
+    2,
+    13
+   ],
+   "expect": "basis point",
+   "code_points": 23,
+   "utf16_units": 23,
+   "utf8_bytes": 23,
+   "utf16_span": [
+    2,
+    13
+   ],
+   "utf8_span": [
+    2,
+    13
+   ]
+  },
+  {
+   "name": "precomposed accent",
+   "text": "The naïve forecast missed.",
+   "span": [
+    10,
+    18
+   ],
+   "expect": "forecast",
+   "code_points": 26,
+   "utf16_units": 26,
+   "utf8_bytes": 27,
+   "utf16_span": [
+    10,
+    18
+   ],
+   "utf8_span": [
+    11,
+    19
+   ]
+  },
+  {
+   "name": "greek letter",
+   "text": "It missed by 0.3 σ overall.",
+   "span": [
+    17,
+    18
+   ],
+   "expect": "σ",
+   "code_points": 27,
+   "utf16_units": 27,
+   "utf8_bytes": 28,
+   "utf16_span": [
+    17,
+    18
+   ],
+   "utf8_span": [
+    17,
+    19
+   ]
+  },
+  {
+   "name": "after one astral symbol",
+   "text": "The 𝛼 series slowed sharply.",
+   "span": [
+    6,
+    12
+   ],
+   "expect": "series",
+   "code_points": 28,
+   "utf16_units": 29,
+   "utf8_bytes": 31,
+   "utf16_span": [
+    7,
+    13
+   ],
+   "utf8_span": [
+    9,
+    15
+   ]
+  },
+  {
+   "name": "after an emoji",
+   "text": "Rates fell 📉 in the third quarter.",
+   "span": [
+    20,
+    33
+   ],
+   "expect": "third quarter",
+   "code_points": 34,
+   "utf16_units": 35,
+   "utf8_bytes": 37,
+   "utf16_span": [
+    21,
+    34
+   ],
+   "utf8_span": [
+    23,
+    36
+   ]
+  },
+  {
+   "name": "the astral symbol itself",
+   "text": "The 𝛼 series slowed.",
+   "span": [
+    4,
+    5
+   ],
+   "expect": "𝛼",
+   "code_points": 20,
+   "utf16_units": 21,
+   "utf8_bytes": 23,
+   "utf16_span": [
+    4,
+    6
+   ],
+   "utf8_span": [
+    4,
+    8
+   ]
+  },
+  {
+   "name": "after a flag pair",
+   "text": "The 🇪🇺 area grew slowly.",
+   "span": [
+    7,
+    11
+   ],
+   "expect": "area",
+   "code_points": 24,
+   "utf16_units": 26,
+   "utf8_bytes": 30,
+   "utf16_span": [
+    9,
+    13
+   ],
+   "utf8_span": [
+    13,
+    17
+   ]
+  },
+  {
+   "name": "cjk",
+   "text": "日本銀行は金利を据え置いた。",
+   "span": [
+    5,
+    7
+   ],
+   "expect": "金利",
+   "code_points": 14,
+   "utf16_units": 14,
+   "utf8_bytes": 42,
+   "utf16_span": [
+    5,
+    7
+   ],
+   "utf8_span": [
+    15,
+    21
+   ]
+  }
+ ]
+}

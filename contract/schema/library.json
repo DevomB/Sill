@@ -1,0 +1,28 @@
+{
+  "$id": "library.json",
+  "type": "object", "additionalProperties": false, "required": ["view", "query", "count", "rows", "next_cursor"],
+  "properties": {
+    "view": {"enum": ["kept", "all"]}, "query": {"type": ["string", "null"], "maxLength": 200},
+    "count": {"type": "integer", "minimum": 0},
+    "next_cursor": {"type": ["string", "null"], "maxLength": 100},
+    "rows": {"type": "array", "maxItems": 100, "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["article_id", "kind", "topic", "subject", "source", "published_at", "access", "prepared",
+                   "headline", "headline_is", "kept", "match"],
+      "properties": {
+        "article_id": {"$ref": "common.json#/$defs/id"}, "kind": {"$ref": "common.json#/$defs/kind"},
+        "topic": {"type": "string", "maxLength": 40}, "subject": {"type": "string", "maxLength": 60},
+        "source": {"type": "object", "additionalProperties": false, "required": ["name", "label"],
+                   "properties": {"name": {"type": "string", "maxLength": 80}, "label": {"$ref": "common.json#/$defs/source_label"}}},
+        "published_at": {"$ref": "common.json#/$defs/time_or_null"},
+        "access": {"$ref": "common.json#/$defs/access"}, "prepared": {"$ref": "common.json#/$defs/prepared"},
+        "headline": {"type": "string", "maxLength": 300}, "headline_is": {"enum": ["rewritten", "original"]},
+        "kept": {"type": "boolean"},
+        "match": {"anyOf": [{"type": "null"}, {
+          "type": "object", "additionalProperties": false, "required": ["field", "text", "spans"],
+          "properties": {"field": {"enum": ["headline", "summary", "text", "label"]},
+                         "text": {"type": "string", "maxLength": 400},
+                         "spans": {"type": "array", "maxItems": 8, "items": {"$ref": "common.json#/$defs/span"}}}}]}
+      }}}
+  }
+}

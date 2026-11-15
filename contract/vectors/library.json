@@ -1,0 +1,126 @@
+{
+ "exchanges": [
+  {
+   "name": "kept list",
+   "request": {
+    "v": 1,
+    "id": 1,
+    "method": "library.list",
+    "params": {
+     "view": "kept",
+     "limit": 50
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 1,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "view": "kept",
+     "query": null,
+     "count": 1,
+     "next_cursor": null,
+     "rows": [
+      {
+       "article_id": "a_fixture0003",
+       "kind": "news",
+       "topic": "Fixture topic",
+       "subject": "Fixture subject",
+       "source": {
+        "name": "Fixture Source",
+        "label": "News"
+       },
+       "published_at": "2026-11-15T14:10:00Z",
+       "access": "full",
+       "prepared": "ready",
+       "headline": "Fixture rewritten headline 3",
+       "headline_is": "rewritten",
+       "kept": true,
+       "match": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "search matching article text after non-BMP characters",
+   "request": {
+    "v": 1,
+    "id": 2,
+    "method": "library.list",
+    "params": {
+     "view": "all",
+     "query": "third quarter",
+     "limit": 50
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 2,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "view": "all",
+     "query": "third quarter",
+     "count": 1,
+     "next_cursor": null,
+     "rows": [
+      {
+       "article_id": "a_fixture0000",
+       "kind": "news",
+       "topic": "Fixture topic",
+       "subject": "Fixture subject",
+       "source": {
+        "name": "Fixture Source",
+        "label": "News"
+       },
+       "published_at": "2026-11-15T14:10:00Z",
+       "access": "full",
+       "prepared": "ready",
+       "headline": "Fixture rewritten headline 0",
+       "headline_is": "rewritten",
+       "kept": false,
+       "match": {
+        "field": "text",
+        "text": "…the naïve forecast missed by 0.3 σ 📉 in the third quarter.",
+        "spans": [
+         [
+          45,
+          58
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "no results",
+   "request": {
+    "v": 1,
+    "id": 3,
+    "method": "library.list",
+    "params": {
+     "view": "all",
+     "query": "no such phrase",
+     "limit": 50
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 3,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "view": "all",
+     "query": "no such phrase",
+     "count": 0,
+     "next_cursor": null,
+     "rows": []
+    }
+   }
+  }
+ ]
+}

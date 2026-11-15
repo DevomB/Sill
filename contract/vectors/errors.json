@@ -1,0 +1,362 @@
+{
+ "exchanges": [
+  {
+   "name": "unknown method",
+   "request": {
+    "v": 1,
+    "id": 1,
+    "method": "shelf.explode",
+    "params": {}
+   },
+   "response": {
+    "v": 1,
+    "id": 1,
+    "ok": false,
+    "error": {
+     "code": "unknown_method",
+     "message": "No method named 'shelf.explode'."
+    }
+   }
+  },
+  {
+   "name": "missing parameter",
+   "request": {
+    "v": 1,
+    "id": 2,
+    "method": "article.get",
+    "params": {}
+   },
+   "response": {
+    "v": 1,
+    "id": 2,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "id is required."
+    }
+   }
+  },
+  {
+   "name": "model work refused at the daily limit",
+   "request": {
+    "v": 1,
+    "id": 3,
+    "method": "shelf.different",
+    "params": {}
+   },
+   "response": {
+    "v": 1,
+    "id": 3,
+    "ok": false,
+    "error": {
+     "code": "limit_reached",
+     "message": "Today's limit is reached and no saved unread articles remain."
+    }
+   }
+  }
+ ],
+ "invalid": [
+  {
+   "name": "request with another contract version",
+   "schema": "envelope.json#/$defs/request",
+   "value": {
+    "v": 2,
+    "id": 1,
+    "method": "shelf.get",
+    "params": {}
+   }
+  },
+  {
+   "name": "response with both result and error",
+   "schema": "envelope.json#/$defs/response",
+   "value": {
+    "v": 1,
+    "id": 1,
+    "ok": true,
+    "rev": 3,
+    "result": {},
+    "error": {
+     "code": "internal",
+     "message": "x"
+    }
+   }
+  },
+  {
+   "name": "model named inside a row",
+   "schema": "shelf.json#/$defs/row",
+   "value": {
+    "position": 0,
+    "article_id": "a_fixture0000",
+    "kind": "news",
+    "topic": "Fixture topic",
+    "subject": "Fixture subject",
+    "neighbour_of": null,
+    "source": {
+     "name": "Fixture Source",
+     "label": "News"
+    },
+    "published_at": "2026-11-15T14:10:00Z",
+    "read_minutes": 6,
+    "access": "full",
+    "prepared": "ready",
+    "headline_original": "Fixture original headline 0",
+    "headline_rewritten": "Fixture rewritten headline 0",
+    "summary": "Fixture summary 0.",
+    "opening_lines": "Fixture opening lines 0.",
+    "why": {
+     "code": "follows_topic",
+     "text": "You follow Fixture topic."
+    },
+    "state": {
+     "new": false,
+     "seen": true,
+     "read": false,
+     "kept": false,
+     "kept_at": null,
+     "hidden": false
+    },
+    "written_by": "Claude Sonnet"
+   }
+  },
+  {
+   "name": "three context points",
+   "schema": "article.json#/$defs/ai",
+   "value": {
+    "written_by": {
+     "provider": "codex",
+     "name": "GPT-6.1 Terra via Codex"
+    },
+    "written_at": "2026-11-15T14:10:00Z",
+    "headline_rewritten": "Fixture rewritten headline 0",
+    "summary": "Fixture summary 0.",
+    "summary_basis": "full",
+    "context": [
+     "a",
+     "b",
+     "c"
+    ],
+    "notes": [
+     {
+      "key": "basis-point",
+      "term": "Basis point",
+      "text": "One hundredth of a percentage point."
+     },
+     {
+      "key": "sigma",
+      "term": "σ (sigma)",
+      "text": "A standard deviation."
+     }
+    ],
+    "terms": [
+     {
+      "key": "basis-point",
+      "block": 1,
+      "span": [
+       53,
+       65
+      ]
+     },
+     {
+      "key": "sigma",
+      "block": 2,
+      "span": [
+       68,
+       69
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "three go-deeper links",
+   "schema": "article.json",
+   "value": {
+    "id": "a_fixture0000",
+    "kind": "news",
+    "topic": "Fixture topic",
+    "subject": "Fixture subject",
+    "neighbour_of": null,
+    "source": {
+     "name": "Fixture Source",
+     "label": "News"
+    },
+    "url": "https://example.org/fixture-0",
+    "published_at": "2026-11-15T14:10:00Z",
+    "fetched_at": "2026-11-15T14:10:00Z",
+    "read_minutes": 6,
+    "headline_original": "Fixture original headline 0",
+    "opening_lines": "Fixture opening lines 0.",
+    "access": "full",
+    "body": [
+     {
+      "type": "heading",
+      "level": 2,
+      "text": "Fixture section"
+     },
+     {
+      "type": "paragraph",
+      "text": "The committee held its rate at 4.25%, a change of 25 basis points from June.",
+      "marks": [
+       {
+        "type": "em",
+        "span": [
+         66,
+         75
+        ]
+       },
+       {
+        "type": "link",
+        "span": [
+         4,
+         13
+        ],
+        "href": "https://example.org/committee"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "text": "Growth in the 𝛼 series slowed, and the naïve forecast missed by 0.3 σ 📉 in the third quarter."
+     },
+     {
+      "type": "quote",
+      "text": "A fixture quotation from the source."
+     },
+     {
+      "type": "list",
+      "ordered": false,
+      "items": [
+       {
+        "text": "First fixture point."
+       },
+       {
+        "text": "Second fixture point."
+       }
+      ]
+     },
+     {
+      "type": "table",
+      "caption": "Fixture table",
+      "header_rows": 1,
+      "truncated": false,
+      "rows": [
+       [
+        "Quarter",
+        "Rate"
+       ],
+       [
+        "Q2",
+        "4.50%"
+       ],
+       [
+        "Q3",
+        "4.25%"
+       ]
+      ]
+     },
+     {
+      "type": "math",
+      "notation": "tex",
+      "source": "r_t = r_{t-1} + \\epsilon_t",
+      "display": true
+     },
+     {
+      "type": "code",
+      "text": "print('fixture')",
+      "language": "python"
+     },
+     {
+      "type": "figure",
+      "media": "chart",
+      "caption": "Fixture chart caption from the source.",
+      "alt": null
+     },
+     {
+      "type": "omitted",
+      "what": "interactive"
+     },
+     {
+      "type": "correction",
+      "text": "Fixture correction: an earlier version gave the wrong quarter.",
+      "dated": "2026-11-15T18:10:00Z"
+     }
+    ],
+    "alternatives": [],
+    "deeper": [
+     {
+      "label": "primer",
+      "article_id": "a_fixture0001",
+      "headline": "Fixture primer headline"
+     },
+     {
+      "label": "harder",
+      "article_id": "a_fixture0004",
+      "headline": "Fixture harder headline"
+     },
+     {
+      "label": "primer",
+      "article_id": "a_fixture0009",
+      "headline": "x"
+     }
+    ],
+    "prepared": "ready",
+    "ai": {
+     "written_by": {
+      "provider": "codex",
+      "name": "GPT-6.1 Terra via Codex"
+     },
+     "written_at": "2026-11-15T14:10:00Z",
+     "headline_rewritten": "Fixture rewritten headline 0",
+     "summary": "Fixture summary 0.",
+     "summary_basis": "full",
+     "context": [
+      "Fixture context point one.",
+      "Fixture context point two."
+     ],
+     "notes": [
+      {
+       "key": "basis-point",
+       "term": "Basis point",
+       "text": "One hundredth of a percentage point."
+      },
+      {
+       "key": "sigma",
+       "term": "σ (sigma)",
+       "text": "A standard deviation."
+      }
+     ],
+     "terms": [
+      {
+       "key": "basis-point",
+       "block": 1,
+       "span": [
+        53,
+        65
+       ]
+      },
+      {
+       "key": "sigma",
+       "block": 2,
+       "span": [
+        68,
+        69
+       ]
+      }
+     ]
+    },
+    "why": {
+     "code": "follows_topic",
+     "text": "You follow Fixture topic."
+    },
+    "state": {
+     "new": false,
+     "seen": true,
+     "read": false,
+     "kept": false,
+     "kept_at": null,
+     "hidden": false
+    }
+   }
+  }
+ ]
+}

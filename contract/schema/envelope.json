@@ -1,0 +1,41 @@
+{
+  "$id": "envelope.json",
+  "$defs": {
+    "request": {
+      "type": "object", "additionalProperties": false, "required": ["v", "method"],
+      "properties": {
+        "v": {"const": 1},
+        "id": {"type": ["integer", "string", "null"]},
+        "method": {"type": "string", "pattern": "^[a-z]+\\.[a-z_]+$"},
+        "params": {"type": "object"}
+      }
+    },
+    "response": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["v", "id", "ok", "rev", "result"],
+         "properties": {"v": {"const": 1}, "id": {"type": ["integer", "string", "null"]}, "ok": {"const": true},
+                        "rev": {"type": "integer", "minimum": 0}, "result": {"type": "object"}}},
+        {"type": "object", "additionalProperties": false, "required": ["v", "id", "ok", "error"],
+         "properties": {"v": {"const": 1}, "id": {"type": ["integer", "string", "null"]}, "ok": {"const": false},
+                        "error": {"$ref": "envelope.json#/$defs/error"}}}
+      ]
+    },
+    "error": {
+      "type": "object", "additionalProperties": false, "required": ["code", "message"],
+      "properties": {
+        "code": {"enum": ["unsupported_version", "unknown_method", "invalid_params", "not_found", "conflict",
+                          "not_pending", "limit_reached", "offline", "busy", "too_large", "internal"]},
+        "message": {"type": "string", "maxLength": 300},
+        "detail": {"type": "object"}
+      }
+    },
+    "event": {
+      "type": "object", "additionalProperties": false, "required": ["v", "event", "rev", "topics"],
+      "properties": {
+        "v": {"const": 1}, "event": {"const": "changed"}, "rev": {"type": "integer", "minimum": 0},
+        "topics": {"type": "array", "minItems": 1, "maxItems": 16,
+                   "items": {"type": "string", "pattern": "^(shelf|status|settings|library|article:[a-z]{1,3}_[0-9a-z]{6,40})$"}}
+      }
+    }
+  }
+}

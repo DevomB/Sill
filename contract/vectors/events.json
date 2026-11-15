@@ -1,0 +1,46 @@
+{
+ "events": [
+  {
+   "v": 1,
+   "event": "changed",
+   "rev": 58,
+   "topics": [
+    "shelf",
+    "status"
+   ]
+  },
+  {
+   "v": 1,
+   "event": "changed",
+   "rev": 59,
+   "topics": [
+    "article:a_fixture0003",
+    "shelf",
+    "library"
+   ]
+  },
+  {
+   "v": 1,
+   "event": "changed",
+   "rev": 60,
+   "topics": [
+    "settings"
+   ]
+  }
+ ],
+ "invalid": [
+  {
+   "name": "event carrying article text",
+   "schema": "envelope.json#/$defs/event",
+   "value": {
+    "v": 1,
+    "event": "changed",
+    "rev": 61,
+    "topics": [
+     "shelf"
+    ],
+    "summary": "text"
+   }
+  }
+ ]
+}
