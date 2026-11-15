@@ -168,7 +168,20 @@ SERVICE
     echo "started ${UNIT}; client environment: eval \"\$($0 env)\""
     ;;
 stop)
+    # With SILL_NESTED_X11=1 the nested shell claims X display sockets in /tmp,
+    # which it does not remove when stopped. Remember whose they are.
+    shell_pids="$(pgrep -u "$(id -u)" -f "^gnome-shell --headless .*--wayland-display ${DISPLAY_NAME} " || true)"
     userctl systemctl --user stop "${UNIT}.service" 2>/dev/null || true
+    for lock in /tmp/.X*-lock; do
+        [ -f "${lock}" ] || continue
+        owner="$(tr -d ' \n' < "${lock}")"
+        for pid in ${shell_pids}; do
+            if [ "${owner}" = "${pid}" ] && [ ! -d "/proc/${pid}" ]; then
+                number="${lock#/tmp/.X}"
+                rm -f "${lock}" "/tmp/.X11-unix/X${number%-lock}"
+            fi
+        done
+    done
     if userctl systemctl --user --quiet is-active "${UNIT}.service"; then
         echo "${UNIT} is still running; leaving ${RT} in place" >&2
         exit 1
