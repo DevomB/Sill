@@ -128,6 +128,14 @@ KEYFILE
 Name=invalid.sill.Sill.Reader.DevB
 Exec=/usr/bin/env WAYLAND_DISPLAY=${DISPLAY_NAME} GDK_BACKEND=wayland GTK_A11Y=none SILL_TESTWIN_LOG=${RT}/testwin.log /usr/bin/gjs -m ${HERE}/reader-stub.js --gapplication-service
 SERVICE
+    # A stand-in activation entry for the Sill service. It starts nothing; it
+    # leaves a marker, so a test can tell whether any client call would have
+    # started the service.
+    cat > "${RT}/dbus-services/invalid.sill.Sill.Service.DevB.service" <<SERVICE
+[D-BUS Service]
+Name=invalid.sill.Sill.Service.DevB
+Exec=/usr/bin/touch ${RT}/service-activated
+SERVICE
     bus_config "unix:dir=${RT}" "${RT}/dbus-services" > "${RT}/dbus-session.conf"
     bus_config "unix:path=${RT}/system-bus" > "${RT}/dbus-system.conf"
     x11_flag="--no-x11"
@@ -184,6 +192,12 @@ stop)
     done
     if userctl systemctl --user --quiet is-active "${UNIT}.service"; then
         echo "${UNIT} is still running; leaving ${RT} in place" >&2
+        exit 1
+    fi
+    # Only ever delete this profile's own directory. With SILL_NESTED=1 set by
+    # mistake in an ordinary shell, RT would be the live session's runtime directory.
+    if [ "$(basename "${RT}")" != "sill-${PROFILE}" ] || [ ! -f "${RT}/dbus-session.conf" ]; then
+        echo "${RT} is not a nested-shell directory made by this script; not deleting it" >&2
         exit 1
     fi
     # The nested gvfsd mounts FUSE at ${RT}/gvfs. Never delete through a mount.

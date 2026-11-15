@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run shelf checks for one route in a fresh, isolated nested shell.
-#   tests/run.sh <inshell|window> [suite ...]      suites: layering (default), lifecycle
+#   tests/run.sh <inshell|window> [suite ...]
+#   suites: layering (default), lifecycle, memory, focus, service
 # Results and screenshots go to shelf/out/. Exits non-zero if any check fails.
 set -euo pipefail
 
@@ -21,6 +22,7 @@ esac
 mkdir -p "${OUT}"
 
 "${DEV}/nested.sh" stop >/dev/null 2>&1 || true
+STARTED="$(date +%s)"
 "${DEV}/nested.sh" start "${EXTENSION}" >/dev/null
 trap '"${DEV}/nested.sh" stop >/dev/null' EXIT
 eval "$("${DEV}/nested.sh" env)"
@@ -54,10 +56,23 @@ for suite in "${SUITES[@]}"; do
         echo "const OUT = '${OUT}';"
         echo "const WAYLAND_NAME = '${WAYLAND_DISPLAY}';"
         echo "const SHELF_CLIENT = '${SHELF}/route-window/client/shelf-window.js';"
+        echo "const SERVICE_SPIKE = '$(dirname "${SHELF}")/service/spike/serve_dbus.py';"
         cat "${TESTS}/${suite}.js"
     } | gjs -m "${DEV}/eval.js" - 2>"${OUT}/${ROUTE}-${suite}.err" > "${result}" || {
         echo "  the suite did not finish:"; sed 's/^/    /' "${OUT}/${ROUTE}-${suite}.err"; status=1; continue;
     }
     gjs -m "${TESTS}/report.js" "${result}" || status=1
 done
+
+# An exception in a signal handler, a timeout or a promise reaches only the
+# journal, so that is where "no JavaScript errors" is asserted, for the shell
+# and for every test client it started.
+errors="$("${DEV}/nested.sh" log --since "@${STARTED}" | grep -E 'JS ERROR|Gjs-CRITICAL|unhandled promise rejection' || true)"
+if [ -n "${errors}" ]; then
+    echo "  FAIL  no JavaScript error in the nested shell's journal for this run"
+    echo "${errors}" | sed 's/^/        /' | head -20
+    status=1
+else
+    echo "  PASS  no JavaScript error in the nested shell's journal for this run"
+fi
 exit "${status}"

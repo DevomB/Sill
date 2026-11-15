@@ -10,6 +10,8 @@ import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {ShelfController} from './shelfController.js';
+
 const SHELF_WIDTH = 380;   // shelf-width
 const MARGIN = 24;         // space-5
 const ROWS = 5;
@@ -26,6 +28,7 @@ export default class SillInShellSpike extends Extension {
             orientation: Clutter.Orientation.VERTICAL,
             width: SHELF_WIDTH,
             reactive: true,
+            track_hover: true,
         });
 
         const header = new St.BoxLayout({style_class: 'sill-header'});
@@ -45,10 +48,15 @@ export default class SillInShellSpike extends Extension {
         for (let i = 0; i < ROWS; i++)
             this._plate.add_child(this._createRow(i));
 
-        this._plate.add_child(new St.Label({
-            text: 'Placeholder rows. Layering, input and focus test.',
-            style_class: 'sill-footer',
-        }));
+        const footer = new St.BoxLayout({style_class: 'sill-footer'});
+        this._footer = new St.Label({text: 'Placeholder rows. Layering, input and focus test.',
+            x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        // Shown only while a written selection is held back because the shelf was in use.
+        this._showIt = new St.Button({label: 'Show it', style_class: 'sill-read', can_focus: true, visible: false});
+        this._showIt.connect('clicked', () => this._controller.showPending());
+        footer.add_child(this._footer);
+        footer.add_child(this._showIt);
+        this._plate.add_child(footer);
 
         this._plate.connect('key-press-event', (_actor, event) => this._onKey(event));
 
@@ -71,9 +79,48 @@ export default class SillInShellSpike extends Extension {
             Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
             Shell.ActionMode.NORMAL,
             () => this.focusShelf());
+
+        // Rows come from the service when it is running. The shelf never starts it.
+        this._controller = new ShelfController(GLib.getenv('SILL_PROFILE') ?? 'dev-b', 'shelf-inshell-spike', {
+            inUse: () => this._inUse(),
+            draw: (view, note) => this._draw(view, note),
+            record: (kind, detail) => this._record(kind, detail),
+        });
+        this._controller.start();
+    }
+
+    // The brief's rule for holding a new selection back.
+    _inUse() {
+        const focus = global.stage.key_focus;
+        return this._plate.hover || (focus !== null && this._plate.contains(focus)) ||
+            this._rows.some(row => row._sillSummary.visible);
+    }
+
+    // view: the decoded shelf document, or null before the first one.
+    _draw(view, {connected, held}) {
+        if (!this._plate)
+            return;   // disabled while a call was in flight
+        this._rows.forEach((row, i) => {
+            const data = view?.rows[i];
+            row.visible = !view || Boolean(data);
+            if (!data)
+                return;
+            row._sillMeta.text = [data.topic, data.sourceName, data.kept ? 'Kept' : null,
+                data.waiting ? 'preparing' : null].filter(Boolean).join(' · ');
+            row._sillHeadline.text = data.headline;
+            // Spike labelling only. The design's AI well and source styles are phase 5.
+            row._sillSummary.text = `${data.written ? 'AI' : 'SOURCE'} · ${data.detail ?? ''}`;
+        });
+        if (!connected)
+            this._footer.text = view ? 'Service not running. Last selection read.' : 'Service not running. Placeholder rows.';
+        else
+            this._footer.text = `status: ${view.state}`;
+        this._showIt.visible = connected && held;
     }
 
     disable() {
+        this._controller.stop();
+        this._controller = null;
         Main.wm.removeKeybinding('focus-shelf');
         if (this._focusLater)
             global.compositor.get_laters().remove(this._focusLater);
@@ -83,6 +130,8 @@ export default class SillInShellSpike extends Extension {
         this._plate.destroy();
         this._plate = null;
         this._rows = null;
+        this._footer = null;
+        this._showIt = null;
         this._settings = null;
         this.events = null;
     }
@@ -95,8 +144,11 @@ export default class SillInShellSpike extends Extension {
             x_expand: true,
         });
         const box = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true});
-        box.add_child(new St.Label({text: `PLACEHOLDER · row ${index + 1}`, style_class: 'sill-meta'}));
-        box.add_child(new St.Label({text: `Placeholder headline ${index + 1}`, style_class: 'sill-headline'}));
+        const meta = new St.Label({text: `PLACEHOLDER · row ${index + 1}`, style_class: 'sill-meta'});
+        const headline = new St.Label({text: `Placeholder headline ${index + 1}`, style_class: 'sill-headline'});
+        headline.clutter_text.line_wrap = true;
+        box.add_child(meta);
+        box.add_child(headline);
         const summary = new St.Label({
             text: 'Placeholder summary region, opened in place.',
             style_class: 'sill-summary',
@@ -113,10 +165,21 @@ export default class SillInShellSpike extends Extension {
             summary.visible = !summary.visible;
             this._record('row-clicked', {row: index, open: summary.visible});
         });
+        // St.Button would take Enter as a click. The design's key map has Enter as Read.
+        row.connect('key-press-event', (_actor, event) => {
+            const symbol = event.get_key_symbol();
+            if (symbol !== Clutter.KEY_Return && symbol !== Clutter.KEY_KP_Enter)
+                return Clutter.EVENT_PROPAGATE;
+            this._record('key', {symbol: 'Return', row: index});
+            this.openReader(true, index);
+            return Clutter.EVENT_STOP;
+        });
         row.connect('key-focus-in', () => this._record('row-focus-in', {row: index}));
         row.connect('key-focus-out', () => this._record('row-focus-out', {row: index}));
         row._sillIndex = index;
         row._sillSummary = summary;
+        row._sillMeta = meta;
+        row._sillHeadline = headline;
         this._rows.push(row);
         return row;
     }
@@ -135,6 +198,11 @@ export default class SillInShellSpike extends Extension {
         case Clutter.KEY_Up:
         case Clutter.KEY_k:
             this._rows[Math.max(index - 1, 0)].grab_key_focus();
+            return Clutter.EVENT_STOP;
+        case Clutter.KEY_Right:
+        case Clutter.KEY_Left:
+            if (index >= 0)
+                this._rows[index]._sillSummary.visible = symbol === Clutter.KEY_Right;
             return Clutter.EVENT_STOP;
         case Clutter.KEY_Escape:
             // Give keyboard focus back to the windows.
@@ -177,7 +245,10 @@ export default class SillInShellSpike extends Extension {
     // Open an article in the reader, which is another process. The shell
     // mints the activation token itself, the way it does for notifications
     // and search results; the reader presents its window with it.
-    openReader(withToken) {
+    openReader(withToken, row = 0) {
+        // The reader is told which selection it was opened from, and the article.
+        const view = this._controller.view;
+        const target = new GLib.Variant('(ss)', [view?.selectionId ?? 'spike', view?.rows[row]?.articleId ?? 'spike']);
         const platformData = {};
         if (withToken) {
             const context = global.create_app_launch_context(0, -1);
@@ -187,7 +258,7 @@ export default class SillInShellSpike extends Extension {
         Gio.DBus.session.call(
             READER_APP_ID, `/${READER_APP_ID.replaceAll('.', '/')}`,
             'org.freedesktop.Application', 'ActivateAction',
-            new GLib.Variant('(sava{sv})', ['open-article', [GLib.Variant.new_string('spike')], platformData]),
+            new GLib.Variant('(sava{sv})', ['open-article', [target], platformData]),
             null, Gio.DBusCallFlags.NONE, 10000, null,
             (bus, result) => {
                 try {

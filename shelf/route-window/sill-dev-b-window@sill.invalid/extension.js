@@ -17,6 +17,9 @@ export default class SillWindowSpike extends Extension {
         this._settings = this.getSettings();
         this._window = null;
         this._intent = false;
+        // Windows whose class has not arrived yet. Their handlers are removed
+        // on disable; the shell does not do that for a plain object.
+        this._waiting = new Set();
 
         global.display.connectObject(
             'window-created', (_d, window) => this._consider(window),
@@ -42,6 +45,9 @@ export default class SillWindowSpike extends Extension {
         this._focusLater = 0;
         global.display.disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
+        for (const window of this._waiting)
+            window.disconnectObject(this);
+        this._waiting = null;
         this._release();
         this._settings = null;
         this.events = null;
@@ -61,11 +67,18 @@ export default class SillWindowSpike extends Extension {
             this._adopt(window);
             return;
         }
-        if (window.get_wm_class() === null) {
-            window.connectObject('notify::wm-class', () => {
+        if (window.get_wm_class() === null && !this._waiting.has(window)) {
+            this._waiting.add(window);
+            const done = () => {
                 window.disconnectObject(this);
-                this._consider(window);
-            }, this);
+                this._waiting.delete(window);
+            };
+            window.connectObject(
+                'notify::wm-class', () => {
+                    done();
+                    this._consider(window);
+                },
+                'unmanaged', done, this);
         }
     }
 
@@ -120,7 +133,10 @@ export default class SillWindowSpike extends Extension {
             return;
         }
         const [, , modifiers] = global.get_pointer();
-        const clicking = (modifiers & Clutter.ModifierType.BUTTON1_MASK) !== 0 && this._window.has_pointer();
+        const anyButton = Clutter.ModifierType.BUTTON1_MASK | Clutter.ModifierType.BUTTON2_MASK |
+            Clutter.ModifierType.BUTTON3_MASK;
+        // Touch has no button state and is not handled by this spike.
+        const clicking = (modifiers & anyButton) !== 0 && this._window.has_pointer();
         if (clicking || this._intent) {
             this._record('shelf-focused', {by: clicking ? 'click' : 'shortcut'});
             return;

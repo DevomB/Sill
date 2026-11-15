@@ -22,6 +22,17 @@ eval "$("${DEV}/nested.sh" env)"
 export GTK_A11Y=none
 sleep 3
 
+# Empty the nested shell's own cache directory, and nothing else.
+clear_cache() {
+    case "${XDG_CACHE_HOME:-}" in
+        "${XDG_RUNTIME_DIR:?}/xdg/cache") ;;
+        *) echo "XDG_CACHE_HOME is not the nested cache directory; not clearing it" >&2; exit 1 ;;
+    esac
+    [ "$(basename "${XDG_RUNTIME_DIR}")" = "sill-${SILL_PROFILE:-dev-b}" ] || {
+        echo "not inside the nested environment; not clearing the cache" >&2; exit 1; }
+    rm -rf "${XDG_CACHE_HOME:?}"/*
+}
+
 field() { awk -v k="$1:" '$1 == k {print $2}' "/proc/$2/$3"; }
 
 sample() {  # sample <label> <cache> <command...>
@@ -45,7 +56,7 @@ sample() {  # sample <label> <cache> <command...>
     done
     for renderer in vulkan ngl cairo; do
         # Cold: no shader or pipeline cache from an earlier run.
-        rm -rf "${XDG_CACHE_HOME:?}"/*
+        clear_cache
         sample "shelf window, GSK_RENDERER=${renderer}" cold \
             env GSK_RENDERER="${renderer}" gjs -m "${SHELF}/route-window/client/shelf-window.js"
         for _ in $(seq 1 "${WARM_RUNS}"); do
@@ -53,7 +64,7 @@ sample() {  # sample <label> <cache> <command...>
                 env GSK_RENDERER="${renderer}" gjs -m "${SHELF}/route-window/client/shelf-window.js"
         done
     done
-    rm -rf "${XDG_CACHE_HOME:?}"/*
+    clear_cache
     sample 'shelf window, renderer left to GTK' cold gjs -m "${SHELF}/route-window/client/shelf-window.js"
     sample 'shelf window, renderer left to GTK' warm gjs -m "${SHELF}/route-window/client/shelf-window.js"
 } | tee "${OUT}/renderer-memory.tsv" | column -t -s "$(printf '\t')"

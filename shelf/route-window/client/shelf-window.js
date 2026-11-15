@@ -7,6 +7,9 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
+// The service client and the shelf's rules are the same files the in-shell route runs.
+import {ShelfController} from '../../route-inshell/sill-dev-b-inshell@sill.invalid/shelfController.js';
+
 const APP_ID = 'invalid.sill.Sill.Shelf.DevB';
 const SHELF_WIDTH = 380;
 const ROWS = 5;
@@ -49,7 +52,9 @@ window.sill-shelf { background: transparent; }
 // Open an article in the reader, which is another process. GTK asks the
 // compositor for an activation token on behalf of the click that is being
 // handled, and the reader presents its window with it.
-function openReader(widget, withToken) {
+function openReader(widget, withToken, view, row = 0) {
+    // The reader is told which selection it was opened from, and the article.
+    const target = new GLib.Variant('(ss)', [view?.selectionId ?? 'spike', view?.rows[row]?.articleId ?? 'spike']);
     const platformData = {};
     if (withToken) {
         const context = widget.get_display().get_app_launch_context();
@@ -60,7 +65,7 @@ function openReader(widget, withToken) {
     Gio.DBus.session.call(
         READER_APP_ID, `/${READER_APP_ID.replaceAll('.', '/')}`,
         'org.freedesktop.Application', 'ActivateAction',
-        new GLib.Variant('(sava{sv})', ['open-article', [GLib.Variant.new_string('spike')], platformData]),
+        new GLib.Variant('(sava{sv})', ['open-article', [target], platformData]),
         null, Gio.DBusCallFlags.NONE, 10000, null,
         (bus, result) => {
             try {
@@ -90,22 +95,27 @@ app.connect('activate', () => {
     const readButtons = [];
     for (const [label, withToken] of [['Read', true], ['Read, no token', false]]) {
         const button = new Gtk.Button({label, css_classes: ['sill-read'], margin_start: 6});
-        button.connect('clicked', () => openReader(button, withToken));
+        button.connect('clicked', () => openReader(button, withToken, controller.view));
         header.append(button);
         readButtons.push(button);
     }
     plate.append(header);
 
     const rows = [];
+    const labels = [];
     for (let i = 0; i < ROWS; i++) {
         const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
-        box.append(new Gtk.Label({label: `PLACEHOLDER · row ${i + 1}`, css_classes: ['sill-meta'], xalign: 0}));
-        box.append(new Gtk.Label({label: `Placeholder headline ${i + 1}`, css_classes: ['sill-headline'], xalign: 0}));
+        const meta = new Gtk.Label({label: `PLACEHOLDER · row ${i + 1}`, css_classes: ['sill-meta'], xalign: 0});
+        const headline = new Gtk.Label({label: `Placeholder headline ${i + 1}`, css_classes: ['sill-headline'],
+            xalign: 0, wrap: true});
+        box.append(meta);
+        box.append(headline);
         const summary = new Gtk.Label({
             label: 'Placeholder summary region, opened in place.',
-            css_classes: ['sill-summary'], xalign: 0, visible: false,
+            css_classes: ['sill-summary'], xalign: 0, visible: false, wrap: true,
         });
         box.append(summary);
+        labels.push({meta, headline, summary});
         const row = new Gtk.Button({child: box, css_classes: ['sill-row', 'flat']});
         row.connect('clicked', () => {
             summary.visible = !summary.visible;
@@ -114,10 +124,15 @@ app.connect('activate', () => {
         rows.push(row);
         plate.append(row);
     }
-    plate.append(new Gtk.Label({
-        label: 'Placeholder rows. Layering, input and focus test.',
-        css_classes: ['sill-footer'], xalign: 0,
-    }));
+    const footer = new Gtk.Box({css_classes: ['sill-footer']});
+    const footerLabel = new Gtk.Label({label: 'Placeholder rows. Layering, input and focus test.',
+        xalign: 0, hexpand: true});
+    // Shown only while a written selection is held back because the shelf was in use.
+    const showIt = new Gtk.Button({label: 'Show it', css_classes: ['sill-read'], visible: false});
+    showIt.connect('clicked', () => controller.showPending());
+    footer.append(footerLabel);
+    footer.append(showIt);
+    plate.append(footer);
 
     const win = new Gtk.ApplicationWindow({
         application: app,
@@ -143,24 +158,70 @@ app.connect('activate', () => {
             rows[Math.max(index - 1, 0)].grab_focus();
             return true;
         }
+        // The design's key map: Enter reads, Right and Left open and close the summary.
+        if ((name === 'Return' || name === 'KP_Enter') && index >= 0) {
+            openReader(rows[index], true, controller.view, index);
+            return true;
+        }
+        if ((name === 'Right' || name === 'Left') && index >= 0) {
+            labels[index].summary.visible = name === 'Right';
+            return true;
+        }
         return false;
     });
     win.add_controller(keys);
 
     win.connect('notify::is-active', () => emit({ev: 'active', value: win.is_active}));
-    win.present();
-    emit({ev: 'presented'});
+
     // Tests cannot look inside another process's window, so say where the
-    // header buttons ended up, in window coordinates.
-    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 400, () => {
-        const centre = button => {
-            const [, bounds] = button.compute_bounds(win);
-            return [Math.round(bounds.origin.x + bounds.size.width / 2),
-                Math.round(bounds.origin.y + bounds.size.height / 2)];
-        };
-        emit({ev: 'layout', read: centre(readButtons[0]), readNoToken: centre(readButtons[1])});
+    // buttons ended up, in window coordinates, once a layout has settled.
+    const centre = button => {
+        const [, bounds] = button.compute_bounds(win);
+        return [Math.round(bounds.origin.x + bounds.size.width / 2),
+            Math.round(bounds.origin.y + bounds.size.height / 2)];
+    };
+    const reportLayout = () => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 400, () => {
+        emit({ev: 'layout', read: centre(readButtons[0]), readNoToken: centre(readButtons[1]),
+            showIt: showIt.visible ? centre(showIt) : null});
         return GLib.SOURCE_REMOVE;
     });
+
+    // Rows come from the service when it is running. The shelf never starts it.
+    const motion = new Gtk.EventControllerMotion();
+    win.add_controller(motion);
+    const controller = new ShelfController(GLib.getenv('SILL_PROFILE') ?? 'dev-b', 'shelf-window-spike', {
+        // The brief's rule for holding a new selection back.
+        inUse: () => motion.contains_pointer || win.is_active || labels.some(({summary}) => summary.visible),
+        // view: the decoded shelf document, or null before the first one.
+        draw: (view, {connected, held}) => {
+            labels.forEach(({meta, headline, summary}, i) => {
+                const data = view?.rows[i];
+                rows[i].visible = !view || Boolean(data);
+                if (!data)
+                    return;
+                meta.label = [data.topic, data.sourceName, data.kept ? 'Kept' : null,
+                    data.waiting ? 'preparing' : null].filter(Boolean).join(' · ');
+                headline.label = data.headline;
+                // Spike labelling only. The design's AI well and source styles are phase 5.
+                summary.label = `${data.written ? 'AI' : 'SOURCE'} · ${data.detail ?? ''}`;
+            });
+            if (!connected)
+                footerLabel.label = view ? 'Service not running. Last selection read.' : 'Service not running. Placeholder rows.';
+            else
+                footerLabel.label = `status: ${view.state}`;
+            if (showIt.visible !== (connected && held)) {
+                showIt.visible = connected && held;
+                reportLayout();
+            }
+        },
+        record: (kind, detail = {}) => emit({ev: kind, ...detail}),
+    });
+    controller.start();
+    win.connect('close-request', () => { controller.stop(); return false; });
+
+    win.present();
+    emit({ev: 'presented'});
+    reportLayout();
 });
 
 app.run([]);

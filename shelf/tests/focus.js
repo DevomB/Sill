@@ -112,6 +112,37 @@ observe('reader not running, no token: the new reader window gets focus', s.read
 observe('reader not running, no token: notifications raised', s.notifications);
 await closeReader();
 
+// E. Keyboard only: the shortcut gives the shelf the keyboard, Enter reads.
+// The token then comes from a key press, not a click.
+await focusAside();
+await key(Clutter.KEY_r, [Clutter.KEY_Super_L, Clutter.KEY_Shift_L]);
+await sleep(500);
+check('setup: the shortcut gave the shelf the keyboard', shelfHasKeyboard(ROUTE),
+    {focus: global.display.focus_window?.title ?? null});
+await key(Clutter.KEY_Return);
+await waitFor(reader, 'the reader window', 10000);
+await sleep(900);
+s = state();
+observations.keyboardRead = s;
+check('shortcut, then Enter on a row: the reader opens focused and on top', s.readerFocused && s.readerOnTop, s);
+check('and nothing asks for attention or notifies', !s.readerDemandsAttention && s.notifications.length === 0, s);
+
+// F. Where focus goes when that reader closes. The design says "where it came
+// from", which here is the shelf. Reported, not enforced: the design does not
+// say what that means for a shelf.
+await closeReader();
+await sleep(500);
+observations.afterReaderClosed = {
+    shelfHasKeyboard: shelfHasKeyboard(ROUTE),
+    focusWindow: global.display.focus_window?.title ?? null,
+    stageKeyFocus: global.stage.key_focus?.toString() ?? null,
+    windowsNotMinimized: allWindows().filter(w => !w.minimized && w.title !== 'Sill shelf').map(w => w.title),
+};
+observe('reader opened from the keyboard is closed: the shelf has the keyboard again',
+    observations.afterReaderClosed.shelfHasKeyboard, JSON.stringify(observations.afterReaderClosed));
+for (const w of allWindows().filter(w => w.minimized))
+    w.unminimize();
+
 observations.clientLog = clientLog().filter(e => e.win === 'Reader' || e.ev?.startsWith('reader-')).map(e => `${e.win}:${e.ev}${e.value !== undefined ? ':' + e.value : ''}${e.withToken !== undefined ? ':token=' + e.withToken : ''}${e.message ? ':' + e.message : ''}`);
 observations.extensionEvents = (routeState(ROUTE)?.events ?? []).filter(e => e.kind.startsWith('reader')).map(e => `${e.kind}${e.withToken !== undefined ? ':token=' + e.withToken : ''}${e.message ? ':' + e.message : ''}`);
 return {route: ROUTE, checks, observations};
