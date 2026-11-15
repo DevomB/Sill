@@ -10,6 +10,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 const APP_ID = 'invalid.sill.Sill.Shelf.DevB';
 const SHELF_WIDTH = 380;
 const ROWS = 5;
+const READER_APP_ID = 'invalid.sill.Sill.Reader.DevB';
 
 const logPath = GLib.getenv('SILL_TESTWIN_LOG');
 const log = logPath
@@ -41,8 +42,35 @@ window.sill-shelf { background: transparent; }
 .sill-row:focus-visible { outline: 2px solid #ff9466; outline-offset: 2px; }
 .sill-headline { font-weight: 600; font-size: 17px; }
 .sill-summary { background: #16302c; border-radius: 8px; padding: 12px; font-size: 15px; margin-top: 8px; }
+.sill-read { padding: 2px 8px; font-size: 13px; min-height: 0; }
 .sill-footer { padding: 12px; font-size: 13px; color: #a8a498; border-top: 1px solid #2f343d; }
 `;
+
+// Open an article in the reader, which is another process. GTK asks the
+// compositor for an activation token on behalf of the click that is being
+// handled, and the reader presents its window with it.
+function openReader(widget, withToken) {
+    const platformData = {};
+    if (withToken) {
+        const context = widget.get_display().get_app_launch_context();
+        const token = context.get_startup_notify_id(null, []);
+        platformData['activation-token'] = GLib.Variant.new_string(token);
+        platformData['desktop-startup-id'] = GLib.Variant.new_string(token);
+    }
+    Gio.DBus.session.call(
+        READER_APP_ID, `/${READER_APP_ID.replaceAll('.', '/')}`,
+        'org.freedesktop.Application', 'ActivateAction',
+        new GLib.Variant('(sava{sv})', ['open-article', [GLib.Variant.new_string('spike')], platformData]),
+        null, Gio.DBusCallFlags.NONE, 10000, null,
+        (bus, result) => {
+            try {
+                bus.call_finish(result);
+                emit({ev: 'reader-asked', withToken});
+            } catch (e) {
+                emit({ev: 'reader-ask-failed', message: e.message});
+            }
+        });
+}
 
 const app = new Gtk.Application({application_id: APP_ID, flags: Gio.ApplicationFlags.NON_UNIQUE});
 
@@ -57,6 +85,15 @@ app.connect('activate', () => {
     const header = new Gtk.Box({css_classes: ['sill-header']});
     header.append(new Gtk.Label({label: 'Sill', css_classes: ['sill-wordmark'], hexpand: true, xalign: 0}));
     header.append(new Gtk.Label({label: 'SPIKE · PINNED WINDOW', css_classes: ['sill-meta']}));
+    // Focus hand-off test: ask the reader application to open, with and
+    // without an activation token.
+    const readButtons = [];
+    for (const [label, withToken] of [['Read', true], ['Read, no token', false]]) {
+        const button = new Gtk.Button({label, css_classes: ['sill-read'], margin_start: 6});
+        button.connect('clicked', () => openReader(button, withToken));
+        header.append(button);
+        readButtons.push(button);
+    }
     plate.append(header);
 
     const rows = [];
@@ -113,6 +150,17 @@ app.connect('activate', () => {
     win.connect('notify::is-active', () => emit({ev: 'active', value: win.is_active}));
     win.present();
     emit({ev: 'presented'});
+    // Tests cannot look inside another process's window, so say where the
+    // header buttons ended up, in window coordinates.
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 400, () => {
+        const centre = button => {
+            const [, bounds] = button.compute_bounds(win);
+            return [Math.round(bounds.origin.x + bounds.size.width / 2),
+                Math.round(bounds.origin.y + bounds.size.height / 2)];
+        };
+        emit({ev: 'layout', read: centre(readButtons[0]), readNoToken: centre(readButtons[1])});
+        return GLib.SOURCE_REMOVE;
+    });
 });
 
 app.run([]);

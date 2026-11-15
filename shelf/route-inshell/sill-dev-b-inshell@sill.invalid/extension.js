@@ -1,6 +1,7 @@
 // Phase-1 feasibility spike: the shelf as shell actors in the background group.
 // Placeholder rows only. Nothing here is product UI.
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Mtk from 'gi://Mtk';
@@ -12,6 +13,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 const SHELF_WIDTH = 380;   // shelf-width
 const MARGIN = 24;         // space-5
 const ROWS = 5;
+const READER_APP_ID = 'invalid.sill.Sill.Reader.DevB';
 
 export default class SillInShellSpike extends Extension {
     enable() {
@@ -30,6 +32,13 @@ export default class SillInShellSpike extends Extension {
         header.add_child(new St.Label({text: 'Sill', style_class: 'sill-wordmark', x_expand: true}));
         header.add_child(new St.Label({text: 'SPIKE · IN-SHELL', style_class: 'sill-meta',
             y_align: Clutter.ActorAlign.CENTER}));
+        // Focus hand-off test: ask the reader application to open, with and
+        // without an activation token.
+        for (const [label, withToken] of [['Read', true], ['Read, no token', false]]) {
+            const button = new St.Button({label, style_class: 'sill-read', can_focus: true});
+            button.connect('clicked', () => this.openReader(withToken));
+            header.add_child(button);
+        }
         this._plate.add_child(header);
 
         this._rows = [];
@@ -163,6 +172,31 @@ export default class SillInShellSpike extends Extension {
             this._record('focus-shelf', {minimized});
             return GLib.SOURCE_REMOVE;
         });
+    }
+
+    // Open an article in the reader, which is another process. The shell
+    // mints the activation token itself, the way it does for notifications
+    // and search results; the reader presents its window with it.
+    openReader(withToken) {
+        const platformData = {};
+        if (withToken) {
+            const context = global.create_app_launch_context(0, -1);
+            const token = context.get_startup_notify_id(null, []);
+            platformData['activation-token'] = GLib.Variant.new_string(token);
+        }
+        Gio.DBus.session.call(
+            READER_APP_ID, `/${READER_APP_ID.replaceAll('.', '/')}`,
+            'org.freedesktop.Application', 'ActivateAction',
+            new GLib.Variant('(sava{sv})', ['open-article', [GLib.Variant.new_string('spike')], platformData]),
+            null, Gio.DBusCallFlags.NONE, 10000, null,
+            (bus, result) => {
+                try {
+                    bus.call_finish(result);
+                    this._record('reader-asked', {withToken});
+                } catch (e) {
+                    this._record('reader-ask-failed', {message: e.message});
+                }
+            });
     }
 
     // A shell actor does not take key focus on click by itself, and giving it

@@ -16,3 +16,5 @@
 .sill-headline { font-weight: 600; font-size: 17px; }
 .sill-summary { background-color: #16302c; border-radius: 8px; padding: 12px; font-size: 15px; margin-top: 8px; }
 .sill-footer { padding: 12px; font-size: 13px; color: #a8a498; border-top: 1px solid #2f343d; }
+.sill-read { border: 1px solid #7a8494; border-radius: 8px; padding: 4px 8px; font-size: 13px; }
+.sill-read:hover { background-color: #23272f; }
