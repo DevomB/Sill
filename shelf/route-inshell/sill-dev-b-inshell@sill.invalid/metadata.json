@@ -1,0 +1,7 @@
+{
+  "uuid": "sill-dev-b-inshell@sill.invalid",
+  "name": "Sill shelf spike: in-shell actors (dev-b)",
+  "description": "Phase-1 feasibility spike, not the product. Draws a placeholder shelf plate as shell actors inside the background group, above the wallpaper and below every window, to test layering, input and focus on GNOME 50.",
+  "shell-version": ["50"],
+  "settings-schema": "org.gnome.shell.extensions.sill-dev-b-inshell"
+}

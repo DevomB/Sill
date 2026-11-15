@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.sill-dev-b-window"
+          path="/org/gnome/shell/extensions/sill-dev-b-window/">
+    <key name="focus-shelf" type="as">
+      <default><![CDATA[['<Super><Shift>r']]]></default>
+      <summary>Show the desktop and focus the shelf</summary>
+    </key>
+  </schema>
+</schemalist>

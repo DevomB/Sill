@@ -1,0 +1,7 @@
+{
+  "uuid": "sill-dev-b-window@sill.invalid",
+  "name": "Sill shelf spike: pinned window (dev-b)",
+  "description": "Phase-1 feasibility spike, not the product. Finds the shelf process's ordinary Wayland window and pins it to Mutter's desktop layer, above the wallpaper and below every window, to test layering, input and focus on GNOME 50.",
+  "shell-version": ["50"],
+  "settings-schema": "org.gnome.shell.extensions.sill-dev-b-window"
+}

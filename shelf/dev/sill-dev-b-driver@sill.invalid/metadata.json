@@ -1,0 +1,6 @@
+{
+  "uuid": "sill-dev-b-driver@sill.invalid",
+  "name": "Sill dev driver (nested shell only)",
+  "description": "Test hook for the isolated nested shell started by shelf/dev/nested.sh. It turns on Mutter's unsafe mode so test scripts can call org.gnome.Shell.Eval on the nested shell's private bus. It refuses to do anything unless SILL_NESTED=1 is set, and must never be installed in a real session.",
+  "shell-version": ["50"]
+}
