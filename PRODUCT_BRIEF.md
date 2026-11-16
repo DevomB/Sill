@@ -53,7 +53,7 @@ The user may later open-source Sill. Leave room for that, and for offline AI, sy
 
 ## Data
 
-- Saved articles expire after one week. Explainers are exempt so Go deeper links keep resolving, kept articles stay until removed, and feedback and hidden-article records never expire.
+- Saved articles expire after one week. Explainers are exempt so Go deeper links keep resolving, kept articles stay until removed, and feedback and hidden-article records never expire. A read-to-the-end record outlives its article as the article's id, topic and subject, and stays until Reset learning.
 - Settings, articles, AI text, selections, feedback, reading state and the call ledger persist locally in versioned storage. After a restart with no network, the last selection, its summaries and its articles still open.
 - Reset and export are commands of the service, with no interface in the first release. Reset learning removes feedback and the read-to-the-end records and returns interests and levels to their defaults. Reset everything writes an export and then removes all of Sill's data. An export is one new file holding the settings, feedback, hidden-article records, reading state, kept articles with their AI text and who wrote it, and the daily call counts; it holds no credential and never overwrites a file.
 - The service's interface is private to the user. If it is loopback HTTP: 127.0.0.1, an OS-chosen port, a 0600 discovery file in a 0700 runtime directory, authentication for user-data operations, and Host and Origin checks. Session D-Bus needs equivalent validation. No credentials go in URLs, logs or the repository.
