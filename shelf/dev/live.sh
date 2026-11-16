@@ -5,8 +5,10 @@
 # (AGENTS.md, Authorization) and never by a test.
 #
 # install copies files and enables nothing, so logging in again cannot load
-# spike code by itself: a disabled extension is not loaded. The user turns a
-# route on after logging in, looks, and turns it off.
+# spike code by itself: GNOME Shell 50 reads only metadata.json of an extension
+# that is not enabled (extensionSystem.js, loadExtension), and it looks for
+# extension directories only when it starts. The user turns a route on after
+# logging in, looks, and turns it off.
 #
 #   live.sh install          copy both route spikes into the user's extension directory, disabled
 #   live.sh status           what is installed and what the running shell says about each
@@ -131,7 +133,7 @@ case "${1:-}" in
         echo "The shell forgets the code itself at the next logout."
         ;;
     *)
-        sed -n '2,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+        sed -n '2,31p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
         exit 2
         ;;
 esac
