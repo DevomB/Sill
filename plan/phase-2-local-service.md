@@ -12,4 +12,4 @@ Gate: durable cache/settings/state, authenticated local operations, consistent R
 
 Not in this phase: live model requests, shell code in the live session, sources and model processing.
 
-Design cases that bear on stored state: rows 5, 6, 10 and 16 in `plan/DESIGN_REQUESTS.md`. Where one cannot be left unbuilt, build the row's suggestion in one place and name it in the handoff.
+Design cases that bear on stored state: rows 5, 6, 10, 16 and 33 in `plan/DESIGN_REQUESTS.md`. Where one cannot be left unbuilt, build the row's suggestion in one place and name it in the handoff.
