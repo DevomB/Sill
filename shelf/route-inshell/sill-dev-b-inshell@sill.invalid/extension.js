@@ -14,8 +14,9 @@ import {ShelfController} from './shelfController.js';
 
 const SHELF_WIDTH = 380;   // shelf-width
 const MARGIN = 24;         // space-5
-const ROWS = 5;
-const READER_APP_ID = 'invalid.sill.Sill.Reader.DevB';
+const ROWS = 8;            // the most a selection may hold (contract/schema/shelf.json)
+const PLACEHOLDERS = 5;    // rows drawn before any selection has been read
+const READER_APP_ID = 'invalid.sill.Sill.DevB';
 
 export default class SillInShellSpike extends Extension {
     enable() {
@@ -45,8 +46,11 @@ export default class SillInShellSpike extends Extension {
         this._plate.add_child(header);
 
         this._rows = [];
-        for (let i = 0; i < ROWS; i++)
-            this._plate.add_child(this._createRow(i));
+        for (let i = 0; i < ROWS; i++) {
+            const row = this._createRow(i);
+            row.visible = i < PLACEHOLDERS;
+            this._plate.add_child(row);
+        }
 
         const footer = new St.BoxLayout({style_class: 'sill-footer'});
         this._footer = new St.Label({text: 'Placeholder rows. Layering, input and focus test.',
@@ -102,11 +106,11 @@ export default class SillInShellSpike extends Extension {
             return;   // disabled while a call was in flight
         this._rows.forEach((row, i) => {
             const data = view?.rows[i];
-            row.visible = !view || Boolean(data);
+            row.visible = view ? Boolean(data) : i < PLACEHOLDERS;
             if (!data)
                 return;
-            row._sillMeta.text = [data.topic, data.sourceName, data.kept ? 'Kept' : null,
-                data.waiting ? 'preparing' : null].filter(Boolean).join(' · ');
+            row._sillMeta.text = [data.topic, data.sourceName, data.access === 'full' ? null : 'Excerpt only',
+                data.kept ? 'Kept' : null, data.waiting ? 'preparing' : null].filter(Boolean).join(' · ');
             row._sillHeadline.text = data.headline;
             // Spike labelling only. The design's AI well and source styles are phase 5.
             row._sillSummary.text = `${data.written ? 'AI' : 'SOURCE'} · ${data.detail ?? ''}`;
@@ -193,7 +197,7 @@ export default class SillInShellSpike extends Extension {
         switch (symbol) {
         case Clutter.KEY_Down:
         case Clutter.KEY_j:
-            this._rows[Math.min(index + 1, ROWS - 1)].grab_key_focus();
+            this._rows[Math.min(index + 1, this._rows.findLastIndex(row => row.visible))].grab_key_focus();
             return Clutter.EVENT_STOP;
         case Clutter.KEY_Up:
         case Clutter.KEY_k:

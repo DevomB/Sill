@@ -6,7 +6,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
-const APP_ID = 'invalid.sill.Sill.Reader.DevB';
+const APP_ID = 'invalid.sill.Sill.DevB';
 const logPath = GLib.getenv('SILL_TESTWIN_LOG');
 const log = logPath
     ? Gio.File.new_for_path(logPath).append_to(Gio.FileCreateFlags.NONE, null)

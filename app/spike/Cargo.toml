@@ -1,0 +1,17 @@
+# Phase-1 feasibility spike for the Rust application. Throwaway code: it shows
+# that the reader's risky parts work natively and gives real memory figures.
+[package]
+name = "sill-app-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# GTK 4 and libadwaita: the brief's toolkit for the reader, library and settings.
+gtk = { package = "gtk4", version = "0.11", features = ["v4_22"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_9"] }
+# The contract's JSON documents.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Grapheme-cluster boundaries (UAX #29), for the contract's span rule.
+unicode-segmentation = "1"

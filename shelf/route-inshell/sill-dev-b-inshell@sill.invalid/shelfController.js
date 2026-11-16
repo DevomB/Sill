@@ -15,6 +15,7 @@ import {decodeShelf} from './shelfModel.js';
 
 export class ShelfController {
     constructor(profile, clientName, host) {
+        this._profile = profile;
         this._host = host;
         this._clientName = clientName;
         this._view = null;
@@ -63,6 +64,10 @@ export class ShelfController {
                 const {result} = await this._service.call('service.hello', {client: this._clientName, contract: 1});
                 if (result.contract !== 1)
                     throw Object.assign(new Error('The service speaks another contract.'), {code: 'unsupported_version'});
+                // The answer names the service's profile, so a development
+                // shelf can tell it reached its own service and not another's.
+                if (result.profile !== this._profile)
+                    throw Object.assign(new Error('The service belongs to another profile.'), {code: 'wrong_profile'});
                 this._greeted = true;
             }
             this._accept(generation, await this._service.call('shelf.get'), started, 'shelf.get');
@@ -86,8 +91,14 @@ export class ShelfController {
                 started, 'shelf.commit');
         } catch (e) {
             this._host.record('shelf-commit-failed', {code: e.code ?? 'client', message: e.message});
-            if (e.code === 'not_pending')
+            if (e.code === 'not_pending') {
                 this.load();   // it was committed elsewhere; read again
+            } else if (this._view?.pendingId === selectionId) {
+                // The selection is still waiting. Hold it and offer it, so a
+                // failed commit never leaves it neither shown nor asked for.
+                this._heldId = selectionId;
+                this._host.draw(this._view, {connected: this._service.available, held: true});
+            }
         }
     }
 

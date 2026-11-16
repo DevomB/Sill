@@ -115,6 +115,10 @@ const states = [
     ["summaries off: only the source's words", {state: 'summaries_off', rows: 5, written: 0, first: 'Fixture original headline 0'}],
     ['some rows still preparing', {state: 'preparing', rows: 5, written: 2}],
     ['limit reached', {state: 'processing_limit', rows: 5, written: 5}],
+    ['no new articles', {state: 'no_new_articles', rows: 5, written: 5}],
+    ['offline', {state: 'offline', rows: 5, written: 5}],
+    ['the update did not finish', {state: 'update_failed', rows: 5, written: 5}],
+    ['first launch with no connection', {state: 'first_launch_offline', rows: 0, written: 0}],
     ['up to date', {state: 'up_to_date', rows: 5, written: 5}],
 ];
 observations.states = {};
@@ -242,14 +246,15 @@ service.send_signal(15);
 await waitFor(() => events('service-unavailable').length >= 3 || !last('service-available'), 'the replay to stop', 5000).catch(() => null);
 await sleep(500);
 let reply = () => JSON.stringify({v: 1, id: 0, ok: true, rev: 1, result: good});
+let helloProfile = 'dev-b';
 const fake = Gio.DBusExportedObject.wrapJSObject(`<node><interface name="${IFACE}">
     <method name="Call"><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
     <signal name="Changed"><arg type="t"/><arg type="s"/></signal></interface></node>`, {
     Call(request) {
         const {method} = JSON.parse(request);
         if (method === 'service.hello')
-            return JSON.stringify({v: 1, id: 0, ok: true, rev: 1, result: {contract: 1, service: '0.0.0-test', profile: 'dev-b'}});
-        return reply();
+            return JSON.stringify({v: 1, id: 0, ok: true, rev: 1, result: {contract: 1, service: '0.0.0-test', profile: helloProfile}});
+        return reply(method);
     },
 });
 fake.export(Gio.DBus.session, PATH);
@@ -278,6 +283,9 @@ const refusals = [
     })), 'bad_document'],
     ['an unknown status', () => envelope(mutate(d => { d.status.state = 'exploded'; })), 'bad_document'],
     ['a selection that is a string', () => envelope(mutate(d => { d.selection = 'x'; })), 'bad_document'],
+    ['ok with no result', () => JSON.stringify({v: 1, id: 0, ok: true, rev, result: null}), 'bad_response'],
+    ['a rewritten headline with no summary', () => envelope(mutate(d => { d.selection.rows[1].summary = null; })), 'bad_document'],
+    ['a headline longer than the schema allows', () => envelope(mutate(d => { d.selection.rows[0].headline_original = 'x'.repeat(301); })), 'bad_document'],
 ];
 observations.refusals = {};
 for (const [name, body, code] of refusals) {
@@ -304,7 +312,49 @@ if (ROUTE === 'inshell') {
         [label.text, label.clutter_text.use_markup]);
 }
 await screenshot(`${out}-service-04-markup-as-text.png`);
+
+// A selection holds three to eight articles (the brief). Both ends are drawn in full.
+for (const size of [3, 8]) {
+    reply = () => envelope(mutate(d => {
+        d.selection.rows = Array.from({length: size},
+            (_, i) => ({...d.selection.rows[i % 5], article_id: `a_size${size}row${i}`}));
+    }));
+    shown = await next('shelf-shown', announce, `a selection of ${size} articles`);
+    await sleep(300);
+    const visible = ROUTE === 'inshell' ? drawn().rowsVisible
+        : clientLog().filter(e => e.win === 'Shelf' && e.ev === 'drawn').pop()?.rowsVisible;
+    check(`a selection of ${size} articles is drawn in full`, shown.rows === size && visible === size, {rows: shown.rows, visible});
+    await screenshot(`${out}-service-05-${size}-rows.png`);
+}
+reply = () => envelope(good);
+await next('shelf-shown', announce, 'the fixture selection again');
+
+// A commit that fails must not leave the waiting selection neither shown nor offered.
+const showItOffered = () => (ROUTE === 'inshell' ? routeState(ROUTE)._showIt.visible
+    : clientLog().filter(e => e.win === 'Shelf' && e.ev === 'layout').pop()?.showIt != null);
+const waiting = mutate(d => {
+    d.status.state = 'new_selection_ready';
+    d.pending = {selection_id: 's_fixture0009', ready_at: '2026-11-15T18:10:00Z'};
+});
+reply = method => (method === 'shelf.commit'
+    ? JSON.stringify({v: 1, id: 0, ok: false, error: {code: 'busy', message: 'x'}}) : envelope(waiting));
+await away();
+const commitFailed = await next('shelf-commit-failed', announce, 'the commit to fail');
+await reported(showItOffered, 'Show it to be offered after the failed commit').catch(() => null);
+check('a commit that fails leaves the waiting selection held and offered',
+    commitFailed.code === 'busy' && showItOffered(), {commitFailed, offered: showItOffered()});
+
+// The hello answer names the service's profile. Another profile's service is not read.
 Gio.bus_unown_name(owner);
+await next('service-unavailable', async () => {}, 'the stand-in to go').catch(() => null);
+helloProfile = 'dev-a';
+reply = () => envelope(good);
+const shownBeforeOther = events('shelf-shown').length;
+const other = Gio.bus_own_name_on_connection(Gio.DBus.session, NAME, Gio.BusNameOwnerFlags.NONE, null, null);
+const wrongProfile = await next('shelf-load-failed', async () => {}, 'the shelf to refuse the other profile');
+check("a service that answers hello with another profile is not read",
+    wrongProfile.code === 'wrong_profile' && events('shelf-shown').length === shownBeforeOther, wrongProfile);
+Gio.bus_unown_name(other);
 fake.unexport();
 await sleep(300);
 

@@ -7,9 +7,9 @@ eval "$("${HERE}/nested.sh" env)"
 export SILL_TESTWIN_LOG="${XDG_RUNTIME_DIR}/testwin.log"
 : > "${SILL_TESTWIN_LOG}"
 export GTK_A11Y="${GTK_A11Y:-none}"
-setsid gjs -m "${HERE}/testwin.js" invalid.sill.devb.TestA Aside 700 500 '#335577' >/dev/null 2>&1 &
+setsid gjs -m "${HERE}/testwin.js" invalid.sill.devb.TestA Aside 700 500 '#335577' >/dev/null 2>>"${SILL_CLIENT_STDERR:-/dev/null}" &
 sleep 1
-setsid gjs -m "${HERE}/testwin.js" invalid.sill.devb.TestB Cover 600 400 '#774433' >/dev/null 2>&1 &
+setsid gjs -m "${HERE}/testwin.js" invalid.sill.devb.TestB Cover 600 400 '#774433' >/dev/null 2>>"${SILL_CLIENT_STDERR:-/dev/null}" &
 for _ in $(seq 1 50); do
     [ "$(grep -c '"presented"' "${SILL_TESTWIN_LOG}")" -ge 2 ] && exit 0
     sleep 0.1

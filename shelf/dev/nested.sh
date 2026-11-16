@@ -39,9 +39,11 @@ UNIT="sill-${PROFILE}-nested"
 DISPLAY_NAME="sill-${PROFILE}"
 MONITOR="${SILL_NESTED_MONITOR:-1920x1200}"
 DRIVER="${HERE}/sill-${PROFILE}-driver@sill.invalid"
-# Session services the nested bus may activate. The accessibility bus is needed
-# for accessibility checks; nothing else is.
-ALLOWED_SERVICES=(org.a11y.Bus.service)
+# Session services the nested bus may activate from the system's own service
+# files: none. The accessibility bus cannot be started that way here (SELinux
+# refuses the transition when a private bus execs its launcher), so with
+# SILL_NESTED_A11Y=1 the unit starts the launcher itself, before the shell.
+ALLOWED_SERVICES=()
 
 bus_config() {  # bus_config <listen-address> [service-dir]
     cat <<XML
@@ -118,15 +120,19 @@ color-scheme='${SILL_NESTED_COLOR_SCHEME:-prefer-dark}'
 KEYFILE
     rm -f "${RT}/bus-address" "${RT}/system-bus"
     mkdir -p "${RT}/dbus-services"
-    for service in "${ALLOWED_SERVICES[@]}"; do
+    for service in ${ALLOWED_SERVICES[@]+"${ALLOWED_SERVICES[@]}"}; do
         ln -sfn "/usr/share/dbus-1/services/${service}" "${RT}/dbus-services/${service}"
     done
-    # The reader stand-in, so the focus tests can start it by D-Bus activation
-    # the way an installed application would be started.
-    cat > "${RT}/dbus-services/invalid.sill.Sill.Reader.DevB.service" <<SERVICE
+    # The application, started by D-Bus activation the way an installed one
+    # would be: the Rust spike when SILL_APP_BIN names it, else the GJS stand-in.
+    a11y="GTK_A11Y=none"
+    [ "${SILL_NESTED_A11Y:-0}" = "1" ] && a11y="GTK_A11Y=atspi"
+    application="/usr/bin/gjs -m ${HERE}/reader-stub.js"
+    [ -n "${SILL_APP_BIN:-}" ] && application="${SILL_APP_BIN}"
+    cat > "${RT}/dbus-services/invalid.sill.Sill.DevB.service" <<SERVICE
 [D-BUS Service]
-Name=invalid.sill.Sill.Reader.DevB
-Exec=/usr/bin/env WAYLAND_DISPLAY=${DISPLAY_NAME} GDK_BACKEND=wayland GTK_A11Y=none SILL_TESTWIN_LOG=${RT}/testwin.log /usr/bin/gjs -m ${HERE}/reader-stub.js --gapplication-service
+Name=invalid.sill.Sill.DevB
+Exec=/usr/bin/env WAYLAND_DISPLAY=${DISPLAY_NAME} GDK_BACKEND=wayland ${a11y} SILL_PROFILE=${PROFILE} SILL_TESTWIN_LOG=${RT}/testwin.log ${application} --gapplication-service
 SERVICE
     # A stand-in activation entry for the Sill service. It starts nothing; it
     # leaves a marker, so a test can tell whether any client call would have
@@ -149,6 +155,17 @@ SERVICE
         fi
         exec dbus-run-session --config-file="$XDG_RUNTIME_DIR/dbus-session.conf" -- bash -c '"'"'
             echo "$DBUS_SESSION_BUS_ADDRESS" > "$XDG_RUNTIME_DIR/bus-address"
+            if [ "${SILL_NESTED_A11Y:-0}" = "1" ]; then
+                /usr/libexec/at-spi-bus-launcher --launch-immediately &
+                # The accessibility bus would start its registry through the
+                # systemd user manager, which this environment cannot reach.
+                for _ in $(seq 1 50); do
+                    gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus \
+                        --method org.a11y.Bus.GetAddress >/dev/null 2>&1 && break
+                    sleep 0.1
+                done
+                /usr/libexec/at-spi2-registryd &
+            fi
             exec gnome-shell --headless --wayland $2 --force-animations --wayland-display "$0" --virtual-monitor "$1"
         '"'"' "$0" "$1" "$2"
     '
@@ -162,6 +179,7 @@ SERVICE
         --setenv=SILL_NESTED=1 \
         --setenv=SILL_PROFILE="${PROFILE}" \
         --setenv=SILL_NESTED_REAL_SYSTEM_BUS="${SILL_NESTED_REAL_SYSTEM_BUS:-0}" \
+        --setenv=SILL_NESTED_A11Y="${SILL_NESTED_A11Y:-0}" \
         -- env -u WAYLAND_DISPLAY -u DISPLAY -u XAUTHORITY -u DBUS_SESSION_BUS_ADDRESS \
            -u XDG_SESSION_ID -u DESKTOP_AUTOSTART_ID -u SESSION_MANAGER -u GNOME_SETUP_DISPLAY \
         bash -c "${session}" "${DISPLAY_NAME}" "${MONITOR}" "${x11_flag}"

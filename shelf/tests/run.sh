@@ -36,10 +36,13 @@ for _ in $(seq 1 100); do
 done
 echo 'await ensureDesktop(); return true;' | gjs -m "${DEV}/eval.js" - >/dev/null 2>&1
 
+# Test clients run outside the unit, so their errors go to files the check reads.
+export SILL_CLIENT_STDERR="${OUT}/${ROUTE}-clients.stderr"
+: > "${SILL_CLIENT_STDERR}"
 "${DEV}/start-windows.sh"
 export SILL_TESTWIN_LOG="${XDG_RUNTIME_DIR}/testwin.log" GTK_A11Y=none
 if [ "${ROUTE}" = window ]; then
-    setsid gjs -m "${SHELF}/route-window/client/shelf-window.js" >/dev/null 2>&1 &
+    setsid gjs -m "${SHELF}/route-window/client/shelf-window.js" >/dev/null 2>>"${SILL_CLIENT_STDERR}" &
     for _ in $(seq 1 50); do
         grep -q '"win":"Shelf","ev":"presented"' "${SILL_TESTWIN_LOG}" && break
         sleep 0.1
@@ -67,12 +70,12 @@ done
 # An exception in a signal handler, a timeout or a promise reaches only the
 # journal, so that is where "no JavaScript errors" is asserted, for the shell
 # and for every test client it started.
-errors="$("${DEV}/nested.sh" log --since "@${STARTED}" | grep -E 'JS ERROR|Gjs-CRITICAL|unhandled promise rejection' || true)"
+errors="$( { "${DEV}/nested.sh" log --since "@${STARTED}"; cat "${SILL_CLIENT_STDERR}"; } | grep -E 'JS ERROR|Gjs-CRITICAL|Gjs-WARNING|unhandled promise rejection' || true)"
 if [ -n "${errors}" ]; then
-    echo "  FAIL  no JavaScript error in the nested shell's journal for this run"
+    echo "  FAIL  no JavaScript error in the nested shell's journal or the test clients' output for this run"
     echo "${errors}" | sed 's/^/        /' | head -20
     status=1
 else
-    echo "  PASS  no JavaScript error in the nested shell's journal for this run"
+    echo "  PASS  no JavaScript error in the nested shell's journal or the test clients' output for this run"
 fi
 exit "${status}"

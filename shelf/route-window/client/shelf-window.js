@@ -12,8 +12,9 @@ import {ShelfController} from '../../route-inshell/sill-dev-b-inshell@sill.inval
 
 const APP_ID = 'invalid.sill.Sill.Shelf.DevB';
 const SHELF_WIDTH = 380;
-const ROWS = 5;
-const READER_APP_ID = 'invalid.sill.Sill.Reader.DevB';
+const ROWS = 8;            // the most a selection may hold (contract/schema/shelf.json)
+const PLACEHOLDERS = 5;    // rows drawn before any selection has been read
+const READER_APP_ID = 'invalid.sill.Sill.DevB';
 
 const logPath = GLib.getenv('SILL_TESTWIN_LOG');
 const log = logPath
@@ -116,7 +117,7 @@ app.connect('activate', () => {
         });
         box.append(summary);
         labels.push({meta, headline, summary});
-        const row = new Gtk.Button({child: box, css_classes: ['sill-row', 'flat']});
+        const row = new Gtk.Button({child: box, css_classes: ['sill-row', 'flat'], visible: i < PLACEHOLDERS});
         row.connect('clicked', () => {
             summary.visible = !summary.visible;
             emit({ev: 'row-clicked', row: i, open: summary.visible});
@@ -151,7 +152,7 @@ app.connect('activate', () => {
         const index = rows.indexOf(win.get_focus());
         emit({ev: 'key', key: name, row: index});
         if (name === 'j' || name === 'Down') {
-            rows[Math.min(index + 1, ROWS - 1)].grab_focus();
+            rows[Math.min(index + 1, rows.findLastIndex(row => row.visible))].grab_focus();
             return true;
         }
         if (name === 'k' || name === 'Up') {
@@ -196,11 +197,11 @@ app.connect('activate', () => {
         draw: (view, {connected, held}) => {
             labels.forEach(({meta, headline, summary}, i) => {
                 const data = view?.rows[i];
-                rows[i].visible = !view || Boolean(data);
+                rows[i].visible = view ? Boolean(data) : i < PLACEHOLDERS;
                 if (!data)
                     return;
-                meta.label = [data.topic, data.sourceName, data.kept ? 'Kept' : null,
-                    data.waiting ? 'preparing' : null].filter(Boolean).join(' · ');
+                meta.label = [data.topic, data.sourceName, data.access === 'full' ? null : 'Excerpt only',
+                    data.kept ? 'Kept' : null, data.waiting ? 'preparing' : null].filter(Boolean).join(' · ');
                 headline.label = data.headline;
                 // Spike labelling only. The design's AI well and source styles are phase 5.
                 summary.label = `${data.written ? 'AI' : 'SOURCE'} · ${data.detail ?? ''}`;
@@ -209,6 +210,7 @@ app.connect('activate', () => {
                 footerLabel.label = view ? 'Service not running. Last selection read.' : 'Service not running. Placeholder rows.';
             else
                 footerLabel.label = `status: ${view.state}`;
+            emit({ev: 'drawn', rowsVisible: rows.filter(row => row.visible).length});
             if (showIt.visible !== (connected && held)) {
                 showIt.visible = connected && held;
                 reportLayout();

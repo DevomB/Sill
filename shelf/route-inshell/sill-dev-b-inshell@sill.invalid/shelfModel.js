@@ -12,8 +12,10 @@ function need(condition, what) {
     if (!condition)
         fail(what);
 }
-const isString = v => typeof v === 'string';
-const isStringOrNull = v => v === null || isString(v);
+// Lengths are the schema's maxLength values, so a shelf inside the compositor
+// never lays out more text than the contract allows.
+const isString = (v, max) => typeof v === 'string' && [...v].length <= max;
+const isStringOrNull = (v, max) => v === null || isString(v, max);
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 const STATES = ['first_launch', 'first_launch_offline', 'offline', 'summaries_off', 'processing_limit',
@@ -22,15 +24,19 @@ const MAX_ROWS = 8;
 
 function decodeRow(row, index) {
     need(isObject(row), `row ${index} is not an object`);
-    need(isString(row.article_id), `row ${index} has no article id`);
-    need(isString(row.topic) && isObject(row.source) && isString(row.source.name),
+    need(isString(row.article_id, 44), `row ${index} has no article id`);
+    need(isString(row.topic, 40) && isObject(row.source) && isString(row.source.name, 80),
         `row ${index} has no topic or source`);
-    need(isString(row.headline_original), `row ${index} has no source headline`);
-    need(isStringOrNull(row.headline_rewritten) && isStringOrNull(row.summary) &&
-        isStringOrNull(row.opening_lines), `row ${index} has text of the wrong type`);
+    need(isString(row.headline_original, 300), `row ${index} has no source headline`);
+    need(isStringOrNull(row.headline_rewritten, 200) && isStringOrNull(row.summary, 1200) &&
+        isStringOrNull(row.opening_lines, 600), `row ${index} has text of the wrong type or length`);
     need(['ready', 'waiting', 'none'].includes(row.prepared), `row ${index} has an unknown prepared value`);
+    need(['full', 'partial', 'none'].includes(row.access), `row ${index} has an unknown access value`);
     need(isObject(row.state) && typeof row.state.kept === 'boolean' && typeof row.state.new === 'boolean',
         `row ${index} has no state`);
+    // The rewritten headline and the summary come together or not at all.
+    need((row.headline_rewritten === null) === (row.summary === null),
+        `row ${index} has half of its AI text`);
     // AI text is drawn only when the service says it is ready. Otherwise the
     // row shows the source's own words and nothing is labelled AI.
     const written = row.prepared === 'ready' && row.headline_rewritten !== null;
@@ -38,6 +44,7 @@ function decodeRow(row, index) {
         articleId: row.article_id,
         topic: row.topic,
         sourceName: row.source.name,
+        access: row.access,
         headline: written ? row.headline_rewritten : row.headline_original,
         written,
         waiting: row.prepared === 'waiting',
@@ -51,12 +58,12 @@ export function decodeShelf(doc) {
     need(isObject(doc), 'not an object');
     need(isObject(doc.status) && STATES.includes(doc.status.state), 'unknown status');
     need(doc.selection === null || isObject(doc.selection), 'selection of the wrong type');
-    need(doc.pending === null || (isObject(doc.pending) && isString(doc.pending.selection_id)),
+    need(doc.pending === null || (isObject(doc.pending) && isString(doc.pending.selection_id, 44)),
         'pending of the wrong type');
     need(doc.first_launch === null || isObject(doc.first_launch), 'first-launch block of the wrong type');
     let rows = [];
     if (doc.selection) {
-        need(isString(doc.selection.id), 'selection has no id');
+        need(isString(doc.selection.id, 44), 'selection has no id');
         need(Array.isArray(doc.selection.rows) && doc.selection.rows.length >= 1 &&
             doc.selection.rows.length <= MAX_ROWS, 'selection has no rows or too many');
         rows = doc.selection.rows.map(decodeRow);
