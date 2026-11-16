@@ -2,19 +2,19 @@
 
 The decisions the two workers reached together, and where each gate item stands. Agent A's findings are in `a-service.md`, Agent B's in `b-desktop.md` and under `shelf/`. This file points to them and does not repeat them. Integration owner: Agent A. Agent B reviews every change here.
 
-Status on 2026-11-15: both workers' reports are written and cross-reviewed, and every check has been rerun by the other worker. Two gate items remain and both are the user's: the architecture decision, and the go-ahead to show layering in the live session.
+Status on 2026-11-15: both workers' reports are written and cross-reviewed. Agent A has rerun every suite and check of Agent B's, and Agent B's clients are tested against Agent A's replay service and the contract's vectors. Two gate items remain and both are the user's: the architecture decision, and the go-ahead to show layering in the live session.
 
 ## Where the gate stands
 
 | Gate item | Status | Where |
 | --- | --- | --- |
 | The user's architecture decision | Ready to be asked. Agent B compares the routes on the brief's five criteria and recommends the shelf as a pinned GTK window in its own process. Agent A agrees from the service side: one client of the contract in place of two, and no untrusted text laid out inside the compositor | `b-desktop.md`, Shelf routes |
-| Layering demonstrated on the real desktop | Shown in a headless nested GNOME Shell for two routes, maximized and fullscreen windows included (Agent B's tests, rerun by Agent A at `629fea2` with the same results). Not yet shown in the live session, which needs the user's go-ahead and a logout; the steps are in `b-desktop.md` | `shelf/tests`, `shelf/dev/live.sh` |
+| Layering demonstrated on the real desktop | Shown in a headless nested GNOME Shell for two routes, maximized and fullscreen windows included (Agent B's tests, rerun by Agent A at `629fea2` with the same results, and the pinned-window route again at `c03801d`). Not yet shown in the live session, which needs the user's go-ahead and a logout; the steps are in `b-desktop.md` and load only the pinned-window route unless the user wants to compare the two | `shelf/tests`, `shelf/dev/live.sh` |
 | A stable first contract | Revision r8, acked by Agent B. r5 added vectors only (one for every status state, and which untrusted spans a client keeps). r6 to r8 add, in the README only, what a client does with a field or value it does not know and when a new mark type is additive; Agent B agreed each text before it landed. Both shelf routes read and commit selections through it, and the Rust spike's tests decode the vectors | `contract/` |
 | A proposed answer to each open question | 1, 2, 3, 7, 10, 13, 14 drafted by Agent A; 2, 3 and 7 now rest on four live attempts, and 2 is redone for three to eight articles. 6, 8 and 9 agreed by both; 9 is revised for the user's decision that Sill chooses the size, and carries one case for the user. 4, 5 and the client side of 11 and 12 are written by Agent B in `b-desktop.md` | Below |
 | Agreed phase-2 ownership | Agreed, with Agent B's correction applied | Below |
 | Memory against the provisional tiers | Service measured. Both shelf routes and a Rust reader, library and settings measured in the nested shell by Agent B; Agent A reran the application's figures. Each model CLI measured on one live request. Every sum is inside its tier | Below |
-| Cross-review | Agent B reviewed the contract. Agent A reviewed Agent B's shelf work at `c4e9cc1`: of twelve findings, seven are fixed in `93a6976`, two are accepted for the comparison, one is a design case now with the advisor, and two are open (accessibility in the nested shell, the memory table). Agent A reran the suites at `93a6976` and reviewed the client code; Agent B applied those six findings and closed the two open ones in `3381e4a`. Agent A read the Rust spike at `3381e4a`; Agent B applied all seven findings in `629fea2`. Agent A then reran every suite and check at `629fea2` with Agent B's counts, and reviewed `b-desktop.md` and the live-session helper without running it: twelve points sent, none against the recommendation | Phase record |
+| Cross-review | Agent B reviewed the contract. Agent A reviewed Agent B's shelf work at `c4e9cc1`: of twelve findings, seven are fixed in `93a6976`, two are accepted for the comparison, one is a design case now with the advisor, and two are open (accessibility in the nested shell, the memory table). Agent A reran the suites at `93a6976` and reviewed the client code; Agent B applied those six findings and closed the two open ones in `3381e4a`. Agent A read the Rust spike at `3381e4a`; Agent B applied all seven findings in `629fea2`. Agent A then reran every suite and check at `629fea2` with Agent B's counts, and reviewed `b-desktop.md` and the live-session helper without running it: twelve points sent, none against the recommendation. Agent B applied all twelve in `c03801d`. Agent A read that change, found each point met, and reran the pinned-window suites, the Rust tests, the application checks, the focus suite with the Rust reader on both routes and the renderer memory script, with Agent B's counts | Phase record |
 
 ## Decisions between the workers
 
@@ -38,28 +38,28 @@ What to know when reading it:
 - PSS leaves out GPU memory, which matters for a GTK window and for the shell.
 - An in-shell figure is a small difference between two large readings, so it carries the noise of the whole shell.
 - Every shell figure so far comes from a headless nested shell, not the user's session.
-- A GTK window that starts with an empty shader cache keeps the larger figure for the life of its process. It is not a start-up spike. A cache warmed by one program does not make another program's window warm: the GJS stand-in read 74.0 on a cache that held only the Rust window's pipelines, and 31.8 on its next start.
+- A GTK window that starts with an empty shader cache keeps the larger figure for the life of its process. It is not a start-up spike. A cache warmed by one program does not make another program's window warm: in two runs the GJS stand-in read 74.0 and 76.1 on a cache that held only the Rust window's pipelines, and 31.8 and 33.8 on its next start.
 
 | Process | State | PSS | Source |
 | --- | --- | --- | --- |
 | Service | Idle | 19.5 | `a-service.md` |
 | Service | Fetching and parsing 124 feeds and 175 pages | 60.9 peak | `a-service.md` |
 | Shelf, in-shell | Placeholder content | Below the noise of whole-shell readings, about 3 MB | Agent B |
-| Shelf, pinned GTK window, Rust | Rows read from the replay service | Over two runs: 21.2 to 23.2 warm with GTK's default renderer (Vulkan); 10.7 to 11.3 with Cairo; 37.6 to 37.9 with GL. Started with an empty shader cache: 70.3 to 70.6 (Vulkan) and 107.6 to 107.8 (GL), the same 45 seconds later | Agent B |
-| Application, reader open | The article with every block type | 46.3 to 46.7 warm; 75.2 to 75.4 on a first run with an empty cache | Agent B; Agent A's rerun read 46.5 and 75.4 |
-| Application, reader with library and settings | Warm | 47.6 to 48.1 | Agent B; Agent A's rerun read 47.9 |
+| Shelf, pinned GTK window, Rust | Rows read from the replay service | 21.2 to 23.2 warm with GTK's default renderer (Vulkan), eighteen starts over three runs; 10.7 to 11.3 with Cairo; 37.6 to 38.0 with GL. Started with an empty shader cache: 70.3 to 70.7 (Vulkan) and 107.6 to 108.0 (GL), the same 45 seconds later | Agent B; Agent A's rerun read inside every range |
+| Application, reader open | The article with every block type | 46.3 to 46.7 warm; 75.2 to 75.4 on a first run with an empty cache | Agent B; Agent A's two reruns read 46.5 and 46.3 warm, 75.4 and 75.3 cold |
+| Application, reader with library and settings | Warm | 47.6 to 48.1 | Agent B; Agent A's two reruns read 47.9 and 47.1, the second below the range |
 | Claude CLI | One live request, 6.0 s | 185.8 peak (252 peak RSS). Its status command alone: 140 peak RSS | `a-service.md` |
 | Codex CLI | One live request, 8.3 s | 161.7 peak (161 peak RSS). Its status command alone: 49 peak RSS | `a-service.md` |
 
 Against the provisional tiers, with the service's 19.5 idle and 60.9 peak:
 
-| Tier | In-shell shelf | Pinned window, warm | Pinned window and reader both started cold |
+| Tier | In-shell shelf | Pinned window, warm | Pinned window and application both started cold |
 | --- | --- | --- | --- |
-| Idle, 250 (aiming for 150) | 22.5 | 42.7 | 90.1 |
-| Reader open, 400 | 69.2 | 89.4 | 165.5 |
-| Peak during an update, 500 | 110.6 | 130.8 | 206.9 |
+| Idle, 250 (aiming for 150) | 22.5 | 42.7 | 90.2 |
+| Reader, library and settings open, 400 | 70.6 | 90.8 | 165.6 |
+| Peak, 500: the same during an update | 112.0 | 132.2 | 207.0 |
 
-Each sum takes the largest figure of its range. The peak row is the reader-open row with the service fetching. The library and settings add 1.4 to either row when both are open as well.
+Each sum takes the largest figure of its range, and 3 for the in-shell shelf. The first two columns count the application with all three windows open, 48.1. The cold application was measured with the reader alone, 75.4, so the last column counts that; the other two windows added 1.4 when warm. The peak row is the row above it with the service fetching.
 
 The CLI figures are the CLI's memory, not Sill's. Jobs run one at a time, so only one CLI is ever alive. Behaviour at a limit, and the finding that a hard cgroup limit shows the user a system alert, are in `a-service.md` under Memory.
 
