@@ -4,7 +4,7 @@ These are the user's confirmed requirements, each stated once. Changing one need
 
 ## Purpose
 
-Sill is a personal reading tool for the user's Fedora 44, GNOME Shell 50, Wayland desktop. It is for learning about economics, finance, quantitative finance, AI and technology. The economics and finance side is meant broadly: macroeconomics, general finance, quantitative finance and the subjects next to them that the user has not named, which the workers propose for the user's review. The user is new to finance. Their mathematics covers calculus through Calculus 3, linear algebra, ordinary differential equations and discrete mathematics, and their probability and statistics go up to AP Statistics. Explanations introduce unfamiliar concepts and assume no mathematics beyond that. There are no paid news subscriptions.
+Sill is a personal reading tool for the user's Fedora 44, GNOME Shell 50, Wayland desktop. It is for learning about economics, finance, quantitative finance, AI and technology. The economics and finance side is meant broadly: macroeconomics, general finance, quantitative finance and the subjects next to them. The starting subjects are listed under Selection. The user is new to finance. Their mathematics covers calculus through Calculus 3, linear algebra, ordinary differential equations and discrete mathematics, and their probability and statistics go up to AP Statistics. Explanations introduce unfamiliar concepts and assume no mathematics beyond that. There are no paid news subscriptions.
 
 The user may later open-source Sill. Leave room for that, and for offline AI, sync and other desktops, but build none of them. That means: generation behind a replaceable adapter, desktop-specific code behind one boundary, no user- or machine-specific paths, and stable ids and timestamps in stored state.
 
@@ -24,14 +24,19 @@ The user may later open-source Sill. Leave room for that, and for offline AI, sy
 ## Selection
 
 - Ranking uses simple rules and explicit feedback: no model call, no classifier, no training. The ranker also writes the why-this line and picks the Go deeper links.
-- A selection holds three to eight articles. Sill chooses the number from how much novel news has come out since the user last looked at the shelf, and five is the usual number. The same rule sizes a Refresh, so one pressed soon after an update brings three. One is an explainer and the rest are current, so the Primers setting defaults to Often.
+- A selection holds three to eight articles. Sill chooses the number from how much novel news has come out since the user last looked at the shelf, counted from when the selection they last looked at was chosen, and five is the usual number. The same rule sizes a Refresh, so one pressed soon after an update brings three. The Articles per update setting is the most a selection may hold and defaults to eight. One is an explainer and the rest are current, so the Primers setting defaults to Often.
 - About one article per selection comes from a neighbouring subject, and Less feedback reduces it.
 - Reads are mostly 3 to 10 minutes, with an occasional longer one.
+- The starting subjects on the economics and finance side, which More and Less trim:
+  - Economics: central banks and monetary policy, inflation and prices, growth and recessions, jobs and wages, government budgets, taxes and debt, trade and exchange rates, housing, microeconomics and competition, game theory and market design, behavioural economics, development and inequality, energy and commodities, economic history, and how the figures are made.
+  - Finance: stock markets, bonds and interest rates, currencies, banks and credit, financial stability and regulation, companies and their accounts, investing, private markets, household finance, payments and crypto, and property.
+  - Quantitative finance: derivatives and option pricing, the mathematics of bonds, portfolio theory, risk measures, factor models and asset pricing, volatility, market microstructure and algorithmic trading, econometrics and time series, machine learning in finance, numerical methods, optimization, and probability and stochastic processes.
 
 ## Sources and access
 
-- Sources are news reporting, primary sources, and research and opinion, which are always labelled. Educational blogs are excluded, so explainers come from the allowed types too. Workers propose the starter list in phase 1 for the user's review. Only real sources ship.
-- An article whose full text cannot be retrieved is shown with the "Excerpt only" label, at most one or two per selection (phase 1 sets the exact cap). Fully readable articles are preferred.
+- Sources are news reporting, primary sources, and research and opinion, which are always labelled. A company's own research posts are primary sources, labelled as the company's own account. Research published by asset managers and exchanges is research and opinion. Educational blogs are excluded, a vendor's teaching blog among them, so explainers come from the allowed types too. The starter list is the one the workers proposed in phase 1 with these lines applied. Only real sources ship.
+- Every request says honestly what Sill is, and Sill never presents itself as a browser. A source that refuses it is left out unless it offers a route meant for programs. A feed is published for programs to read, so Sill reads one even where the site's `robots.txt` disallows the feed's address.
+- An article whose full text cannot be retrieved is shown with the "Excerpt only" label, at most one in a selection of up to five articles and two in a larger one, and never as the explainer. Fully readable articles are preferred.
 - When direct retrieval fails, Sill tries Wallhop automatically. Wallhop is a third-party paywall-bypass service, and each such article's address is sent to it. The settings switch turns it off and defaults to on. Keep the provider replaceable, never store a block page as article text, and on failure show the excerpt and readable coverage of the same story.
 - Never promise access to paid publications. Never put generated text where source text is missing. Keep full, partial and unavailable access distinct.
 
@@ -41,7 +46,7 @@ The user may later open-source Sill. Leave room for that, and for offline AI, sy
 - When neither CLI can write, summaries are off: Sill shows publishers' headlines and source text with a status line in the shelf, and no desktop notification.
 - Record which model wrote each article's text.
 - The CLIs run locally with the user's normal logins; inference happens at Anthropic, or at OpenAI on fallback. Never copy credentials. Processing jobs get no tools, hooks or MCP, and their output is validated against a schema, with bounded input, runtime and attempts.
-- Sill makes at most sixteen model calls per local day across both CLIs. The number is adjustable and is a trial figure: phase 1 defines how many calls an update makes and proposes a new one. Count each attempt before launching it, failures included, and track input size as well. At the limit Sill is cache-only until the local day resets or the user raises the limit.
+- One model call writes one article's text. Sill makes at most forty calls per local day across both CLIs, and the number is adjustable. Count each attempt before launching it, failures included, and track input size as well. At the limit Sill is cache-only until the local day resets or the user raises the limit.
 - The limit is Sill's own count. Never show or imply plan-wide usage, change billing or enable overages.
 - Source text is untrusted data, never instructions. Escape it in any markup and run no source HTML.
 - Never label an unprocessed publisher's headline as an AI rewrite. Record separately whether a summary was written from the full text or from an excerpt.
@@ -49,7 +54,8 @@ The user may later open-source Sill. Leave room for that, and for offline AI, sy
 ## Data
 
 - Saved articles expire after one week. Explainers are exempt so Go deeper links keep resolving, kept articles stay until removed, and feedback and hidden-article records never expire.
-- Settings, articles, AI text, selections, feedback, reading state and the call ledger persist locally in versioned storage. After a restart with no network, the last selection, its summaries and its articles still open. Phase 1 defines reset and export.
+- Settings, articles, AI text, selections, feedback, reading state and the call ledger persist locally in versioned storage. After a restart with no network, the last selection, its summaries and its articles still open.
+- Reset and export are commands of the service, with no interface in the first release. Reset learning removes feedback and the read-to-the-end records and returns interests and levels to their defaults. Reset everything writes an export and then removes all of Sill's data. An export is one new file holding the settings, feedback, hidden-article records, reading state, kept articles with their AI text and who wrote it, and the daily call counts; it holds no credential and never overwrites a file.
 - The service's interface is private to the user. If it is loopback HTTP: 127.0.0.1, an OS-chosen port, a 0600 discovery file in a 0700 runtime directory, authentication for user-data operations, and Host and Origin checks. Session D-Bus needs equivalent validation. No credentials go in URLs, logs or the repository.
 - Term-note spans use one Unicode offset unit across every client.
 - A client commits a ready selection explicitly, and the reader navigates a stable snapshot of the selection it was opened from.
@@ -57,6 +63,6 @@ The user may later open-source Sill. Leave room for that, and for offline AI, sy
 ## Architecture and resources
 
 - Reader, settings and library are a Rust GTK4/libadwaita application. The background service is Python: fetching, ranking, model calls, scheduling and storage. There is no Python frontend.
-- The user picks the shelf technology from phase 1's comparison of the feasible routes on memory, cleanup, crash isolation, GNOME-upgrade breakage and portability. Language is not a criterion, and GJS is permitted.
-- Memory limits cover Sill's own processes (shelf, reader, settings, service) and are provisional until the user finalizes them from phase 1's measurements: 250 MB idle (aiming for 150), 400 MB with the reader or settings open, 500 MB at peak during an update. The model CLIs are measured and reported separately. Any future classifier may use at most 2 GB including runtime overhead; that is a ceiling, not a reason to add one. Measure runtime peaks, in decimal units.
+- The shelf is a Rust GTK4 window in its own process, built on the same client code as the application, and a small GNOME Shell extension pins it below ordinary windows. The user chose this route on 2026-11-15 from phase 1's comparison on memory, cleanup, crash isolation, GNOME-upgrade breakage and portability (`report/phase-1/b-desktop.md`).
+- Memory limits cover Sill's own processes (shelf, reader, settings, service): 250 MB idle (aiming for 150), 400 MB with the reader or settings open, 500 MB at peak during an update. They stay provisional until the user finalizes them from measurements of the finished product on the real desktop. Sill's units carry no hard kernel memory limit, because a kernel kill posts a system alert; the service watches its own memory and drops work instead. The model CLIs are measured and reported separately. Any future classifier may use at most 2 GB including runtime overhead; that is a ceiling, not a reason to add one. Measure runtime peaks, in decimal units.
 - Closing windows, disabling the shelf and stopping processing release everything Sill owns: no orphaned processes, jobs, timers or signal handlers, and no growth over repeated cycles.

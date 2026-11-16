@@ -26,7 +26,7 @@ What must be shown before Sill is called done. The requirements themselves are i
 | A20 | The brief's model chain and fallback triggers; summaries off when neither CLI can write; validated output from bounded tool-free jobs; the writing model recorded and shown once, never in an AI well | 3/4 | Fake-CLI tests for both adapters and each trigger, plus one bounded live request per provider once signed in |
 | A21 | Durable local-day call count across both CLIs, failures counted, limit enforced | 3 | Transactional, concurrency and reset tests |
 | A22 | No plan-wide usage claims and no billing changes | 3/4 | UI and CLI-invocation review |
-| A23 | Real default sources of the allowed types only; no design sample stories | 3/7 | Source smoke tests and distribution inspection |
+| A23 | Real default sources of the allowed types only; no design sample stories; every request says honestly what Sill is | 3/7 | Source smoke tests, a check of the requests Sill sends, and distribution inspection |
 | A24 | Private service interface, safe URLs, source size and time bounds, path isolation | 2/3/6 | Negative security and contract tests |
 | A25 | The full designed key map, visible focus, target sizes | 4/5 | Keyboard-only and accessibility checks |
 | A26 | System appearance, reader override and reduced motion | 4/5 | Both-theme and reduced-motion checks |
@@ -39,6 +39,7 @@ What must be shown before Sill is called done. The requirements themselves are i
 | A33 | The brief's retention rules; kept articles survive Clear | 2/3 | Fake-clock retention tests |
 | A34 | A scheduled selection swaps in only once written; Preparing rows only in the brief's three cases | 3/5 | End-to-end update tests with a slow fake CLI |
 | A35 | Without AI text, rows and reader show only the source's words in the source type styles, with nothing labeled AI | 4/5 | Rendering checks with both CLIs unavailable |
+| A36 | Reset learning, reset everything and export as the brief defines them; an export holds no credential and never overwrites a file | 2/6 | Round trips on a filled store, and inspection of an export |
 
 A requirement not tested on the real desktop or with a real model stays unverified. Do not mark it done because the code compiles.
 
@@ -46,5 +47,5 @@ A requirement not tested on the real desktop or with a real model stays unverifi
 
 | ID | Recorded | Still missing |
 | --- | --- | --- |
-| A01 | Phase 1, 2026-11-15. The route comparison on the brief's five criteria is in `report/phase-1/b-desktop.md` under Shelf routes, and both workers recommend the pinned GTK window. Layering, input and focus pass on both routes in a headless nested GNOME Shell 50.6: run by Agent B, rerun by Agent A at `629fea2`, and the advisor read the recorded results and screenshots. | The user's decision. Layering shown on the real desktop. |
-| A30 | Phase 1, 2026-11-15. Summed PSS in decimal MB on the setup named in `report/phase-1/joint.md` under Memory. Every sum is inside its provisional tier and the model CLIs are reported apart. Thirty enable and disable cycles on each route returned the same actor count each time. | Figures from the live shell, and memory held by the GPU. The tiers finalized by the user. The phase 5 and 6 measurements on the built product. |
+| A01 | Phase 1, 2026-11-15. The route comparison on the brief's five criteria is in `report/phase-1/b-desktop.md` under Shelf routes, and both workers recommend the pinned GTK window. Layering, input and focus pass on both routes in a headless nested GNOME Shell 50.6: run by Agent B, rerun by Agent A at `629fea2`, and the advisor read the recorded results and screenshots. The user chose the pinned GTK window on 2026-11-15. | Layering shown on the real desktop. |
+| A30 | Phase 1, 2026-11-15. Summed PSS in decimal MB on the setup named in `report/phase-1/joint.md` under Memory. Every sum is inside its provisional tier and the model CLIs are reported apart. Thirty enable and disable cycles on each route returned the same actor count each time. | Figures from the live shell, and memory held by the GPU. The phase 5 and 6 measurements on the built product, from which the user finalizes the tiers. |
