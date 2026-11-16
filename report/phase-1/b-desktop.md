@@ -4,6 +4,8 @@ What the shelf routes and the Rust application were found to do on GNOME 50, for
 
 Everything below was run in an isolated headless GNOME Shell (`shelf/dev/nested.sh`). Nothing has been loaded into the live session, so the gate item "layering demonstrated on the real desktop" is still open and needs the user's go-ahead.
 
+The user has since chosen the pinned window; the decision is in `PRODUCT_BRIEF.md` under Architecture. The comparison below is kept as it was written for that decision.
+
 ## What I recommend
 
 1. **The shelf as a pinned GTK window**, in its own Rust process, with a small extension that only places it. Mutter has no layer-shell. An X11 window can put itself in the desktop layer with no extension, but then nothing can refuse it the keyboard, so every route that meets the brief needs an extension, and the choice is how much code runs inside GNOME Shell. With the pinned window, nothing that reads article text or talks to the service runs in the compositor, the shelf shares its toolkit and contract code with the reader, and it costs about 20 MB more than drawing the shelf inside the shell. The comparison on the brief's five criteria is under Shelf routes. The user decides.
@@ -236,10 +238,10 @@ Kept: `shelf/dev` (the nested shell and its driver) and `shelf/tests` (the suite
 
 ## Needed from the user
 
-1. **The shelf route.** I recommend the pinned window.
+1. **The shelf route.** Decided: the pinned window (`PRODUCT_BRIEF.md`, Architecture).
 2. **The go-ahead, and a time, for the demonstration in the live session.** It is the only way to close the gate item on real-desktop layering and to measure the real shell. It needs one logout and login, which ends every agent's session, so the steps are written to be done without one. The live session today has no user extension directory, lists only Fedora's `background-logo` as enabled, and has nothing bound to Super+Shift+R.
    - **Before the logout, with the go-ahead:** `shelf/dev/live.sh install`. It copies one folder, `sill-dev-b-window@sill.invalid`, from `shelf/route-window` into `~/.local/share/gnome-shell/extensions/`. That is the pinned-window route, whose extension is 177 lines that place a window. Nothing is enabled and no setting is written. It refuses if either development id is already listed as enabled, or if the route's code has uncommitted changes.
-   - **To see the in-shell route as well,** run `shelf/dev/live.sh install window inshell` instead. It also copies `sill-dev-b-inshell@sill.invalid`, which runs the whole shelf spike inside GNOME Shell. It is needed only to compare the routes on the real desktop, or if the in-shell route is the one you mean to choose, since the gate's demonstration should be of the chosen route.
+   - **To see the in-shell route as well,** run `shelf/dev/live.sh install window inshell` instead. It also copies `sill-dev-b-inshell@sill.invalid`, which runs the whole shelf spike inside GNOME Shell. The route is decided, so this is needed only if you want to see the two side by side on the real desktop.
    - **Log out and in.** Nothing of Sill's appears.
    - **Save your work before enabling a route.** On Wayland a GNOME Shell crash ends the session and every open application with it. Both routes ran clean through every nested test; the live shell is the first place either meets real hardware.
    - **The pinned window:** `gnome-extensions enable sill-dev-b-window@sill.invalid`, then `shelf/dev/live.sh shelf`. A dark panel 380 px wide, headed "Sill" and "SPIKE · PINNED WINDOW", appears at the top right of the main monitor with five placeholder rows. Drag a window over it: the window covers it. Click a row where it shows: the row opens and the panel does not come forward. Press Super+Shift+R: the windows over it minimize and the arrow keys move between rows. Switch workspace: it stays visible. Open the overview: it hides with the windows. Then `gnome-extensions disable sill-dev-b-window@sill.invalid`, after which the panel is an ordinary window until `live.sh remove` closes it.
