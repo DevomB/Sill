@@ -21,7 +21,9 @@ window.sill-shelf { background: transparent; }
 .sill-header { padding: 12px; }
 .sill-wordmark { font-weight: 600; font-size: 17px; }
 .sill-meta { font-family: "IBM Plex Mono", monospace; font-size: 12px; color: #a8a498; }
-.sill-row { border-radius: 8px; padding: 12px; border-top: 1px solid #2f343d; background: none; box-shadow: none; }
+/* The stock theme gives a button its own text colour, greyer while the window
+   is not focused, which a shelf nearly always is. */
+.sill-row { border-radius: 8px; padding: 12px; border-top: 1px solid #2f343d; background: none; box-shadow: none; color: inherit; }
 .sill-row:hover { background: #23272f; }
 .sill-headline { font-weight: 600; font-size: 17px; }
 .sill-footer { padding: 12px; font-size: 13px; color: #a8a498; border-top: 1px solid #2f343d; }

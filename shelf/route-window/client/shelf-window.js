@@ -1,6 +1,8 @@
 // Phase-1 feasibility spike: the shelf as an ordinary GTK4 window in its own
-// process. GJS stands in for the Rust application here because gtk4-devel is
-// not installed; the GTK and Wayland behaviour under test is the same C code.
+// process. GJS stands in for the Rust shelf so that the suites run the same
+// service client and rules as the in-shell route; the GTK and Wayland behaviour
+// under test is the same C code. The Rust window that the memory figures come
+// from is app/spike/src/bin/sill-shelf-spike.rs.
 // Placeholder rows only. Appends one JSON line per event to SILL_TESTWIN_LOG.
 import Gdk from 'gi://Gdk?version=4.0';
 import Gio from 'gi://Gio';
@@ -41,7 +43,10 @@ window.sill-shelf { background: transparent; }
 .sill-header { padding: 12px; }
 .sill-wordmark { font-weight: 600; font-size: 17px; }
 .sill-meta { font-family: "IBM Plex Mono", "Adwaita Mono", monospace; font-size: 12px; color: #a8a498; }
-.sill-row { border-radius: 8px; padding: 12px; border-top: 1px solid #2f343d; background: none; box-shadow: none; }
+/* A row is a stock button, and the stock theme gives a button its own text
+   colour, greyer while the window is not focused. The shelf is rarely the
+   focused window, so the row takes the plate's colour in every state. */
+.sill-row { border-radius: 8px; padding: 12px; border-top: 1px solid #2f343d; background: none; box-shadow: none; color: inherit; }
 .sill-row:hover { background: #23272f; }
 .sill-row:focus-visible { outline: 2px solid #ff9466; outline-offset: 2px; }
 .sill-headline { font-weight: 600; font-size: 17px; }
