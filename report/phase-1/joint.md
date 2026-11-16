@@ -2,16 +2,16 @@
 
 The decisions the two workers reached together, and where each gate item stands. Agent A's findings are in `a-service.md`, Agent B's in `b-desktop.md` and under `shelf/`. This file points to them and does not repeat them. Integration owner: Agent A. Agent B reviews every change here.
 
-Status on 2026-11-15: both workers' reports are written and cross-reviewed. Agent A has rerun every suite and check of Agent B's, and Agent B's clients are tested against Agent A's replay service and the contract's vectors. Two gate items remain and both are the user's: the architecture decision, and the go-ahead to show layering in the live session.
+Status on 2026-11-15: both workers' reports are written and cross-reviewed. Agent A has rerun every suite and check of Agent B's, and Agent B's clients are tested against Agent A's replay service and the contract's vectors. The user has chosen the pinned GTK window and accepted the proposals put to them. What remains is the layering demonstration in the live session, and the user's decision that the phase is complete.
 
 ## Where the gate stands
 
 | Gate item | Status | Where |
 | --- | --- | --- |
-| The user's architecture decision | Ready to be asked. Agent B compares the routes on the brief's five criteria and recommends the shelf as a pinned GTK window in its own process. Agent A agrees from the service side: one client of the contract in place of two, and no untrusted text laid out inside the compositor | `b-desktop.md`, Shelf routes |
+| The user's architecture decision | Made on 2026-11-15: the shelf is a pinned GTK window in its own process, and the brief now says so. Agent B compared the routes on the brief's five criteria and recommended it. Agent A agreed from the service side: one client of the contract in place of two, and no untrusted text laid out inside the compositor | `b-desktop.md`, Shelf routes |
 | Layering demonstrated on the real desktop | Shown in a headless nested GNOME Shell for two routes, maximized and fullscreen windows included (Agent B's tests, rerun by Agent A at `629fea2` with the same results, and the pinned-window route again at `c03801d`). Not yet shown in the live session, which needs the user's go-ahead and a logout; the steps are in `b-desktop.md` and load only the pinned-window route unless the user wants to compare the two | `shelf/tests`, `shelf/dev/live.sh` |
 | A stable first contract | Revision r9, acked by Agent B. r5 added vectors only (one for every status state, and which untrusted spans a client keeps). r6 to r8 add, in the README only, what a client does with a field or value it does not know and when a new mark type is additive. r9 says, in the README only, which selection the size of the next one is counted from, after the user's decision. Agent B agreed each text before it landed. Both shelf routes read and commit selections through it, and the Rust spike's tests decode the vectors | `contract/` |
-| A proposed answer to each open question | 1, 2, 3, 7, 10, 13, 14 drafted by Agent A; 2, 3 and 7 now rest on four live attempts, and 2 is redone for three to eight articles. 6, 8 and 9 agreed by both; 9 is revised for the user's decisions that Sill chooses the size and counts from when they last looked at the shelf. 4, 5 and the client side of 11 and 12 are written by Agent B in `b-desktop.md` | Below |
+| A proposed answer to each open question | Every question has one, and the user accepted those put to them (phase record). 1, 2, 3, 7, 10, 13, 14 drafted by Agent A; 2, 3 and 7 now rest on four live attempts, and 2 is redone for three to eight articles. 6, 8 and 9 agreed by both; 9 is revised for the user's decisions that Sill chooses the size and counts from when they last looked at the shelf. 4, 5 and the client side of 11 and 12 are written by Agent B in `b-desktop.md` | Below |
 | Agreed phase-2 ownership | Agreed, with Agent B's correction applied | Below |
 | Memory against the provisional tiers | Service measured. Both shelf routes and a Rust reader, library and settings measured in the nested shell by Agent B; Agent A reran the application's figures. Each model CLI measured on one live request. Every sum is inside its tier | Below |
 | Cross-review | Agent B reviewed the contract. Agent A reviewed Agent B's shelf work at `c4e9cc1`: of twelve findings, seven are fixed in `93a6976`, two are accepted for the comparison, one is a design case now with the advisor, and two are open (accessibility in the nested shell, the memory table). Agent A reran the suites at `93a6976` and reviewed the client code; Agent B applied those six findings and closed the two open ones in `3381e4a`. Agent A read the Rust spike at `3381e4a`; Agent B applied all seven findings in `629fea2`. Agent A then reran every suite and check at `629fea2` with Agent B's counts, and reviewed `b-desktop.md` and the live-session helper without running it: twelve points sent, none against the recommendation. Agent B applied all twelve in `c03801d`. Agent A read that change, found each point met, and reran the pinned-window suites, the Rust tests, the application checks, the focus suite with the Rust reader on both routes and the renderer memory script, with Agent B's counts | Phase record |
@@ -90,7 +90,7 @@ The CLI figures are the CLI's memory, not Sill's. Jobs run one at a time, so onl
 | `service/tests/` | A | Unit tests, and the contract tests that validate real responses against `contract/schema` |
 | `service/spike/` | A | Deleted once phase 2 has replaced what it shows |
 | `app/` | B | The Rust client and data types, with tests that replay `contract/vectors` |
-| `shelf/` | B | The shelf route the user chooses and its client. `shelf/dev` and `shelf/tests`, the nested-shell harness and the route suites, are kept |
+| `shelf/` | B | The extension that pins the shelf window, now that the user has chosen that route; the window itself is Rust and lives under `app/`. `shelf/dev` and `shelf/tests`, the nested-shell harness and the route suites, are kept |
 | `contract/` | A, after B's ack | Schemas, vectors, the checker |
 | `report/`, the phase record, root files | A, after B's ack | |
 
@@ -98,10 +98,9 @@ All of `service/spike`, the two route spikes and the stand-ins under `shelf/` ar
 
 ## Needed from the user
 
-1. The shelf route. Agent B recommends the pinned GTK window and Agent A agrees. The comparison is in `b-desktop.md`.
-2. The go-ahead, and a time, to load shelf code in the live session for the layering demonstration the gate requires. It needs a logout, which ends every agent's session, so `b-desktop.md` gives steps the user can follow alone.
-3. The decisions in the list at the end of `a-service.md`, and where the design's fonts come from (`b-desktop.md`).
-4. The Wallhop measurement, if it is wanted before phase 3. The user decided that Sill uses Wallhop as the brief says, although its `robots.txt` disallows an automated client. Agent A's session was then refused permission to send the four addresses, so it is still unmeasured. The command for the user to run is in the same list.
+1. A time for the layering demonstration in the live session, which the gate requires. It needs a logout, which ends every agent's session, so `b-desktop.md` gives steps the user can follow alone. Only the pinned-window route is loaded.
+2. The decision that the phase is complete.
+3. Not blocking the gate: whether probability stays at AP Statistics, the application id, and the Wallhop measurement if it is wanted before phase 3 (all three at the end of `a-service.md`); where the design's fonts come from (`b-desktop.md`).
 
 The user's go-aheads for live model requests and for the Wallhop measurement, and the four decisions on Wallhop, the size of a selection, Refresh and spare articles, were given during the phase and are in the phase record, with what was done under each.
 

@@ -6,6 +6,8 @@ Setup for every figure: Fedora 44, kernel 7.3.3, Python 3.14.10, SQLite 3.51.2, 
 
 ## What I recommend
 
+The user accepted these on 2026-11-15 and the brief now states them. What is still open is at the end.
+
 1. **The service is one Python process on the standard library plus the installed PyGObject.** It needs no package from PyPI. Idle it is 13 to 20 MB PSS, and a fetch-and-parse pass over 124 feeds and 175 pages peaked at 61 MB, so it uses about a tenth of the idle tier and an eighth of the peak tier.
 2. **The transport is the session D-Bus, carrying JSON documents in a thin envelope.** Memory and latency do not separate the three options I measured; D-Bus wins on what the clients need. The envelope is transport-neutral, so loopback HTTP or a Unix socket can be added for another desktop without changing a document.
 3. **One model call per article, 40 calls a day by default instead of 16.** An update writes three to eight articles, usually five, so four updates cost about twenty calls on a usual day and 32 on the heaviest.
@@ -19,7 +21,7 @@ Setup for every figure: Fedora 44, kernel 7.3.3, Python 3.14.10, SQLite 3.51.2, 
 | What either CLI prints at its plan limit, or when a login has expired and not been removed | Neither state can be produced on request. The four live attempts covered a working login and an empty configuration directory | Seeing it happen. Until then those patterns are guesses (question 3 says what a wrong guess costs) |
 | Whether the prompts write well | Two answers, both on one invented article | The budget proposed under question 7, on real articles, read by the user |
 | How often Wallhop recovers a full text | Nothing was sent. Wallhop's `robots.txt` allows an automated client its home page and nothing else, so the script stopped at each of the four addresses. The user then decided that Sill uses Wallhop as the brief says all the same. When I ran the measurement on that decision, my session's permission system refused it as unauthorized access, and I did not look for another way | The user running it: `python3 check_wallhop.py --send --despite-robots` in `service/spike/sources`, which sends four addresses, one request each. Otherwise phase 3 learns it in use |
-| Sources that refuse an honest client | I tried to recheck them with a browser-style user agent and the permission system refused it as a way around the sites' bot filtering. I did not retry | The user's decision on whether Sill may ever present itself as a browser. Until then these sources are out |
+| Sources that refuse an honest client | I tried to recheck them with a browser-style user agent and the permission system refused it as a way around the sites' bot filtering. I did not retry | Nothing. The user decided that Sill never presents itself as a browser, so these stay out unless they offer a route meant for programs; the routes I found are under Sources |
 
 ## The service
 
@@ -158,9 +160,9 @@ By area, counting a feed once for each area it covers: economics 33 feeds (the f
 - arXiv's own category on each item tells the two kinds apart without a model. As a rule to be checked on real items in phase 3: general finance, portfolio management, statistical finance, trading and risk management mostly need statistics and linear algebra; pricing of securities and mathematical finance mostly need stochastic calculus.
 - No candidate was left out because of its level. The 31 reachable feeds left out were left out for access, staleness, format, or the line on educational blogs.
 
-**What would thicken the thin parts.** The user's line on practitioner research, in Needed from the user, because most readable quantitative finance is written by asset managers and exchanges. A second look for feed addresses: on this side eighteen candidates had no feed at the address I tried and six returned something that did not parse, and some of those publishers have a feed elsewhere. And the user's answer on probability.
+**What would thicken the thin parts.** Practitioner research, which the user has now placed under research and opinion, because most readable quantitative finance is written by asset managers and exchanges. A second look for feed addresses: on this side eighteen candidates had no feed at the address I tried and six returned something that did not parse, and some of those publishers have a feed elsewhere. And the user's answer on probability.
 
-Of 125 candidates, 34 could not be used at all (no feed at the address, or the feed refused the request) and 31 were reachable but left out, each with its reason in the file. The ones the user may want to overrule:
+Of 125 candidates, 34 could not be used at all (no feed at the address, or the feed refused the request) and 31 were reachable but left out, each with its reason in the file. These were the cases that needed the user's line. The user's decisions are in the brief under Sources, and each case below ends with what follows from them. They are applied to `starter-sources.json` in phase 3, together with the second look for practitioner research, so that the list is verified once; the counts in this report are the list as measured.
 
 - **Refuse an honest client:** AP, Reuters, IMF, BLS, SEC, CBO, GAO, OpenAI, VoxEU, UK Parliament POST, Marketplace, ABC Australia. Several are among the best primary sources for this brief. What I could establish about each without pretending to be a browser:
   - *Reuters* disallows every automated client in its `robots.txt`. It stays out.
@@ -169,7 +171,7 @@ Of 125 candidates, 34 could not be used at all (no feed at the address, or the f
   - *BLS* serves its feed and a public data API but refuses its release pages.
   - *Congress.gov* has an API for Congressional Research Service reports that needs a free key.
   - *AP, IMF, OpenAI, VoxEU, POST, Marketplace, ABC Australia*: I found no route meant for programs. AP and Reuters license their feeds commercially.
-- **Feeds at addresses their site's `robots.txt` disallows for crawlers:** Axios, The Register, BEA and arXiv's API. A feed is published for programs to read and arXiv documents its API for that use, so I kept them, but the user should know. Sill fetches the feed and the article pages, often from different hosts, so the two are separate questions (`sources/check_robots.py` writes `checked-robots.json`):
+- **Feeds at addresses their site's `robots.txt` disallows for crawlers:** Axios, The Register, BEA and arXiv's API. A feed is published for programs to read and arXiv documents its API for that use, so I kept them, and the user decided they stay. Sill fetches the feed and the article pages, often from different hosts, so the two are separate questions (`sources/check_robots.py` writes `checked-robots.json`):
 
   | Source | Feed address | Article pages | What Sill would read |
   | --- | --- | --- | --- |
@@ -178,10 +180,10 @@ Of 125 candidates, 34 could not be used at all (no feed at the address, or the f
   | BEA | Disallowed | Allowed | The feed, and pages the rules allow |
   | arXiv API, two feeds | Disallowed | Allowed (abstract pages on the main site) | The abstract from the API feed |
 
-  For the other 55 feeds the rules allow the feed address and every sampled article address. Phase 3 should read `robots.txt` for every host and treat a disallowed article page as not retrievable directly.
+  For the other 55 feeds the rules allow the feed address and every sampled article address. The user decided that The Register is read from its feed only. As a general rule I propose that phase 3 read `robots.txt` for every host and treat a disallowed article page as not retrievable directly; that rule is my proposal and is not in the brief.
 - **Paid or metered, returning an excerpt:** MarketWatch, the New York Times, Fortune, Project Syndicate. These are the cases Wallhop exists for. `sources/check_wallhop.py` picked the newest article from each and stopped at Wallhop's `robots.txt` before sending any (`checked-wallhop.json`). The user has since decided that Sill uses Wallhop all the same; how often it works is still not measured (Not verified).
-- **Possibly the excluded "educational blogs":** Alpha Architect, the AWS machine learning blog. The line between an asset manager's research blog and an educational blog is the user's to draw.
-- **Company posts are included as primary sources** (DeepMind, Google Research, Microsoft Research, Meta Engineering, Hugging Face), labelled as the company's own account. The user may prefer them out.
+- **Possibly the excluded "educational blogs":** Alpha Architect, the AWS machine learning blog. The user drew the line: research published by asset managers and exchanges is research and opinion, so Alpha Architect comes in, and a vendor's teaching blog is an educational blog, so the AWS blog stays out. A second look for AQR, Two Sigma, MSCI and the CFA Institute is phase 3 work.
+- **Company posts are included as primary sources** (DeepMind, Google Research, Microsoft Research, Meta Engineering, Hugging Face), labelled as the company's own account. The user keeps them.
 
 Things the check showed that phase 3 has to handle: arXiv's RSS feeds are empty at weekends, though its API is not; one feed dates its items in the future; several feeds are all topics with no per-topic address; some "feeds" answer 200 with an HTML page; and 34 of 60 feeds carry the publisher's categories on their items, which the ranker can use.
 
@@ -243,7 +245,7 @@ Against the provisional tiers the service alone is about 20 MB of the 250 MB idl
 
 **What a hard limit does on this desktop.** The first version of the test filled a 64 MB scope until the kernel killed its one process. I ran it without telling the user first, and the user saw a system alert. The limit itself worked and touched nothing else, but the run showed two things that bear on the design. GNOME Settings Daemon (`gsd-housekeeping`) watches the user's systemd units and posts "an application was using a lot of memory and was forced to stop" for any that ends with an out-of-memory kill. And systemd logs the kill against the whole login session. So a hard `MemoryMax` on a Sill unit means that the one time it acts, the user gets a system notification about Sill, which the brief rules out for Sill's own behaviour.
 
-My proposal, for the user to decide: Sill's units carry no hard memory limit, or one set far above the tiers as protection against a runaway bug only. The guard is the behaviour that keeps Sill inside its tiers. The test no longer takes the kernel path by default.
+I proposed that Sill's units carry no hard memory limit, or one set far above the tiers as protection against a runaway bug only. The user decided on none. The guard is the behaviour that keeps Sill inside its tiers. The test no longer takes the kernel path by default.
 
 **The shelf's share.** An in-shell shelf has no process of its own, so its memory cannot be capped and a leak in it grows GNOME Shell. That is Agent B's measurement; the service's part is that `shelf.get` returns rows only, never an article body, and is bounded at eight rows.
 
@@ -264,7 +266,7 @@ Labels come from four rule-based layers, each overriding the one before, and non
 
 **Math labels reach past the settings list.** An article's label is the hardest skill it needs, and it needs values the user cannot tick in settings: differential equations, discrete mathematics, and probability beyond AP Statistics. Without the last, a paper on option pricing is labelled calculus and looks in reach when it is not. These labels are the service's own and are not in the contract. Whether the settings list gains entries is row 27 in `plan/DESIGN_REQUESTS.md`.
 
-**A first subject list for the economics and finance side**, for the user to add to and strike from. The design seeds the topics Macroeconomics, Finance and Quantitative finance. The brief now says economics, so the product says Economics wherever the package says Macroeconomics or Macro (row 31 in `plan/DESIGN_REQUESTS.md`). My source files keep `macro` as the area's internal id. The labelled data is phase 3 work.
+**A first subject list for the economics and finance side.** The user accepted it as the starting list, and it is now in the brief under Selection, where More and Less trim it. The design seeds the topics Macroeconomics, Finance and Quantitative finance. The brief now says economics, so the product says Economics wherever the package says Macroeconomics or Macro (row 31 in `plan/DESIGN_REQUESTS.md`). My source files keep `macro` as the area's internal id. The labelled data is phase 3 work.
 
 | Topic | Subjects the user named or implied | Next to them, not named by the user |
 | --- | --- | --- |
@@ -390,7 +392,7 @@ What the reader shows for each block is the renderer's question and, for wording
 *Counting from the last look.* The user decided that the count runs from when they last looked at the shelf, not from the last selection Sill wrote. The two differ when the computer is on and the user is away: four updates run, each replaces a selection nobody saw, and counted from the last one written the user would come back to a selection sized for four hours although a day of news has come out.
 
 - A look is what the design already defines: the pointer enters the shelf or it takes keyboard focus, which is when a row's dot clears. The shelf reports it with `shelf.mark_seen`, which names the selection that was showing. `shelf.commit` is not a look, because the shelf commits whenever the pointer and focus are elsewhere.
-- **The count runs from when the selection last looked at was chosen, not from the moment of the look.** This reading is mine and is listed for the user. Counted from the moment of the look, a glance five minutes before an update would size it for five minutes of news, and every Refresh would be three, because pressing it is a look. What the rule is after is the news the user has not yet been offered, and that is everything since the selection they last saw was drawn up.
+- **The count runs from when the selection last looked at was chosen, not from the moment of the look.** The user confirmed this reading and the brief now says it. Counted from the moment of the look, a glance five minutes before an update would size it for five minutes of news, and every Refresh would be three, because pressing it is a look. What the rule is after is the news the user has not yet been offered, and that is everything since the selection they last saw was drawn up.
 - So a second look at the same selection changes nothing, and a stray report from a shelf cannot shrink the next selection. Contract r9 says this.
 - A selection the user asked for, with Show it or with Refresh, is under their eyes when it appears, and by the design's rule no look is reported while the pointer stays. The service counts it as looked at: always for a Refresh, and for Show it through a flag on `shelf.commit` (Agent B's finding; contract r9). The dots are not touched, so they clear when the design says.
 - On a pinned-window shelf, "takes keyboard focus" must mean a click or the shortcut and not the window merely becoming active, because GNOME hands it focus for a moment when the last other window is minimized (Agent B's finding). What counts as a look when the pointer only crosses the shelf is with the design.
@@ -412,15 +414,14 @@ A longer gap, such as a night's sleep, brings more new stories and so a larger s
 
 The neighbour and the harder article are never the same article, and when no good candidate exists the slot goes back to an ordinary article. Neighbouring set to Off, or Less on a neighbour, removes that slot; Stretch reading off removes the other. Rows beyond five go to new stories, since new stories are what made the selection larger. The shelf needs only to know which slot a row fills, and `why.code` says so.
 
-*The Articles per update setting* no longer sets the number. Whether it goes or stays is row 21 in `plan/DESIGN_REQUESTS.md`. From the service side, `settings.updates.articles` is already an integer from 3 to 8. If the control stays as the most a selection may hold, the contract does not change and its default becomes eight. If it goes, the field is removed in a new contract revision. I suggest keeping it as the most: it bounds the height of the shelf and the calls an update can make, and at its default it changes nothing.
+*The Articles per update setting* no longer sets the number. The user decided that it stays as the most a selection may hold, with a default of eight (rows 21 and 32 in `plan/DESIGN_REQUESTS.md`). From the service side, `settings.updates.articles` is already an integer from 3 to 8. If the control stays as the most a selection may hold, the contract does not change and its default becomes eight. As the most, it bounds the height of the shelf and the calls an update can make, and at its default it changes nothing.
 
 ## Needed from the user
 
-Decided during the phase and now in the brief: Sill uses Wallhop automatically, as the brief already said; the size of a selection is counted from when the user last looked at the shelf; a Refresh soon after an update brings three; and no spare articles are written in advance for now.
+The user accepted the proposals in this report on 2026-11-15, and the brief now states them: the daily limit of forty, the excerpt-only cap, no hard memory limit, reset and export as service commands, the lines for the source list, the subject list, how Sill uses Wallhop, and how the size of a selection and of a Refresh is counted.
 
-1. Whether Sill may present itself as a browser to sources that refuse an honest client, or leave them out.
-2. Review of the starter list, which Sources gives by publisher, and of the subject list under question 1. For the list: where the line falls for educational blogs and company posts; whether research written by asset managers and exchanges counts as research or as an educational blog, since most readable quantitative finance is written there; and whether to keep the five feeds whose addresses `robots.txt` disallows (two are arXiv's API; for The Register, the article pages too).
-3. The daily limit (forty proposed; the design's default is sixteen), the excerpt-only cap, and a hard memory limit or none.
-4. One reading to confirm (question 9): "since I last looked" is counted from when the selection you last looked at was chosen, not from the moment of the look. Otherwise a glance just before an update would shrink it, and every Refresh would be three.
-5. The Wallhop measurement, if you want it before phase 3. My session was refused permission to send the four addresses and I did not look for another way. You can run it yourself: `python3 check_wallhop.py --send --despite-robots` in `service/spike/sources`. It sends the newest article address from MarketWatch, the New York Times, Fortune and Project Syndicate to Wallhop, one request each, and keeps no article text.
-6. An application id. `invalid.sill.Sill` is a placeholder.
+Still open:
+
+1. Whether probability and statistics stay at AP Statistics. They do until the user says otherwise, and continuous-time option pricing stays out of reach meanwhile.
+2. The Wallhop measurement, if you want it before phase 3. My session was refused permission to send the four addresses and I did not look for another way. You can run it yourself: `python3 check_wallhop.py --send --despite-robots` in `service/spike/sources`. It sends the newest article address from MarketWatch, the New York Times, Fortune and Project Syndicate to Wallhop, one request each, and keeps no article text.
+3. An application id. `invalid.sill.Sill` is a placeholder.
