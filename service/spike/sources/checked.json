@@ -1032,8 +1032,7 @@
    "kind": "news",
    "areas": [
     "tech",
-    "ai",
-    "quant"
+    "ai"
    ],
    "url": "https://www.quantamagazine.org/feed/",
    "feed_status": 200,
@@ -2004,12 +2003,11 @@
   },
   {
    "id": "bis-research",
-   "name": "BIS research",
+   "name": "BIS and FSI publications",
    "kind": "research",
    "areas": [
     "macro",
-    "finance",
-    "quant"
+    "finance"
    ],
    "url": "https://www.bis.org/doclist/bis_fsi_publs.rss",
    "feed_status": 200,
@@ -2809,8 +2807,7 @@
    "kind": "research",
    "areas": [
     "macro",
-    "finance",
-    "quant"
+    "finance"
    ],
    "url": "https://www.bis.org/doclist/wppubls.rss",
    "feed_status": 200,

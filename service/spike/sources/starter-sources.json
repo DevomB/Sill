@@ -421,8 +421,7 @@
    "label": "News",
    "areas": [
     "tech",
-    "ai",
-    "quant"
+    "ai"
    ],
    "feed": "https://www.quantamagazine.org/feed/",
    "default_level": 2,
@@ -430,7 +429,7 @@
    "direct_access": "mixed",
    "full_text_in_feed": false,
    "items_last_7_days": 5,
-   "note": "Long reads; fits the occasional longer slot."
+   "note": "Science and mathematics, not finance. Long reads; fits the occasional longer slot."
   },
   {
    "id": "404media",
@@ -777,13 +776,12 @@
   },
   {
    "id": "bis-research",
-   "name": "BIS research",
+   "name": "BIS and FSI publications",
    "kind": "research",
    "label": "Research",
    "areas": [
     "macro",
-    "finance",
-    "quant"
+    "finance"
    ],
    "feed": "https://www.bis.org/doclist/bis_fsi_publs.rss",
    "default_level": 3,
@@ -791,7 +789,7 @@
    "direct_access": "mixed",
    "full_text_in_feed": false,
    "items_last_7_days": 5,
-   "note": ""
+   "note": "Bulletins and papers, many on bank regulation. Repeats the working papers."
   },
   {
    "id": "bis-working-papers",
@@ -800,8 +798,7 @@
    "label": "Research",
    "areas": [
     "macro",
-    "finance",
-    "quant"
+    "finance"
    ],
    "feed": "https://www.bis.org/doclist/wppubls.rss",
    "default_level": 3,

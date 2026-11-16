@@ -133,7 +133,13 @@ A real request used 186 MB (Claude) and 162 MB (Codex). That is the CLI's memory
 | Research and opinion | 18 | 32 of 36 | 74 |
 | All proposed | 59 | 108 of 118 (92%) | 751 |
 
-By area, counting a feed once for each area it covers: macro 32 feeds, AI 20, finance 16, technology 16, quantitative finance 4. **Quantitative finance is thin.** The four are BIS working papers, BIS research, arXiv's q-fin listing and Quanta. Most practitioner writing on the subject sits on asset managers' teaching blogs, which the brief excludes, or behind paid journals.
+The publishers, with the number of feeds where there is more than one:
+
+- **News reporting, 18:** BBC News (2), NPR, The Guardian (4), CNBC (3), PBS News, DW, CBC News, Euronews, France 24, Axios, Ars Technica (2), TechCrunch (2), The Register, IEEE Spectrum (2), MIT Technology Review, Wired, Quanta Magazine, 404 Media.
+- **Primary sources, 12:** Federal Reserve Board (2), European Central Bank, Bank of England (2), Bank for International Settlements, US Bureau of Economic Analysis, Bank of Canada, NIST, Google DeepMind, Google Research, Microsoft Research, Meta Engineering, Hugging Face.
+- **Research and opinion, 17:** Federal Reserve Board's FEDS Notes, the New York Fed's Liberty Street Economics, San Francisco Fed, Atlanta Fed, the Bank of England's Bank Underground, The ECB Blog, BIS and FSI publications, BIS Working Papers, OECD Ecoscope, the Reserve Bank of Australia's Bulletin, NBER working papers, arXiv's quantitative finance listing, Apple Machine Learning Research, Berkeley AI Research, MIT News, The Conversation (2), Tax Foundation.
+
+By area, counting a feed once for each area it covers: macro 32 feeds, AI 20, finance 16, technology 16, quantitative finance 1. **Quantitative finance has one source**, arXiv's q-fin listing. Its items are research papers that assume calculus and more, above the level the brief gives for the user, and Sill would read only the abstract. I had counted four, and three of those labels were wrong, which the advisor found: Quanta is a science and mathematics magazine, and the two BIS feeds are macroeconomics and bank regulation. They are corrected in the list. Ten other candidates for the subject could not be used: the feeds of the CFA Institute, AQR and the New York Fed's Staff Reports did not parse, the BIS Quarterly Review and the US Office of Financial Research have no feed at the address tried, and arXiv's RSS listings, Two Sigma and MSCI returned no items. Alpha Architect is reachable and left out as an asset manager's teaching blog, which the brief may exclude. So the subject needs sources I did not find, or the user's leave to include a teaching blog.
 
 Of 124 candidates, 34 could not be used at all (no feed at the address, or the feed refused the request) and 31 were reachable but left out, each with its reason in the file. The ones the user may want to overrule:
 
@@ -378,7 +384,7 @@ The neighbour and the harder article are never the same article, and when no goo
 
    I recommend the second, and I would not make it automatic against the service's stated rule.
 2. Whether Sill may present itself as a browser to sources that refuse an honest client, or leave them out.
-3. Review of the starter list: where the line falls for educational blogs and company posts, and whether to keep the four feeds whose addresses `robots.txt` disallows (for The Register, the article pages too).
+3. Review of the starter list, which Sources gives by publisher: where the line falls for educational blogs and company posts, whether to keep the four feeds whose addresses `robots.txt` disallows (for The Register, the article pages too), and what to do about quantitative finance, which has one source and that one above the user's level.
 4. The daily limit (forty proposed; the design's default is sixteen), the excerpt-only cap, and a hard memory limit or none.
 5. The size of a selection: whether "since the last refresh" means since the last selection Sill wrote or since you last looked at the shelf. After a day away with the computer on, the first gives a selection sized for the last four hours and the second one sized for the day (question 9).
 6. Refresh: whether one pressed soon after an update should be three articles, and whether spares should be written ahead so that it is immediate, at twelve more calls a day. The approved design assumes spares and I propose none (question 2).

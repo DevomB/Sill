@@ -27,7 +27,7 @@ PROPOSED = {
     "theregister": ("News", 2, "none", ""), "ieee-spectrum": ("News", 2, "algebra", ""), "ieee-spectrum-ai": ("News", 2, "algebra", ""),
     "mit-tech-review": ("News", 2, "none", "Metered site; the feed carries most of the text."),
     "wired": ("News", 1, "none", "Metered site; sampled pages were complete."),
-    "quanta": ("News", 2, "algebra", "Long reads; fits the occasional longer slot."), "404media": ("News", 1, "none", ""),
+    "quanta": ("News", 2, "algebra", "Science and mathematics, not finance. Long reads; fits the occasional longer slot."), "404media": ("News", 1, "none", ""),
     # primary sources
     "fed-press": ("Primary source", 2, "algebra", ""), "fed-speeches": ("Primary source", 3, "algebra", "Speeches run long."),
     "ecb-press": ("Primary source", 2, "algebra", "Feed has no summaries; items run long."),
@@ -43,7 +43,7 @@ PROPOSED = {
     "fed-notes": ("Research", 3, "statistics", ""), "nyfed-liberty": ("Research", 2, "statistics", ""),
     "frbsf-all": ("Research", 2, "statistics", "Low volume."), "atlfed-macroblog": ("Research", 2, "statistics", "Low volume."),
     "bankunderground": ("Research", 3, "statistics", ""), "ecb-blog": ("Research", 2, "algebra", ""),
-    "bis-research": ("Research", 3, "statistics", ""), "bis-working-papers": ("Research", 3, "calculus", "Abstract pages; papers are PDFs."),
+    "bis-research": ("Research", 3, "statistics", "Bulletins and papers, many on bank regulation. Repeats the working papers."), "bis-working-papers": ("Research", 3, "calculus", "Abstract pages; papers are PDFs."),
     "oecd-ecoscope": ("Research", 2, "statistics", ""), "rba-bulletin": ("Research", 2, "statistics", "Quarterly."),
     "nber-new": ("Research", 3, "calculus", "Abstracts only; papers are not free to everyone."),
     "arxiv-qfin-atom": ("Research", 3, "calculus", "Abstract in the feed; full text is HTML or PDF on arXiv. Empty at weekends."),
