@@ -135,15 +135,15 @@ Summed PSS in decimal MB (the kernel's kB x 1.024 / 1000), as `joint.md` defines
 | | Cairo renderer, cold or warm | 10.7 to 11.3 | 47 |
 | Application | Reader open on the article with every block type, warm, five runs | 46.3 to 46.7 | 117 |
 | | The same, first run with an empty cache | 75.2 to 75.4 | 146 |
-| | Reader and library | 47.6 to 48.0 | 120 |
-| | Reader, library and settings | 47.6 to 48.1 | 120 |
+| | Reader and library | 47.0 to 48.0 | 120 |
+| | Reader, library and settings | 47.1 to 48.1 | 120 |
 
 What to know when reading it:
 
-- **A cold start is not a spike.** A GTK process that starts with no shader cache compiles its pipelines and keeps the memory for as long as it lives: about 47 MB more for the shelf window with Vulkan, about 70 MB more with GL, and about 29 MB more for the application. It happens on the first run and after a graphics driver or GTK update. A cache warmed by one program did not make another program's window warm: in two runs the GJS stand-in read 74.0 and 76.1 MB on a cache that held only the Rust window's pipelines, and 31.8 and 33.8 MB on its next start. Inside one warm process it did not come back: the library and settings, drawn for the first time, added 1.4 MB. A long-lived shelf process that started cold stays at 70 MB until it is restarted.
+- **A cold start is not a spike.** A GTK process that starts with no shader cache compiles its pipelines and keeps the memory for as long as it lives: about 47 MB more for the shelf window with Vulkan, about 70 MB more with GL, and about 29 MB more for the application. It happens on the first run and after a graphics driver or GTK update. A cache warmed by one program did not make another program's window warm: in two runs the GJS stand-in read 74.0 and 76.1 MB on a cache that held only the Rust window's pipelines, and 31.8 and 33.8 MB on its next start. Inside one warm process it did not come back: the library and settings, drawn for the first time, added 0.8 to 1.4 MB. A long-lived shelf process that started cold stays at 70 MB until it is restarted.
 - **Cairo avoids it.** It uses no GPU pipelines. For the shelf, a 380 px panel that changes a few times a day, I recommend it. The reader scrolls long text and should keep GTK's default.
 - **The earlier pinned-window figures were GJS standing in for Rust** (31.4 MB warm). The GJS runtime is about 9 MB of that.
-- **Each further window is cheap.** The library and settings together add about 1.4 MB to an application that already has the reader open.
+- **Each further window is cheap.** The library and settings together add 0.8 to 1.4 MB to an application that already has the reader open. The low end of the two ranges is Agent A's rerun, which read about half a megabyte under mine.
 
 Against the provisional tiers, taking the largest figure of each range, 3 MB for the in-shell shelf, and the service's 19.5 MB idle and 60.9 MB peak from `a-service.md`:
 
@@ -153,7 +153,7 @@ Against the provisional tiers, taking the largest figure of each range, 3 MB for
 | Reader, library and settings open, 400 MB | 70.6 | 90.8 | 165.6 |
 | Peak, 500 MB: the same during an update | 112.0 | 132.2 | 207.0 |
 
-The first two columns count the application with all three windows open, 48.1 MB. The cold application was measured with the reader alone, 75.4 MB, so the last column is that; the other two windows added 1.4 MB when warm.
+The first two columns count the application with all three windows open, 48.1 MB. The cold application was measured with the reader alone, 75.4 MB, so the last column is that; the other two windows added 0.8 to 1.4 MB when warm.
 
 A model CLI adds up to 185.8 MB while one request runs; it is reported apart, as `joint.md` says.
 
