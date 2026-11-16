@@ -1,6 +1,6 @@
 # Acceptance matrix
 
-What must be shown before Sill is called done. The requirements themselves are in `PRODUCT_BRIEF.md` and the approved design; this table names the evidence and does not repeat their values. All evidence is pending. Workers gather it phase by phase, the advisor records it and the gaps, and the user decides completion.
+What must be shown before Sill is called done. The requirements themselves are in `PRODUCT_BRIEF.md` and the approved design; this table names the evidence and does not repeat their values. Workers gather it phase by phase, the advisor records it and the gaps under "Evidence recorded", and the user decides completion. A row with nothing recorded is pending.
 
 | ID | Requirement | Phase | Evidence |
 | --- | --- | --- | --- |
@@ -41,3 +41,10 @@ What must be shown before Sill is called done. The requirements themselves are i
 | A35 | Without AI text, rows and reader show only the source's words in the source type styles, with nothing labeled AI | 4/5 | Rendering checks with both CLIs unavailable |
 
 A requirement not tested on the real desktop or with a real model stays unverified. Do not mark it done because the code compiles.
+
+## Evidence recorded
+
+| ID | Recorded | Still missing |
+| --- | --- | --- |
+| A01 | Phase 1, 2026-11-15. The route comparison on the brief's five criteria is in `report/phase-1/b-desktop.md` under Shelf routes, and both workers recommend the pinned GTK window. Layering, input and focus pass on both routes in a headless nested GNOME Shell 50.6: run by Agent B, rerun by Agent A at `629fea2`, and the advisor read the recorded results and screenshots. | The user's decision. Layering shown on the real desktop. |
+| A30 | Phase 1, 2026-11-15. Summed PSS in decimal MB on the setup named in `report/phase-1/joint.md` under Memory. Every sum is inside its provisional tier and the model CLIs are reported apart. Thirty enable and disable cycles on each route returned the same actor count each time. | Figures from the live shell, and memory held by the GPU. The tiers finalized by the user. The phase 5 and 6 measurements on the built product. |
