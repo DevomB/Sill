@@ -136,7 +136,7 @@ Summed PSS in decimal MB (the kernel's kB x 1.024 / 1000), as `joint.md` defines
 
 What to know when reading it:
 
-- **A cold start is not a spike.** A GTK process that starts with no shader cache compiles its pipelines and keeps about 47 MB more for as long as it lives. It happens on the first run, after a graphics driver or GTK update, and for each window the first time it is drawn: a cache warmed by one window did not make a different window warm (the GJS stand-in read 74.0 MB on a cache that held only the Rust window's pipelines, and 31.8 MB on its next start). A long-lived shelf process that started cold stays at 70 MB until it is restarted.
+- **A cold start is not a spike.** A GTK process that starts with no shader cache compiles its pipelines and keeps about 47 MB more for as long as it lives. It happens on the first run and after a graphics driver or GTK update. A cache warmed by one program did not make another program's window warm: the GJS stand-in read 74.0 MB on a cache that held only the Rust window's pipelines, and 31.8 MB on its next start. Inside one warm process it did not come back: the library and settings, drawn for the first time, added 1.4 MB. A long-lived shelf process that started cold stays at 70 MB until it is restarted.
 - **Cairo avoids it.** It uses no GPU pipelines. For the shelf, a 380 px panel that changes a few times a day, I recommend it. The reader scrolls long text and should keep GTK's default.
 - **The earlier pinned-window figures were GJS standing in for Rust** (31.4 MB warm). The GJS runtime is about 9 MB of that.
 - **Each further window is cheap.** The library and settings together add about 1.4 MB to an application that already has the reader open.
