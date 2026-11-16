@@ -17,7 +17,7 @@ Setup for every figure: Fedora 44, kernel 7.3.3, Python 3.14.10, SQLite 3.51.2, 
 | `cd sources && python3 check_sources.py` | Fetches every candidate feed and two pages each; rewrites `checked.json` |
 | `cd sources && python3 check_explainers.py` | Fetches the explainer indexes; rewrites `checked-explainers.json` |
 | `cd sources && python3 check_robots.py` | Reads `robots.txt` for each proposed feed's host and for the host of its first three article links; rewrites `checked-robots.json` |
-| `cd sources && python3 check_wallhop.py` | Lists the newest article address from each of the four metered sources and sends nothing. With `--send` it asks Wallhop for each, if Wallhop's `robots.txt` allows, and rewrites `checked-wallhop.json`. **Sends addresses to a third party**; ask the user before using `--send` |
+| `cd sources && python3 check_wallhop.py` | Lists the newest article address from each of the four metered sources and sends nothing. With `--send` it asks Wallhop for each, if Wallhop's `robots.txt` allows, and rewrites `checked-wallhop.json`. With `--send --despite-robots` it asks whatever `robots.txt` says; that form is the user's to run. **Sends addresses to a third party**; ask the user before using `--send` |
 | `cd sources && python3 build_starter.py` | Rebuilds `starter-sources.json` from `checked.json` |
 
 The service spike runs under the profile `dev-a` (`SILL_PROFILE`), so its runtime directory is `$XDG_RUNTIME_DIR/sill-dev-a` and its bus name ends in `.DevA`. Set `SILL_DATA_DIR` to keep its database out of `~/.local/share`.
@@ -133,6 +133,8 @@ The Codex scope peak is far below its PSS, probably because most of what Codex m
 ### Wallhop (`sources/check_wallhop.py --send`, 2026-11-15)
 
 No address was sent. Wallhop's `robots.txt` (150 bytes, status 200) has one group, for every client: it allows `/`, `/shortcut`, `/favicon.ico`, `/og.png` and `/sitemap.xml` exactly, and disallows everything else. So `/raw/<address>`, `/api/<address>` and `/<address>` are all disallowed, and the script stopped at each of the four addresses. Its home page offers those three forms. The plain requests the same run made returned 101 words (MarketWatch), 373 (the New York Times), 852 (Fortune) and 123 (Project Syndicate).
+
+The user then decided that Sill uses Wallhop as the brief says. `--send --despite-robots` was added for that. When Agent A ran it, the session's permission system refused the command as unauthorized access before it started, so still no address has been sent and `checked-wallhop.json` is the first run's.
 
 ### Behaviour at a memory limit (`memlimit.py`, default run)
 

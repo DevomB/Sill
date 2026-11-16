@@ -1,16 +1,26 @@
 """How often Wallhop returns more of a metered article than a plain request does. Phase 1 only.
 
 Usage: python3 check_wallhop.py           (lists the addresses it would send, and sends nothing)
-       python3 check_wallhop.py --send    (sends them, and rewrites checked-wallhop.json)
+       python3 check_wallhop.py --send    (sends each one Wallhop's robots.txt allows, and
+                                           rewrites checked-wallhop.json)
+       python3 check_wallhop.py --send --despite-robots
+                                          (sends them whatever robots.txt says; for the user to run)
 
 Wallhop is a third-party service at wallhop.io. Each address given to it leaves this machine, so
 the user allowed "a handful" for this measurement: one article from each of the four sources whose
 pages returned only an excerpt to a plain request, and never more than MAX_ADDRESSES in a run.
 
-For each address: a plain GET, then one GET of https://wallhop.io/raw/<address>, if Wallhop's
-robots.txt allows it. Both use the honest user agent from check_sources.py. Only facts are
-written: sizes, counts and times. The addresses are printed, for the phase record, and are not
-written to the file. No article text is kept.
+For each address: a plain GET, then one GET of https://wallhop.io/raw/<address>. Both use the
+honest user agent from check_sources.py. Only facts are written: sizes, counts and times. The
+addresses are printed, for the phase record, and are not written to the file. No article text is
+kept.
+
+Wallhop's robots.txt disallows these addresses to an automated client, so --send alone stops at
+each one and sends nothing, which is what the run of 2026-11-15 did. The user was told, and
+decided that day that Sill uses Wallhop as the brief says all the same (the phase record has the
+words). --despite-robots sends on that decision and writes what robots.txt said beside each
+result. Agent A's session was refused permission to run that form and did not look for another
+way, so it has been run by nobody. It is the user's to run.
 """
 from __future__ import annotations
 
@@ -54,7 +64,7 @@ def newest_address(feed_url: str) -> str | None:
     return None
 
 
-def measure(source: str, address: str) -> dict:
+def measure(source: str, address: str, despite_robots: bool = False) -> dict:
     status, raw, _ = fetch(address, PAGE_MAX)
     direct = {"status": status, **page_facts(raw)} if status == 200 else {"status": status, "words": 0, "paragraphs": 0}
     excerpt = paragraphs(raw)[:3] if status == 200 else []
@@ -63,9 +73,10 @@ def measure(source: str, address: str) -> dict:
     robots_status, allowed = may_fetch(target)
     hop: dict = {"robots_status": robots_status, "robots_allows": allowed}
     out["wallhop"] = hop
-    if not allowed:
+    if not allowed and not despite_robots:
         out["result"] = "not sent: Wallhop's robots.txt disallows it"
         return out
+    hop["sent_despite_robots"] = not allowed
     t0 = time.monotonic()
     status, raw, _ = fetch(target, PAGE_MAX)
     hop.update({"status": status, "seconds": round(time.monotonic() - t0, 1), "bytes": len(raw)})
@@ -88,10 +99,11 @@ def measure(source: str, address: str) -> dict:
 
 
 def main() -> int:
-    send = sys.argv[1:] == ["--send"]
-    if sys.argv[1:] and not send:
+    args = sys.argv[1:]
+    if args not in ([], ["--send"], ["--send", "--despite-robots"]):
         print(__doc__)
         return 2
+    send, despite_robots = "--send" in args, "--despite-robots" in args
     feeds = {f["id"]: f["url"] for f in json.loads((HERE / "candidates.json").read_text())["feeds"]}
     addresses = [(s, newest_address(feeds[s])) for s in SOURCES]
     addresses = [(s, a) for s, a in addresses if a][:MAX_ADDRESSES]
@@ -102,7 +114,7 @@ def main() -> int:
     check_sources.TIMEOUT = 45          # Wallhop fetches the page itself before it answers
     rows = []
     for source, address in addresses:
-        rows.append(measure(source, address))
+        rows.append(measure(source, address, despite_robots))
         time.sleep(2)                   # one at a time, unhurried
     doc = {"checked_at": date.today().isoformat(), "user_agent": check_sources.USER_AGENT,
            "service": SERVICE + "<address>", "addresses_sent": sum("status" in r["wallhop"] for r in rows),
