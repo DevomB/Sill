@@ -90,11 +90,11 @@ The CLI figures are the CLI's memory, not Sill's. Jobs run one at a time, so onl
 | `service/tests/` | A | Unit tests, and the contract tests that validate real responses against `contract/schema` |
 | `service/spike/` | A | Deleted once phase 2 has replaced what it shows |
 | `app/` | B | The Rust client and data types, with tests that replay `contract/vectors` |
-| `shelf/` | B | The extension that pins the shelf window, now that the user has chosen that route; the window itself is Rust and lives under `app/`. `shelf/dev` and `shelf/tests`, the nested-shell harness and the route suites, are kept |
+| `shelf/` | B | The extension that pins the shelf window, now that the user has chosen that route; the window itself is Rust, a second binary beside the application under `app/`, so both share one client. `shelf/dev` and `shelf/tests`, the nested-shell harness and the route suites, are kept. The in-shell spike's controller and model stay until the Rust window replaces the GJS stand-in in the suites |
 | `contract/` | A, after B's ack | Schemas, vectors, the checker |
 | `report/`, the phase record, root files | A, after B's ack | |
 
-All of `service/spike`, the two route spikes and the stand-ins under `shelf/` are throwaway. `contract/`, `shelf/dev` and `shelf/tests` are not.
+All of `service/spike`, the two route spikes and the stand-ins under `shelf/` are throwaway. `contract/`, `shelf/dev` and `shelf/tests` are not. One dependency delays the deletion: the pinned window's GJS stand-in imports `shelfController.js` and `shelfModel.js` from `shelf/route-inshell`, and the window route's suites run that stand-in. Those two files and the stand-in stay until the Rust shelf window takes its place in the suites, which is phase 5 work. The in-shell extension itself is no longer used.
 
 ## Needed from the user
 
