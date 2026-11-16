@@ -4,7 +4,7 @@ These are the user's confirmed requirements, each stated once. Changing one need
 
 ## Purpose
 
-Sill is a personal reading tool for the user's Fedora 44, GNOME Shell 50, Wayland desktop. It is for learning about macroeconomics, finance, quantitative finance, AI and technology. The user is new to finance and comfortable with probability and statistics up to AP Statistics, so explanations introduce unfamiliar concepts and assume no advanced mathematics. There are no paid news subscriptions.
+Sill is a personal reading tool for the user's Fedora 44, GNOME Shell 50, Wayland desktop. It is for learning about economics, finance, quantitative finance, AI and technology. The economics and finance side is meant broadly: macroeconomics, general finance, quantitative finance and the subjects next to them that the user has not named, which the workers propose for the user's review. The user is new to finance. Their mathematics covers calculus through Calculus 3, linear algebra, ordinary differential equations and discrete mathematics, and their probability and statistics go up to AP Statistics. Explanations introduce unfamiliar concepts and assume no mathematics beyond that. There are no paid news subscriptions.
 
 The user may later open-source Sill. Leave room for that, and for offline AI, sync and other desktops, but build none of them. That means: generation behind a replaceable adapter, desktop-specific code behind one boundary, no user- or machine-specific paths, and stable ids and timestamps in stored state.
 
