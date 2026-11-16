@@ -4,7 +4,7 @@ What must be shown before Sill is called done. The requirements themselves are i
 
 | ID | Requirement | Phase | Evidence |
 | --- | --- | --- | --- |
-| A01 | Shelf route chosen by the user from the phase-1 comparison; Rust reader, library and settings; Python service | 1 | Written comparison, the user's decision, and layering shown on the real desktop |
+| A01 | Shelf route chosen by the user from the phase-1 comparison; Rust reader, library and settings; Python service | 1/2 | Written comparison, the user's decision, and layering shown on the real desktop |
 | A02 | Approved shelf, tokens, type, Ink and Paper, left or right edge without mirroring, fonts and licenses | 4/5 | Visual comparison and packaged-asset review |
 | A03 | Above the wallpaper, below ordinary windows, primary monitor work area, all workspaces, not on the lock screen | 5 | Live GNOME stacking check, not only mock screenshots; lock and unlock check |
 | A04 | No focus stealing, notifications, sounds or badges, in every state | 5 | Lifecycle and live interaction checks |
@@ -49,5 +49,5 @@ A requirement not tested on the real desktop or with a real model stays unverifi
 
 | ID | Recorded | Still missing |
 | --- | --- | --- |
-| A01 | Phase 1, 2026-11-15. The route comparison on the brief's five criteria is in `report/phase-1/b-desktop.md` under Shelf routes, and both workers recommend the pinned GTK window. Layering, input and focus pass on both routes in a headless nested GNOME Shell 50.6: run by Agent B, rerun by Agent A at `629fea2`, and the advisor read the recorded results and screenshots, then reran the pinned-window suites at `ef6bd0d` with the same counts. The user chose the pinned GTK window on 2026-11-15. | Layering shown on the real desktop. |
+| A01 | Phase 1, 2026-11-15. The route comparison on the brief's five criteria is in `report/phase-1/b-desktop.md` under Shelf routes, and both workers recommend the pinned GTK window. Layering, input and focus pass on both routes in a headless nested GNOME Shell 50.6: run by Agent B, rerun by Agent A at `629fea2`, and the advisor read the recorded results and screenshots, then reran the pinned-window suites at `ef6bd0d` with the same counts. The user chose the pinned GTK window on 2026-11-15, and accepted phase 1 the same day with the demonstration on the real desktop still to come. | Layering shown on the real desktop. The user runs it after the phase 2 work, so it is part of the phase 2 gate. |
 | A30 | Phase 1, 2026-11-15. Summed PSS in decimal MB on the setup named in `report/phase-1/joint.md` under Memory. Every sum is inside its provisional tier and the model CLIs are reported apart. Thirty enable and disable cycles on each route returned the same actor count each time. | Figures from the live shell, and memory held by the GPU. The phase 5 and 6 measurements on the built product, from which the user finalizes the tiers. |

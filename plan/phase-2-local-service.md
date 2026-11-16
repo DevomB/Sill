@@ -8,7 +8,7 @@ Agent B: implement the Rust client and data types that the application and the s
 
 Together: integrate a real client/service flow early, reconcile schema/version errors, test unauthorized/malformed input and atomic updates, then cross-review fixes.
 
-Gate: durable cache/settings/state, authenticated local operations, consistent Rust/Python contract and passing integration checks, with the evidence this phase owes for the acceptance rows that name it (`plan/ACCEPTANCE.md`). The settings the service creates carry the brief's defaults. No model calls are needed for this phase's tests.
+Gate: durable cache/settings/state, authenticated local operations, consistent Rust/Python contract and passing integration checks, with the evidence this phase owes for the acceptance rows that name it (`plan/ACCEPTANCE.md`). The settings the service creates carry the brief's defaults. No model calls are needed for this phase's tests. Carried from phase 1 by the user's decision on 2026-11-15: layering shown on the real desktop. The user runs that demonstration after this phase's work, with the steps in `report/phase-1/b-desktop.md`, and the result is recorded before they decide whether to advance.
 
 Not in this phase: live model requests, shell code in the live session, sources and model processing.
 
