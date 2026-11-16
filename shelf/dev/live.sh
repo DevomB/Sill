@@ -133,7 +133,7 @@ case "${1:-}" in
         echo "The shell forgets the code itself at the next logout."
         ;;
     *)
-        sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+        sed -n '2,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
         exit 2
         ;;
 esac
