@@ -264,7 +264,7 @@ Labels come from four rule-based layers, each overriding the one before, and non
 
 **Math labels reach past the settings list.** An article's label is the hardest skill it needs, and it needs values the user cannot tick in settings: differential equations, discrete mathematics, and probability beyond AP Statistics. Without the last, a paper on option pricing is labelled calculus and looks in reach when it is not. These labels are the service's own and are not in the contract. Whether the settings list gains entries is row 27 in `plan/DESIGN_REQUESTS.md`.
 
-**A first subject list for the economics and finance side**, for the user to add to and strike from. The design seeds the topics Macroeconomics, Finance and Quantitative finance; the brief now says economics, and whether the topic is renamed is the design's question. The labelled data is phase 3 work.
+**A first subject list for the economics and finance side**, for the user to add to and strike from. The design seeds the topics Macroeconomics, Finance and Quantitative finance. The brief now says economics, so the product says Economics wherever the package says Macroeconomics or Macro (row 31 in `plan/DESIGN_REQUESTS.md`). My source files keep `macro` as the area's internal id. The labelled data is phase 3 work.
 
 | Topic | Subjects the user named or implied | Next to them, not named by the user |
 | --- | --- | --- |
