@@ -108,6 +108,16 @@ def is_type(value, name: str) -> bool:
     return isinstance(value, TYPES[name])
 
 
+def matches(pattern: str, value: str) -> bool:
+    """A schema pattern is an ECMAScript one: `$` is the end of the string.
+
+    Python's `$` also matches before a final line break, which would pass "shelf.get\\n".
+    """
+    if pattern.endswith("$") and not pattern.endswith("\\$"):
+        pattern = pattern[:-1] + "\\Z"
+    return re.search(pattern, value) is not None
+
+
 def errors(value, schema: dict, path: str = "$") -> list[str]:
     if "$ref" in schema:
         return errors(value, resolve(schema["$ref"]), path)
@@ -128,7 +138,7 @@ def errors(value, schema: dict, path: str = "$") -> list[str]:
     if isinstance(value, str):
         if len(value) > schema.get("maxLength", len(value)):
             out.append(f"{path}: longer than {schema['maxLength']}")
-        if "pattern" in schema and not re.search(schema["pattern"], value):
+        if "pattern" in schema and not matches(schema["pattern"], value):
             out.append(f"{path}: does not match {schema['pattern']}")
     if is_type(value, "number"):
         if value < schema.get("minimum", value) or value > schema.get("maximum", value):

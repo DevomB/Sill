@@ -1,11 +1,18 @@
 {
   "$id": "envelope.json",
   "$defs": {
+    "id": {
+      "anyOf": [
+        {"type": "null"},
+        {"type": "integer", "minimum": -9007199254740992, "maximum": 9007199254740992},
+        {"type": "string", "maxLength": 64}
+      ]
+    },
     "request": {
       "type": "object", "additionalProperties": false, "required": ["v", "method"],
       "properties": {
         "v": {"const": 1},
-        "id": {"type": ["integer", "string", "null"]},
+        "id": {"$ref": "envelope.json#/$defs/id"},
         "method": {"type": "string", "pattern": "^[a-z]+\\.[a-z_]+$"},
         "params": {"type": "object"}
       }
@@ -13,10 +20,10 @@
     "response": {
       "oneOf": [
         {"type": "object", "additionalProperties": false, "required": ["v", "id", "ok", "rev", "result"],
-         "properties": {"v": {"const": 1}, "id": {"type": ["integer", "string", "null"]}, "ok": {"const": true},
+         "properties": {"v": {"const": 1}, "id": {"$ref": "envelope.json#/$defs/id"}, "ok": {"const": true},
                         "rev": {"type": "integer", "minimum": 0}, "result": {"type": "object"}}},
         {"type": "object", "additionalProperties": false, "required": ["v", "id", "ok", "error"],
-         "properties": {"v": {"const": 1}, "id": {"type": ["integer", "string", "null"]}, "ok": {"const": false},
+         "properties": {"v": {"const": 1}, "id": {"$ref": "envelope.json#/$defs/id"}, "ok": {"const": false},
                         "error": {"$ref": "envelope.json#/$defs/error"}}}
       ]
     },

@@ -1,0 +1,117 @@
+"""The store: one SQLite file, one writer, and the revision counter every response carries."""
+
+from __future__ import annotations
+
+import fcntl
+import os
+import sqlite3
+from pathlib import Path
+
+from . import migrations
+from .errors import EXIT_RUNNING, EXIT_STORE, StartupError
+
+FILE = "sill.db"
+LOCK = "lock"
+MAX_TOPICS = 16   # what one event may carry
+
+
+class Store:
+    """Open with `Store(directory, now)`. Every call goes through `run`, which is one transaction."""
+
+    def __init__(self, directory: Path, now: str):
+        self._lock = _lock(directory)
+        try:
+            _private(directory / FILE)
+            self.db = sqlite3.connect(directory / FILE, isolation_level=None)
+        except (OSError, sqlite3.Error):
+            os.close(self._lock)
+            raise StartupError(EXIT_STORE, "refused: the store cannot be opened.")
+        try:
+            self.db.row_factory = sqlite3.Row
+            self.db.execute("pragma journal_mode = wal")
+            self.db.execute("pragma synchronous = normal")
+            self.db.execute("pragma foreign_keys = on")
+            self.db.execute("pragma cache_size = -2000")
+            migrations.migrate(self.db, now)
+        except migrations.StoreTooNew:
+            self.close()
+            raise StartupError(EXIT_STORE, "refused: the store was written by a later version of Sill.")
+        except sqlite3.Error:
+            self.close()
+            raise StartupError(EXIT_STORE, "refused: the store cannot be read.")
+        self._topics: list[str] | None = None
+
+    def close(self) -> None:
+        if self.db is not None:
+            self.db.close()
+            self.db = None
+        if self._lock is not None:
+            os.close(self._lock)
+            self._lock = None
+
+    def rev(self) -> int:
+        return self.db.execute("select value from meta where key = 'rev'").fetchone()[0]
+
+    def touch(self, *topics: str) -> None:
+        """Say that this transaction changed what these topics show."""
+        for topic in topics:
+            if topic not in self._topics:
+                self._topics.append(topic)
+
+    def run(self, work):
+        """Run `work()` in one transaction. Returns (its result, the revision, the event or None).
+
+        If `work` raises, nothing it did is stored and the revision does not move.
+        """
+        self._topics = []
+        self.db.execute("begin immediate")
+        try:
+            result = work()
+            if self._topics:
+                self.db.execute("update meta set value = value + 1 where key = 'rev'")
+            rev = self.rev()
+            self.db.execute("commit")
+        except BaseException:
+            self.db.execute("rollback")
+            self._topics = None
+            raise
+        topics, self._topics = self._topics, None
+        event = None
+        if topics:
+            if len(topics) > MAX_TOPICS:
+                # An article topic is the first to go when a change touches more than an event holds.
+                topics.sort(key=lambda topic: topic.startswith("article:"))
+                del topics[MAX_TOPICS:]
+            event = {"v": 1, "event": "changed", "rev": rev, "topics": topics}
+        return result, rev, event
+
+
+_OPEN = os.O_RDWR | os.O_CREAT | os.O_CLOEXEC | os.O_NOFOLLOW
+
+
+def _private(path: Path) -> None:
+    """Make `path` a file only the user can read, creating it if needed. A link is refused.
+
+    SQLite gives its journal files the mode of the database file, so this covers them too,
+    whatever umask the caller has.
+    """
+    fd = os.open(path, _OPEN, 0o600)
+    try:
+        os.fchmod(fd, 0o600)
+    finally:
+        os.close(fd)
+
+
+def _lock(directory: Path) -> int:
+    """Hold the data directory for this process. A second service on it would be a second writer."""
+    try:
+        fd = os.open(directory / LOCK, _OPEN, 0o600)
+    except OSError:
+        raise StartupError(EXIT_STORE, "refused: the data directory cannot be used.")
+    os.fchmod(fd, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        raise StartupError(EXIT_RUNNING, "refused: another Sill service is using this data directory.")
+    return fd
