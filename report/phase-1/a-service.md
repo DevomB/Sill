@@ -160,7 +160,7 @@ By area, counting a feed once for each area it covers: economics 33 feeds (the f
 
 **What would thicken the thin parts.** The user's line on practitioner research, in Needed from the user, because most readable quantitative finance is written by asset managers and exchanges. A second look for feed addresses: on this side eighteen candidates had no feed at the address I tried and six returned something that did not parse, and some of those publishers have a feed elsewhere. And the user's answer on probability.
 
-Of 124 candidates, 34 could not be used at all (no feed at the address, or the feed refused the request) and 31 were reachable but left out, each with its reason in the file. The ones the user may want to overrule:
+Of 125 candidates, 34 could not be used at all (no feed at the address, or the feed refused the request) and 31 were reachable but left out, each with its reason in the file. The ones the user may want to overrule:
 
 - **Refuse an honest client:** AP, Reuters, IMF, BLS, SEC, CBO, GAO, OpenAI, VoxEU, UK Parliament POST, Marketplace, ABC Australia. Several are among the best primary sources for this brief. What I could establish about each without pretending to be a browser:
   - *Reuters* disallows every automated client in its `robots.txt`. It stays out.
