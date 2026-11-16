@@ -6,4 +6,4 @@ Agent B: implement the local rules/explicit-feedback ranker, including the why-l
 
 Together: integrate real candidate -> selection -> extracted source -> cached enrichment behavior; retain attribution/uncertainty, the brief's math limits and source/AI separation. Verify Refresh from saved articles, recent-item exclusions, one catch-up, paused/idle behavior and concurrency. Cross-review and fix failures.
 
-Gate: deterministic fixtures for malformed sources/output, expired login, missing CLI, each fallback trigger, both CLIs unavailable, limits, timeouts and offline states; verified default sources; no invented bodies or links. Record live proof for each provider separately when its login is valid.
+Gate: deterministic fixtures for malformed sources/output, expired login, missing CLI, each fallback trigger, both CLIs unavailable, limits, timeouts and offline states; verified default sources; no invented bodies or links. Record live proof for each provider separately when its login is valid. The user judges on real articles whether Refresh needs spare articles written in advance.
