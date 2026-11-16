@@ -1,9 +1,11 @@
 //! The contract documents the application reads (contract/schema), and the
-//! contract's span rule. Unknown fields are ignored, so an additive change to
-//! the contract does not break this client.
+//! contract's span rule. A field this client does not know is ignored. A block
+//! type it does not know is kept as `Unknown` and a mark type it does not know
+//! is dropped. Any other coded field is an enum with no catch-all, so a value
+//! this client does not know refuses the document, as the contract requires.
 use std::ops::Range;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use unicode_segmentation::UnicodeSegmentation;
 
 pub type Span = (usize, usize);
@@ -19,6 +21,55 @@ pub struct Mark {
     pub kind: String,
     pub span: Span,
     pub href: Option<String>,
+}
+
+#[derive(Debug, Deserialize, PartialEq, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+pub enum Access {
+    Full,
+    Partial,
+    None,
+}
+
+#[derive(Debug, Deserialize, PartialEq, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+pub enum Prepared {
+    Ready,
+    Waiting,
+    None,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+pub enum State {
+    FirstLaunch,
+    FirstLaunchOffline,
+    Offline,
+    SummariesOff,
+    ProcessingLimit,
+    UpdateFailed,
+    Preparing,
+    NewSelectionReady,
+    NoNewArticles,
+    UpToDate,
+}
+
+#[derive(Debug, Deserialize, PartialEq, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+pub enum Notation {
+    Tex,
+    Mathml,
+    Text,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+pub enum Media {
+    Image,
+    Chart,
+    Video,
+    Audio,
+    Embed,
 }
 
 #[derive(Debug, Deserialize)]
@@ -60,11 +111,11 @@ pub enum Block {
         lines: Vec<String>,
     },
     Math {
-        notation: String,
+        notation: Notation,
         source: String,
     },
     Figure {
-        media: String,
+        media: Media,
         caption: Option<String>,
         alt: Option<String>,
     },
@@ -119,7 +170,7 @@ pub struct Deeper {
 pub struct Article {
     pub source: Source,
     pub headline_original: String,
-    pub access: String,
+    pub access: Access,
     pub body: Vec<Block>,
     pub deeper: Vec<Deeper>,
     pub ai: Option<Ai>,
@@ -134,7 +185,7 @@ pub struct RowState {
 pub struct Row {
     pub topic: String,
     pub source: Source,
-    pub prepared: String,
+    pub prepared: Prepared,
     pub headline_original: String,
     pub headline_rewritten: Option<String>,
     pub state: RowState,
@@ -147,7 +198,7 @@ pub struct Selection {
 
 #[derive(Debug, Deserialize)]
 pub struct Status {
-    pub state: String,
+    pub state: State,
 }
 
 #[derive(Debug, Deserialize)]
@@ -188,20 +239,38 @@ pub fn usable(text: &str, spans: &[Span]) -> Vec<Option<Range<usize>>> {
         .collect()
 }
 
+/// The golden vectors the service and the shelf clients are also held to.
 #[cfg(test)]
-mod tests {
-    //! The same golden vectors the service and the shelf clients are held to.
-    use super::*;
+pub(crate) mod testing {
+    use super::Span;
     use serde_json::Value;
 
-    fn vectors(name: &str) -> Value {
+    pub fn vectors(name: &str) -> Value {
         let path = format!("{}/../../contract/vectors/{name}.json", env!("CARGO_MANIFEST_DIR"));
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
     }
 
-    fn span(value: &Value) -> Span {
+    pub fn span(value: &Value) -> Span {
         (value[0].as_u64().unwrap() as usize, value[1].as_u64().unwrap() as usize)
     }
+
+    /// The first article the vectors hold, to change one thing in and decode again.
+    pub fn an_article() -> Value {
+        let exchanges = vectors("article");
+        let exchange = exchanges["exchanges"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["request"]["method"] == "article.get" && e["response"]["ok"] == true)
+            .unwrap();
+        exchange["response"]["result"].clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::testing::{an_article, span, vectors};
+    use super::*;
 
     #[test]
     fn every_offset_case_maps_to_the_expected_text() {
@@ -235,6 +304,27 @@ mod tests {
     fn a_block_type_this_client_does_not_know_decodes_as_unknown() {
         let block: Block = serde_json::from_str(r#"{"type": "hologram", "frames": [1, 2]}"#).unwrap();
         assert!(matches!(block, Block::Unknown));
+    }
+
+    // The schemas list every value and every field, so no vector can carry
+    // these two cases. The contract has each client test them itself.
+    #[test]
+    fn a_field_this_client_does_not_know_is_ignored() {
+        let mut article = an_article();
+        article["added_later"] = serde_json::json!({"anything": [1, 2]});
+        article["source"]["added_later"] = "x".into();
+        assert!(serde_json::from_value::<Article>(article).is_ok());
+    }
+
+    #[test]
+    fn a_coded_value_this_client_does_not_know_refuses_the_document() {
+        let mut article = an_article();
+        article["access"] = "members".into();
+        assert!(serde_json::from_value::<Article>(article).is_err());
+        let mut shelf = vectors("shelf")["exchanges"][0]["response"]["result"].clone();
+        assert!(serde_json::from_value::<Shelf>(shelf.clone()).is_ok());
+        shelf["status"]["state"] = "exploded".into();
+        assert!(serde_json::from_value::<Shelf>(shelf).is_err());
     }
 
     #[test]

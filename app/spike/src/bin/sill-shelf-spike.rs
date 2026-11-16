@@ -7,7 +7,7 @@
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use serde_json::json;
-use sill_app_spike::doc::Shelf;
+use sill_app_spike::doc::{Prepared, Shelf};
 use sill_app_spike::{log_event, service};
 
 const APP_ID: &str = "invalid.sill.Sill.Shelf.DevB";
@@ -87,12 +87,12 @@ fn main() -> glib::ExitCode {
                     row.set_visible(n < data.len());
                     let Some(item) = data.get(n) else { continue };
                     // AI text only when the service says it is ready; otherwise the source's headline.
-                    let written = item.headline_rewritten.as_deref().filter(|_| item.prepared == "ready");
+                    let written = item.headline_rewritten.as_deref().filter(|_| item.prepared == Prepared::Ready);
                     headline.set_label(written.unwrap_or(&item.headline_original));
                     let kept = if item.state.kept { " · Kept" } else { "" };
                     meta.set_label(&format!("{} · {}{kept}", item.topic, item.source.name));
                 }
-                footer.set_label(&format!("status: {}", shelf.status.state));
+                footer.set_label(&format!("status: {}", json!(shelf.status.state).as_str().unwrap_or_default()));
                 log_event("Shelf", json!({"ev": "shelf-shown", "state": shelf.status.state, "rows": data.len()}));
             });
         });

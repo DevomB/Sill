@@ -9,7 +9,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::{gio, glib};
 use serde_json::json;
-use sill_app_spike::doc::{Ai, Article, Block, Item, Mark, Note, Span};
+use sill_app_spike::doc::{Access, Ai, Article, Block, Item, Mark, Notation, Note, Span};
 use sill_app_spike::prose::{self, Prose};
 use sill_app_spike::{log_event, service};
 
@@ -175,10 +175,16 @@ impl Reader {
                     reader.render();
                 }
                 Err(failure) => {
-                    log_event("Reader", json!({"ev": "load-failed", "article": id, "code": failure.code, "ms": ms}));
+                    // The service's message is for the log. The window says what happened in its own words.
+                    log_event("Reader", json!({"ev": "load-failed", "article": id, "code": failure.code, "message": failure.message, "ms": ms}));
                     reader.article.replace(None);
                     // Stand-in wording. The design has the states for an expired article and a stopped service.
-                    reader.show_status("This article could not be opened", &format!("{}: {}", failure.code, failure.message));
+                    let said = match failure.code.as_str() {
+                        "not_found" => "It is no longer saved.",
+                        "transport" => "Sill's service is not running or did not answer.",
+                        _ => "Something went wrong while reading it.",
+                    };
+                    reader.show_status("This article could not be opened", said);
                 }
             }
         });
@@ -339,11 +345,12 @@ impl Reader {
                 .build()
                 .upcast(),
             // Plain-text notation is shown as it is. TeX and MathML are kept by the service and not drawn yet.
-            Block::Math { notation, source } if notation == "text" => text(source, "rd-text").upcast(),
+            Block::Math { notation: Notation::Text, source } => text(source, "rd-text").upcast(),
             Block::Math { .. } => stand_in("A formula is not shown.").upcast(),
             Block::Figure { media, caption, alt } => {
                 let figure = gtk::Box::builder().orientation(gtk::Orientation::Vertical).css_classes(["rd-block"]).build();
-                figure.append(&stand_in(&format!("Not shown: {media}.")));
+                let media = serde_json::json!(media);
+                figure.append(&stand_in(&format!("Not shown: {}.", media.as_str().unwrap_or("media"))));
                 for line in [caption, alt].into_iter().flatten() {
                     figure.append(&text(line, "rd-caption"));
                 }
@@ -440,8 +447,14 @@ impl Reader {
             row += 1;
         }
 
-        if article.access == "partial" {
-            grid.attach(&stand_in("The retrieved text ends here."), 0, row, 1, 1);
+        // Stand-in wording for an article Sill holds only part of.
+        let ends = match article.access {
+            Access::Full => None,
+            Access::Partial => Some("The retrieved text ends here."),
+            Access::None => Some("Only the publisher's excerpt is shown."),
+        };
+        if let Some(ends) = ends {
+            grid.attach(&stand_in(ends), 0, row, 1, 1);
             row += 1;
         }
         if !article.deeper.is_empty() {

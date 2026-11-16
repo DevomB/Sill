@@ -36,8 +36,25 @@ pub struct Built {
 /// its own, so no span can inject markup and a dropped span moves no other.
 /// `terms` is `(key, span, note text)`; pass none when Notes is off.
 pub fn build(text: &str, marks: &[Mark], terms: &[(&str, Span, &str)]) -> Built {
-    let marks: Vec<(&Mark, Range<usize>)> =
-        marks.iter().filter_map(|mark| Some((mark, doc::byte_range(text, mark.span)?))).collect();
+    // Marks of one type are held to the same rule as terms: read in order, and
+    // one that is out of range, cuts a cluster or overlaps one already kept is dropped.
+    let mut kinds: Vec<&str> = marks.iter().map(|mark| mark.kind.as_str()).collect();
+    kinds.sort_unstable();
+    kinds.dedup();
+    let mut kept: Vec<(&Mark, Range<usize>)> = Vec::new();
+    for kind in kinds {
+        let of_kind: Vec<&Mark> = marks.iter().filter(|mark| mark.kind == kind).collect();
+        let spans: Vec<Span> = of_kind.iter().map(|mark| mark.span).collect();
+        for (mark, range) in of_kind.into_iter().zip(doc::usable(text, &spans)) {
+            let Some(range) = range else { continue };
+            // An omitted mark stands for one U+FFFC. Laid over anything else it would hide the source's words.
+            if kind == "omitted" && &text[range.clone()] != "\u{FFFC}" {
+                continue;
+            }
+            kept.push((mark, range));
+        }
+    }
+    let marks = kept;
     let spans: Vec<Span> = terms.iter().map(|(_, span, _)| *span).collect();
     let terms: Vec<(&str, &str, Range<usize>)> = terms
         .iter()
@@ -57,7 +74,7 @@ pub fn build(text: &str, marks: &[Mark], terms: &[(&str, Span, &str)]) -> Built 
         let (from, to) = (piece[0], piece[1]);
         let inside = |r: &Range<usize>| r.start <= from && to <= r.end;
         let has = |kind: &str| marks.iter().any(|(mark, r)| mark.kind == kind && inside(r));
-        // An omitted mark covers one U+FFFC. Say what is missing instead of drawing the placeholder character.
+        // Say what is missing instead of drawing the placeholder character.
         let content = if has("omitted") { "[not shown]" } else { &text[from..to] };
         let term = terms.iter().find(|(_, _, r)| inside(r));
         let link = marks.iter().find(|(mark, r)| mark.kind == "link" && inside(r)).and_then(|(mark, _)| mark.href.as_deref());
@@ -266,8 +283,54 @@ impl Prose {
 mod tests {
     use super::*;
 
+    use crate::doc::testing::{span, vectors};
+
     fn mark(kind: &str, span: Span) -> Mark {
         Mark { kind: kind.into(), span, href: None }
+    }
+
+    #[test]
+    fn marks_and_terms_keep_exactly_the_spans_the_vectors_name() {
+        let cases = vectors("offsets");
+        for case in cases["bad_spans"].as_array().unwrap() {
+            let (name, text) = (case["name"].as_str().unwrap(), case["text"].as_str().unwrap());
+            let spans: Vec<Span> = case["spans"].as_array().unwrap().iter().map(span).collect();
+            let keep: Vec<Range<usize>> =
+                case["keep"].as_array().unwrap().iter().map(|s| doc::byte_range(text, span(s)).unwrap()).collect();
+
+            let keys: Vec<String> = (0..spans.len()).map(|n| format!("k{n}")).collect();
+            let terms: Vec<(&str, Span, &str)> = keys.iter().zip(&spans).map(|(key, span)| (key.as_str(), *span, "note")).collect();
+            let as_terms: Vec<Range<usize>> = build(text, &[], &terms).terms.into_iter().map(|term| term.bytes).collect();
+            assert_eq!(as_terms, keep, "{name}, as terms");
+
+            let marks: Vec<Mark> = spans.iter().map(|span| mark("em", *span)).collect();
+            let markup = build(text, &marks, &[]).markup;
+            let expected: String = {
+                let mut out = String::new();
+                let mut at = 0;
+                for range in &keep {
+                    out += &glib::markup_escape_text(&text[at..range.start]);
+                    out += &format!("<i>{}</i>", glib::markup_escape_text(&text[range.clone()]));
+                    at = range.end;
+                }
+                out + &glib::markup_escape_text(&text[at..])
+            };
+            assert_eq!(markup, expected, "{name}, as marks");
+        }
+    }
+
+    #[test]
+    fn an_omitted_mark_over_ordinary_text_is_dropped() {
+        let text = "seen \u{FFFC} and kept";
+        let built = build(text, &[mark("omitted", (5, 6)), mark("omitted", (11, 15))], &[]);
+        assert_eq!(built.markup, "seen [not shown] and kept");
+    }
+
+    #[test]
+    fn of_two_overlapping_links_only_the_first_is_drawn() {
+        let link = |span, href: &str| Mark { kind: "link".into(), span, href: Some(href.into()) };
+        let built = build("one two three", &[link((0, 7), "https://a.example/"), link((4, 13), "https://b.example/")], &[]);
+        assert_eq!(built.markup, "<a href=\"https://a.example/\">one two</a> three");
     }
 
     #[test]

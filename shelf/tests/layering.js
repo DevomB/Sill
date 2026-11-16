@@ -145,6 +145,48 @@ order = paintOrder();
 check('the shelf is back in place after the overview closes',
     global.window_group.visible && order.includes(name), order);
 
+// --- A maximized and a fullscreen window ---
+// Either covers the whole shelf. The shelf must stay underneath, take no click,
+// and come back when the window returns to its size.
+const onShelf = () => pick(...row1) === (ROUTE === 'inshell' ? 'shelf-plate' : name);
+const coversShelf = () => {
+    const r = cover.get_frame_rect();
+    return r.x <= rect.x && r.y <= rect.y && r.x + r.width >= rect.x + rect.w && r.y + r.height >= rect.y + rect.h;
+};
+cover.unminimize();
+cover.move_frame(true, rect.x - 116, rect.y + 244);
+cover.activate(global.get_current_time());
+await sleep(500);
+observations.coveringStates = {};
+for (const [state, enter, leave] of [
+    ['maximized', () => cover.maximize(), () => cover.unmaximize()],
+    ['fullscreen', () => cover.make_fullscreen(), () => cover.unmake_fullscreen()],
+]) {
+    enter();
+    await sleep(900);
+    order = paintOrder();
+    seen = await during(ROUTE, () => click(...row1));
+    observations.coveringStates[state] = {frame: describeWindow(cover).rect, order, click: seen};
+    check(`a ${state} window covers the whole shelf and the shelf stays below it`,
+        coversShelf() && order.indexOf('window:Cover') > order.indexOf(name), observations.coveringStates[state]);
+    check(`a click over the shelf goes to the ${state} window and not the shelf`,
+        seen.includes('Cover:click') && !seen.some(s => s.startsWith('shelf:row-clicked')), seen);
+    await screenshot(`${out}-07-${state}-window.png`);
+    if (state === 'maximized') {
+        // The shortcut uncovers the shelf under a maximized window as it does under any other.
+        await key(Clutter.KEY_r, [Clutter.KEY_Super_L, Clutter.KEY_Shift_L]);
+        await sleep(600);
+        check('Super+Shift+R minimizes a maximized window and gives the shelf the keyboard',
+            cover.minimized && shelfHasKeyboard(ROUTE) && onShelf(), {minimized: cover.minimized});
+        cover.unminimize();
+        cover.activate(global.get_current_time());
+        await sleep(500);
+    }
+    leave();
+    await sleep(900);
+    check(`the shelf is uncovered again once the window is no longer ${state}`, !coversShelf() && onShelf(), pick(...row1));
+}
+
 // --- Wallpaper change ---
 const bg = new Gio.Settings({schema_id: 'org.gnome.desktop.background'});
 const current = bg.get_string('picture-uri-dark') || bg.get_string('picture-uri');

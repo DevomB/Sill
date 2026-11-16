@@ -313,6 +313,16 @@ if (ROUTE === 'inshell') {
 }
 await screenshot(`${out}-service-04-markup-as-text.png`);
 
+// A field the shelf does not know is ignored and the rest is drawn (contract, Changing the contract).
+reply = () => envelope(mutate(d => {
+    d.added_later = {anything: [1, 2]};
+    d.selection.rows[0].added_later = 'x';
+    d.selection.rows[0].headline_rewritten = 'Drawn beside a field from a later revision';
+}));
+shown = await next('shelf-shown', announce, 'the document with fields from a later revision');
+check('a field the shelf does not know is ignored and the document is drawn',
+    shown.first === 'Drawn beside a field from a later revision' && shown.rows === 5, shown);
+
 // A selection holds three to eight articles (the brief). Both ends are drawn in full.
 for (const size of [3, 8]) {
     reply = () => envelope(mutate(d => {

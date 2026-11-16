@@ -17,7 +17,7 @@ mkdir -p "${OUT}"
 rm -f "${OUT}"/*
 
 cargo build --release --quiet --manifest-path "${SPIKE}/Cargo.toml"
-export SILL_APP_BIN="${SPIKE}/target/release/sill-app-spike" SILL_NESTED_A11Y=1
+export SILL_APP_BIN="${CARGO_TARGET_DIR:-${SPIKE}/target}/release/sill-app-spike" SILL_NESTED_A11Y=1
 
 "${DEV}/nested.sh" stop >/dev/null 2>&1 || true
 STARTED="$(date +%s)"
