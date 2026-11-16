@@ -10,11 +10,11 @@ Status on 2026-11-15: in progress. The phase is not ready for the gate; the tabl
 | --- | --- | --- |
 | The user's architecture decision | Not yet asked. The route comparison is Agent B's and is still being written | `b-desktop.md` |
 | Layering demonstrated on the real desktop | Shown in a headless nested GNOME Shell for two routes (Agent B's tests, rerun by Agent A with the same results). Not yet shown in the live session, which needs the user's go-ahead | `shelf/tests` |
-| A stable first contract | Revision r7, acked by Agent B. r5 added vectors only (one for every status state, and which untrusted spans a client keeps). r6 and r7 add, in the README only, what a client does with a value it does not know and when a new mark type is additive; Agent B agreed each text before it landed. Both shelf routes read and commit selections through it, and the Rust spike's tests decode the vectors | `contract/` |
+| A stable first contract | Revision r8, acked by Agent B. r5 added vectors only (one for every status state, and which untrusted spans a client keeps). r6 to r8 add, in the README only, what a client does with a field or value it does not know and when a new mark type is additive; Agent B agreed each text before it landed. Both shelf routes read and commit selections through it, and the Rust spike's tests decode the vectors | `contract/` |
 | A proposed answer to each open question | 1, 2, 3, 7, 10, 13, 14 drafted by Agent A; 2, 3 and 7 now rest on four live attempts, and 2 is redone for three to eight articles. 6, 8 and 9 agreed by both; 9 is revised for the user's decision that Sill chooses the size, and carries one case for the user. 4, 5 and the client side of 11 and 12 are Agent B's and are tested but not yet written up | Below |
 | Agreed phase-2 ownership | Agreed, with Agent B's correction applied | Below |
 | Memory against the provisional tiers | Service measured. Both shelf routes and a Rust reader, library and settings measured in the nested shell by Agent B. Each model CLI measured on one live request. Every sum is inside its tier | Below |
-| Cross-review | Agent B reviewed the contract. Agent A reviewed Agent B's shelf work at `c4e9cc1`: of twelve findings, seven are fixed in `93a6976`, two are accepted for the comparison, one is a design case now with the advisor, and two are open (accessibility in the nested shell, the memory table). Agent A reran the suites at `93a6976` and reviewed the client code; Agent B applied those six findings and closed the two open ones in `3381e4a`. Agent A read the Rust spike at `3381e4a` and ran its tests in a separate build (6 pass); findings sent to Agent B. Agent A's rerun of the shelf and application suites at `3381e4a` is waiting for the nested shell | Phase record |
+| Cross-review | Agent B reviewed the contract. Agent A reviewed Agent B's shelf work at `c4e9cc1`: of twelve findings, seven are fixed in `93a6976`, two are accepted for the comparison, one is a design case now with the advisor, and two are open (accessibility in the nested shell, the memory table). Agent A reran the suites at `93a6976` and reviewed the client code; Agent B applied those six findings and closed the two open ones in `3381e4a`. Agent A read the Rust spike at `3381e4a` and ran its tests in a separate build (6 pass); Agent B accepted all seven findings and is applying them. Agent A's rerun of the shelf and application suites waits for Agent B's next commit | Phase record |
 
 ## Decisions between the workers
 
@@ -38,14 +38,14 @@ What to know when reading it:
 - PSS leaves out GPU memory, which matters for a GTK window and for the shell.
 - An in-shell figure is a small difference between two large readings, so it carries the noise of the whole shell.
 - Every shell figure so far comes from a headless nested shell, not the user's session.
-- A GTK window that starts with an empty shader cache keeps the larger figure for the life of its process. It is not a start-up spike. A cache warmed by one program does not make another program's window warm.
+- A GTK window that starts with an empty shader cache keeps the larger figure for the life of its process. It is not a start-up spike. A cache warmed by one program does not make another program's window warm: the GJS stand-in read 74.0 on a cache that held only the Rust window's pipelines, and 31.8 on its next start.
 
 | Process | State | PSS | Source |
 | --- | --- | --- | --- |
 | Service | Idle | 19.5 | `a-service.md` |
 | Service | Fetching and parsing 124 feeds and 175 pages | 60.9 peak | `a-service.md` |
 | Shelf, in-shell | Placeholder content | Below the noise of whole-shell readings, about 3 MB | Agent B |
-| Shelf, pinned GTK window, Rust | Rows read from the replay service | 23.0 to 23.2 warm with GTK's default renderer (Vulkan); 11.1 to 11.3 with Cairo; 37.8 to 37.9 with GL. Started with an empty shader cache: 70.4 (Vulkan) and 107.8 (GL), the same 45 seconds later | Agent B |
+| Shelf, pinned GTK window, Rust | Rows read from the replay service | Over two runs: 21.2 to 23.2 warm with GTK's default renderer (Vulkan); 10.7 to 11.3 with Cairo; 37.6 to 37.9 with GL. Started with an empty shader cache: 70.3 to 70.6 (Vulkan) and 107.6 to 107.8 (GL), the same 45 seconds later | Agent B |
 | Application, reader open | The article with every block type | 46.3 to 46.4 warm; 75.2 on a first run with an empty cache | Agent B |
 | Application, reader with library and settings | Warm | 47.6 to 47.8 | Agent B |
 | Claude CLI | One live request, 6.0 s | 185.8 peak (252 peak RSS). Its status command alone: 140 peak RSS | `a-service.md` |
@@ -55,9 +55,9 @@ Against the provisional tiers, with the service's 19.5 idle and 60.9 peak:
 
 | Tier | In-shell shelf | Pinned window, warm | Pinned window and reader both started cold |
 | --- | --- | --- | --- |
-| Idle, 250 (aiming for 150) | 22.5 | 42.7 | 89.9 |
-| Reader or settings open, 400 | 68.9 | 89.1 | 165.1 |
-| Peak during an update, 500 | 110.3 | 130.5 | 206.5 |
+| Idle, 250 (aiming for 150) | 22.5 | 42.7 | 90.1 |
+| Reader or settings open, 400 | 68.9 | 89.1 | 165.3 |
+| Peak during an update, 500 | 110.3 | 130.5 | 206.7 |
 
 The peak row is the reader-open row with the service fetching. The Rust figures are Agent B's from `3381e4a`; Agent A has not rerun them yet.
 

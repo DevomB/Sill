@@ -1,6 +1,6 @@
 # Service contract
 
-Revision r7: the r1 draft with the amendments from Agent B's review (r2) and the advisor's read against the brief (r3) applied, the `service.hello` documents added (r4), a vector for every status state and the rule for which untrusted spans a client keeps (r5), what a client does with a value it does not know (r6, this file only), and when a new mark type is additive (r7, this file only). The phase record in `plan/phase-1-foundation.md` names the agreed revision.
+Revision r8: the r1 draft with the amendments from Agent B's review (r2) and the advisor's read against the brief (r3) applied, the `service.hello` documents added (r4), a vector for every status state and the rule for which untrusted spans a client keeps (r5), what a client does with a value it does not know (r6, this file only), when a new mark type is additive (r7, this file only), and that a new optional field is additive (r8, this file only). The phase record in `plan/phase-1-foundation.md` names the agreed revision.
 
 The contract is a set of JSON documents and the rules for exchanging them. The transport is a thin envelope around them, so the Rust application and a shelf written in any language run the same vectors. Requirements are in `PRODUCT_BRIEF.md` and the approved design; this file says how the service exposes them and does not restate them.
 
@@ -115,10 +115,11 @@ With a token the window opens focused and on top whether or not the application 
 
 A change to a schema, a method or the transport needs the other worker's acknowledgment before it lands. An additive change keeps version 1. A change that an existing client would misread raises the version, and the service answers an old client with `unsupported_version`.
 
-Three kinds of new value are additive, because every client handles one it does not know in a stated way:
+Four kinds of addition keep version 1, because every client handles one it does not know in a stated way:
 
+- **An optional field.** A client reads the fields it knows and ignores any other.
 - **An error code.** A client treats a code it does not know as `internal`.
 - **A block type.** A client draws a block of a type it does not know as an `omitted` block.
 - **A mark type.** A client drops a mark of a type it does not know and keeps the text. So a new mark type is additive only when the text means the same without it. One that changes the meaning, such as struck-through text, raises the version.
 
-Any other new value of a coded field, such as a status state, raises the version, and a client refuses a document that carries one. The schemas list every value, so no vector can carry an unknown one; each client tests these cases itself.
+Any other new value of a coded field, such as a status state, raises the version, and a client refuses a document that carries one. The schemas list every field and value, so no vector can carry an unknown one; each client tests these cases itself.
