@@ -1,0 +1,17 @@
+# What the application and the shelf window share: the contract's documents,
+# its span rule, its envelope and the calls to the service. It draws nothing,
+# so its tests need no display.
+[package]
+name = "sill-client"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The session bus and the GLib main context the calls run on.
+gio = "0.22"
+# The contract's JSON documents.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Grapheme-cluster boundaries (UAX #29), for the contract's span rule.
+unicode-segmentation = "1"

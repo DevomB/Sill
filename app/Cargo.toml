@@ -1,0 +1,11 @@
+# The Rust side of Sill. The phase 1 spike in spike/ keeps its own manifest,
+# lockfile and target directory until the application replaces it.
+[workspace]
+resolver = "3"
+members = ["client"]
+exclude = ["spike"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+publish = false
