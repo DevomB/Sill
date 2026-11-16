@@ -952,6 +952,15 @@
    "url": "https://export.arxiv.org/api/query?search_query=cat:q-fin.*&sortBy=submittedDate&sortOrder=descending&max_results=20"
   },
   {
+   "id": "arxiv-econ-atom",
+   "name": "arXiv, economics",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://export.arxiv.org/api/query?search_query=cat:econ.*&sortBy=submittedDate&sortOrder=descending&max_results=20"
+  },
+  {
    "id": "arxiv-stat-ml-atom",
    "name": "arXiv, machine learning",
    "kind": "research",

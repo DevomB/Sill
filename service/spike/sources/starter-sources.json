@@ -872,7 +872,23 @@
    "direct_access": "none",
    "full_text_in_feed": false,
    "items_last_7_days": 20,
-   "note": "Abstract in the feed; full text is HTML or PDF on arXiv. Empty at weekends."
+   "note": "Abstract in the feed; full text is HTML or PDF on arXiv. Each item carries arXiv's own category."
+  },
+  {
+   "id": "arxiv-econ-atom",
+   "name": "arXiv, economics",
+   "kind": "research",
+   "label": "Research",
+   "areas": [
+    "macro"
+   ],
+   "feed": "https://export.arxiv.org/api/query?search_query=cat:econ.*&sortBy=submittedDate&sortOrder=descending&max_results=20",
+   "default_level": 3,
+   "default_math": "calculus",
+   "direct_access": "none",
+   "full_text_in_feed": false,
+   "items_last_7_days": 20,
+   "note": "Economics broadly: theory, econometrics, game theory. Abstract in the feed. Each item carries arXiv's own category."
   },
   {
    "id": "apple-ml",

@@ -587,6 +587,17 @@
    "pages_allowed": 3
   },
   {
+   "id": "arxiv-econ-atom",
+   "feed_host": "export.arxiv.org",
+   "robots_status": 200,
+   "allowed_feed": false,
+   "allowed_root": false,
+   "pages_host": "arxiv.org",
+   "pages_robots_status": 200,
+   "pages_checked": 3,
+   "pages_allowed": 3
+  },
+  {
    "id": "apple-ml",
    "feed_host": "machinelearning.apple.com",
    "robots_status": 200,

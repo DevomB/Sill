@@ -15,7 +15,8 @@
    "samples": 983,
    "vmhwm_rss_mb": 77.0,
    "cgroup_memory_peak_mb": 64.704512
-  }
+  },
+  "note": "These totals are the run of 124 feeds. arxiv-econ-atom was checked on its own afterwards, on 2026-11-15, when the user widened the subject, and is not counted in them."
  },
  "feeds": [
   {
@@ -3074,6 +3075,45 @@
    "direct_access": "none",
    "result": "ok",
    "seconds": 0.2
+  },
+  {
+   "id": "arxiv-econ-atom",
+   "name": "arXiv, economics",
+   "kind": "research",
+   "areas": [
+    "macro"
+   ],
+   "url": "https://export.arxiv.org/api/query?search_query=cat:econ.*&sortBy=submittedDate&sortOrder=descending&max_results=20",
+   "feed_status": 200,
+   "feed_bytes": 42557,
+   "items": 20,
+   "dated_items": 20,
+   "newest_age_hours": 79.3,
+   "items_last_7_days": 20,
+   "items_with_categories": 20,
+   "median_summary_words": 181,
+   "median_feed_content_words": 0,
+   "pages": [
+    {
+     "words": 72,
+     "paragraphs": 3,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "none"
+    },
+    {
+     "words": 72,
+     "paragraphs": 3,
+     "declared_free": null,
+     "status": 200,
+     "is_pdf": false,
+     "access": "none"
+    }
+   ],
+   "direct_access": "none",
+   "result": "ok",
+   "seconds": 0.5
   },
   {
    "id": "arxiv-stat-ml-atom",

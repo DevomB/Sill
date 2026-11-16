@@ -9,7 +9,7 @@ Setup for every figure: Fedora 44, kernel 7.3.3, Python 3.14.10, SQLite 3.51.2, 
 1. **The service is one Python process on the standard library plus the installed PyGObject.** It needs no package from PyPI. Idle it is 13 to 20 MB PSS, and a fetch-and-parse pass over 124 feeds and 175 pages peaked at 61 MB, so it uses about a tenth of the idle tier and an eighth of the peak tier.
 2. **The transport is the session D-Bus, carrying JSON documents in a thin envelope.** Memory and latency do not separate the three options I measured; D-Bus wins on what the clients need. The envelope is transport-neutral, so loopback HTTP or a Unix socket can be added for another desktop without changing a document.
 3. **One model call per article, 40 calls a day by default instead of 16.** An update writes three to eight articles, usually five, so four updates cost about twenty calls on a usual day and 32 on the heaviest.
-4. **A starter list of 59 feeds from 47 publishers**, every one reachable by a client that says honestly what it is. For 92% of sampled pages a plain request returned the full text.
+4. **A starter list of 60 feeds from 48 publishers**, every one reachable by a client that says honestly what it is. For 90% of sampled pages a plain request returned the full text. The economics and finance side has 35 of the feeds; inside it, quantitative finance and company-level finance are thin.
 5. **Sill's own units carry no hard memory limit.** The service watches its own memory and sheds work. A kernel kill at a hard limit shows the user a system alert, which the one unannounced test run in this phase demonstrated.
 
 ## Not verified, and why
@@ -130,16 +130,35 @@ A real request used 186 MB (Claude) and 162 MB (Codex). That is the CLI's memory
 | --- | --- | --- | --- |
 | News reporting | 27 | 49 of 54 | 604 |
 | Primary sources | 14 | 27 of 28 | 73 |
-| Research and opinion | 18 | 32 of 36 | 74 |
-| All proposed | 59 | 108 of 118 (92%) | 751 |
+| Research and opinion | 19 | 32 of 38 | 94 |
+| All proposed | 60 | 108 of 120 (90%) | 771 |
 
 The publishers, with the number of feeds where there is more than one:
 
 - **News reporting, 18:** BBC News (2), NPR, The Guardian (4), CNBC (3), PBS News, DW, CBC News, Euronews, France 24, Axios, Ars Technica (2), TechCrunch (2), The Register, IEEE Spectrum (2), MIT Technology Review, Wired, Quanta Magazine, 404 Media.
 - **Primary sources, 12:** Federal Reserve Board (2), European Central Bank, Bank of England (2), Bank for International Settlements, US Bureau of Economic Analysis, Bank of Canada, NIST, Google DeepMind, Google Research, Microsoft Research, Meta Engineering, Hugging Face.
-- **Research and opinion, 17:** Federal Reserve Board's FEDS Notes, the New York Fed's Liberty Street Economics, San Francisco Fed, Atlanta Fed, the Bank of England's Bank Underground, The ECB Blog, BIS and FSI publications, BIS Working Papers, OECD Ecoscope, the Reserve Bank of Australia's Bulletin, NBER working papers, arXiv's quantitative finance listing, Apple Machine Learning Research, Berkeley AI Research, MIT News, The Conversation (2), Tax Foundation.
+- **Research and opinion, 18:** Federal Reserve Board's FEDS Notes, the New York Fed's Liberty Street Economics, San Francisco Fed, Atlanta Fed, the Bank of England's Bank Underground, The ECB Blog, BIS and FSI publications, BIS Working Papers, OECD Ecoscope, the Reserve Bank of Australia's Bulletin, NBER working papers, arXiv's quantitative finance listing, arXiv's economics listing, Apple Machine Learning Research, Berkeley AI Research, MIT News, The Conversation (2), Tax Foundation.
 
-By area, counting a feed once for each area it covers: macro 32 feeds, AI 20, finance 16, technology 16, quantitative finance 1. **Quantitative finance has one source**, arXiv's q-fin listing. Its items are research papers that assume calculus and more, above the level the brief gives for the user, and Sill would read only the abstract. I had counted four, and three of those labels were wrong, which the advisor found: Quanta is a science and mathematics magazine, and the two BIS feeds are macroeconomics and bank regulation. They are corrected in the list. Ten other candidates for the subject could not be used: the feeds of the CFA Institute, AQR and the New York Fed's Staff Reports did not parse, the BIS Quarterly Review and the US Office of Financial Research have no feed at the address tried, and arXiv's RSS listings, Two Sigma and MSCI returned no items. Alpha Architect is reachable and left out as an asset manager's teaching blog, which the brief may exclude. So the subject needs sources I did not find, or the user's leave to include a teaching blog.
+By area, counting a feed once for each area it covers: economics 33 feeds (the files still call the area `macro`), AI 20, finance 16, technology 16, and one feed given to quantitative finance alone.
+
+**The economics and finance side as a whole.** The user means it as one family: economics, general finance, quantitative finance and what lies next to them. It has 35 of the 60 feeds: 12 news, 8 primary, 15 research and opinion.
+
+| Part | What covers it | Thin or missing |
+| --- | --- | --- |
+| Macroeconomics and policy | The best-covered part. Four central banks, the BIS and the BEA in their own words, eleven general news feeds, and the research of the Fed and three of its regional banks, the Bank of England, the ECB, the BIS, the OECD, the Reserve Bank of Australia and NBER | Labour and budget figures at the source: BLS, CBO and GAO refuse an honest client, and so does the IMF |
+| General finance: markets, banks, companies | Seven general business news feeds, the BIS's speeches, and central-bank research on banks and markets | No market regulator: the SEC refuses an honest client and the CFTC's pages return excerpts. Nothing on companies, investing or corporate finance. Market reporting in depth is paid: MarketWatch, the New York Times and Fortune return excerpts, and Reuters and AP have no open feed |
+| Quantitative finance | arXiv's q-fin listing, and nothing else | Everything written for practitioners. The CFA Institute, AQR, Two Sigma and MSCI gave no usable feed at the address tried, and Alpha Architect is left out as a teaching blog |
+| Economics beyond macro: microeconomics, game theory, econometrics | arXiv's economics listing, which I checked and added when the user widened the subject; NBER; The Conversation | Nothing written for a general reader |
+
+**What the user's mathematics changes.** The brief now puts calculus through Calculus 3, linear algebra, differential equations and discrete mathematics inside the level, and keeps probability and statistics at AP Statistics until the user says otherwise.
+
+- The labels describe an article and not the user, so none changes. A feed's `default_math` is the hardest skill a typical item needs: none for 30 feeds, algebra for 12, statistics for 10, calculus for 4, linear algebra for 4.
+- What changes is which labels are in reach. The eight feeds labelled calculus or linear algebra are now inside the level: the two BIS and NBER paper feeds, both arXiv listings, and Google Research, Hugging Face, Apple and Berkeley on machine learning.
+- I had written that arXiv's q-fin papers sit above the user's level. Many no longer do. The ones that still do rest on probability beyond AP Statistics: stochastic calculus, martingales, measure theory. That is the core of option pricing in continuous time and of much mathematical finance.
+- arXiv's own category on each item tells the two kinds apart without a model. As a rule to be checked on real items in phase 3: general finance, portfolio management, statistical finance, trading and risk management mostly need statistics and linear algebra; pricing of securities and mathematical finance mostly need stochastic calculus.
+- No candidate was left out because of its level. The 31 reachable feeds left out were left out for access, staleness, format, or the line on educational blogs.
+
+**What would thicken the thin parts.** The user's line on practitioner research, in Needed from the user, because most readable quantitative finance is written by asset managers and exchanges. A second look for feed addresses: on this side eighteen candidates had no feed at the address I tried and six returned something that did not parse, and some of those publishers have a feed elsewhere. And the user's answer on probability.
 
 Of 124 candidates, 34 could not be used at all (no feed at the address, or the feed refused the request) and 31 were reachable but left out, each with its reason in the file. The ones the user may want to overrule:
 
@@ -157,14 +176,14 @@ Of 124 candidates, 34 could not be used at all (no feed at the address, or the f
   | Axios | Disallowed | Allowed by the rules, but the pages answered the honest client 403 | The feed only, which carries the full text |
   | The Register | Disallowed | Disallowed: it is one host, and its rules exclude all three sampled articles | The feed carries the full text, so the pages are not needed. This is the one source where the rules exclude everything Sill would fetch |
   | BEA | Disallowed | Allowed | The feed, and pages the rules allow |
-  | arXiv API | Disallowed | Allowed (abstract pages on the main site) | The abstract from the API feed |
+  | arXiv API, two feeds | Disallowed | Allowed (abstract pages on the main site) | The abstract from the API feed |
 
   For the other 55 feeds the rules allow the feed address and every sampled article address. Phase 3 should read `robots.txt` for every host and treat a disallowed article page as not retrievable directly.
 - **Paid or metered, returning an excerpt:** MarketWatch, the New York Times, Fortune, Project Syndicate. These are the cases Wallhop exists for. `sources/check_wallhop.py` picked the newest article from each and stopped at Wallhop's `robots.txt` before sending any (`checked-wallhop.json`).
 - **Possibly the excluded "educational blogs":** Alpha Architect, the AWS machine learning blog. The line between an asset manager's research blog and an educational blog is the user's to draw.
 - **Company posts are included as primary sources** (DeepMind, Google Research, Microsoft Research, Meta Engineering, Hugging Face), labelled as the company's own account. The user may prefer them out.
 
-Things the check showed that phase 3 has to handle: arXiv's feeds are empty at weekends; one feed dates its items in the future; several feeds are all topics with no per-topic address; some "feeds" answer 200 with an HTML page; and 33 of 59 feeds carry the publisher's categories on their items, which the ranker can use.
+Things the check showed that phase 3 has to handle: arXiv's RSS feeds are empty at weekends, though its API is not; one feed dates its items in the future; several feeds are all topics with no per-topic address; some "feeds" answer 200 with an HTML page; and 34 of 60 feeds carry the publisher's categories on their items, which the ranker can use.
 
 **Explainers.** Eleven index pages listing 211 explainers were reachable: Bank of England, Reserve Bank of Australia, ECB, Bank of Canada, Federal Reserve FAQs, the San Francisco Fed's Dr. Econ, Investor.gov, FINRA, the CFTC, NIST and MIT News's Explained series. Macro and finance are well covered. AI and technology rest on MIT News and NIST, and quantitative finance on the regulators' pages about derivatives and the RBA's on bonds.
 
@@ -239,9 +258,21 @@ Each transport was started, called and stopped twenty times; nothing was left: n
 Labels come from four rule-based layers, each overriding the one before, and none is a model or a trained classifier.
 
 1. **The feed's defaults.** Every feed in the source list carries a topic, a level and a math level. A BBC business item starts as Finance, New to this, no math; a BIS working paper as Finance, Confident, calculus.
-2. **The publisher's own categories**, mapped to Sill's subjects by a table. 33 of the 59 proposed feeds carry them.
+2. **The publisher's own categories**, mapped to Sill's subjects by a table. 34 of the 60 proposed feeds carry them.
 3. **A subject lexicon** matched against the publisher's headline, the feed summary and the opening lines: "FOMC" and "rate cut" mean Central banks, "Treasury auction" means Bonds.
 4. **Text features for difficulty and math**: math markup, a lexicon of terms that imply a skill ("standard deviation", "regression", "derivative", "eigenvalue"), sentence length and the share of specialist words.
+
+**Math labels reach past the settings list.** An article's label is the hardest skill it needs, and it needs values the user cannot tick in settings: differential equations, discrete mathematics, and probability beyond AP Statistics. Without the last, a paper on option pricing is labelled calculus and looks in reach when it is not. These labels are the service's own and are not in the contract. Whether the settings list gains entries is row 27 in `plan/DESIGN_REQUESTS.md`.
+
+**A first subject list for the economics and finance side**, for the user to add to and strike from. The design seeds the topics Macroeconomics, Finance and Quantitative finance; the brief now says economics, and whether the topic is renamed is the design's question. The labelled data is phase 3 work.
+
+| Topic | Subjects the user named or implied | Next to them, not named by the user |
+| --- | --- | --- |
+| Economics | Central banks and monetary policy. Inflation and prices. Growth and recessions. Jobs and wages. Government budgets, taxes and debt. Trade and exchange rates. Housing | Microeconomics: markets, competition and antitrust. Game theory, auctions and market design. Behavioural economics. Development and inequality. Energy and commodities. Economic history and past crises. How the figures are made: GDP, price indices, surveys |
+| Finance | Stock markets. Bonds and interest rates. Currencies. Banks and credit. Financial stability and regulation. Companies: results, valuation, mergers | Reading company accounts. Investing: funds, indices, asset allocation. Private markets: venture capital, private equity, private credit. Household finance: mortgages, pensions, insurance. Payments, crypto and fintech, shared with Technology. Property |
+| Quantitative finance | Derivatives and option pricing. The mathematics of bonds: yield curves and duration. Portfolio theory. Risk measures. Factor models and asset pricing. Volatility. Market microstructure and algorithmic trading | Econometrics and time series. Machine learning in finance, shared with AI. Numerical methods: Monte Carlo, finite differences. Optimization. Probability and stochastic processes, which the brief currently puts outside the level |
+
+With the user's mathematics, portfolio theory, the mathematics of bonds, game theory and most econometrics are in reach. Option pricing in continuous time is not, until probability is settled; its discrete form, the binomial model, is.
 
 The lexicon and the category table are data files written by the workers and reviewed by the user on real selections. They will be wrong at the edges; More and Less by subject and difficulty are how the user corrects them.
 
@@ -302,13 +333,13 @@ Two mechanical checks can back the user's judgment: if the original headline hed
 - **The index is a data file shipped with Sill**, built in phase 3 by Agent A: each explainer's address, title, subject, level and math level, labelled by hand and reviewed by the user. Explainers do not change, so a few hundred entries labelled once is honest and cheap. Eleven index pages listing 211 explainers were reachable in this phase.
 - **Matching** is by subject label. The explainer slot takes the unseen explainer whose subject matches the most articles in the selection, and failing that one on a followed topic at the user's level.
 - **Text** is retrieved when an explainer is first chosen and kept without expiry.
-- **Gaps.** Macro and finance are well covered. AI, technology and quantitative finance are not, and the user should expect explainers to lean towards central banking until more sources are found.
+- **Gaps.** Central banking and macroeconomics are well covered, and general finance for a beginner fairly, by Investor.gov, FINRA, the CFTC and the Reserve Bank of Australia. Every explainer found is written for a general reader with no mathematics. None uses the calculus and linear algebra the user has, so nothing yet explains portfolio theory or option pricing at the user's level. Microeconomics, econometrics, AI and technology are thin. Places to look in phase 3 for explainers with mathematics, each of an allowed type: survey and tutorial papers on arXiv, the central banks' research notes, and the Journal of Economic Perspectives, which I believe is free to read and have not checked.
 
 ### 13. The excerpt-only cap
 
 **One per selection of up to five articles, two for six to eight, and never the explainer.** An excerpt-only article is chosen only when no fully readable article covers the same story.
 
-With the proposed list a plain request returned full text for 92% of sampled pages, so a cap of one is rarely binding. It would bind if paid sources were added and Wallhop often failed. Wallhop is not measured, for the reason under Not verified, so the cap should be looked at again once the user has decided how Sill may use it.
+With the proposed list a plain request returned full text for 90% of sampled pages, so a cap of one is rarely binding. It would bind if paid sources were added and Wallhop often failed. Wallhop is not measured, for the reason under Not verified, so the cap should be looked at again once the user has decided how Sill may use it.
 
 ### 14. Reset and export
 
@@ -384,7 +415,7 @@ The neighbour and the harder article are never the same article, and when no goo
 
    I recommend the second, and I would not make it automatic against the service's stated rule.
 2. Whether Sill may present itself as a browser to sources that refuse an honest client, or leave them out.
-3. Review of the starter list, which Sources gives by publisher: where the line falls for educational blogs and company posts, whether to keep the four feeds whose addresses `robots.txt` disallows (for The Register, the article pages too), and what to do about quantitative finance, which has one source and that one above the user's level.
+3. Review of the starter list, which Sources gives by publisher, and of the subject list under question 1. For the list: where the line falls for educational blogs and company posts; whether research written by asset managers and exchanges counts as research or as an educational blog, since most readable quantitative finance is written there; and whether to keep the five feeds whose addresses `robots.txt` disallows (two are arXiv's API; for The Register, the article pages too).
 4. The daily limit (forty proposed; the design's default is sixteen), the excerpt-only cap, and a hard memory limit or none.
 5. The size of a selection: whether "since the last refresh" means since the last selection Sill wrote or since you last looked at the shelf. After a day away with the computer on, the first gives a selection sized for the last four hours and the second one sized for the day (question 9).
 6. Refresh: whether one pressed soon after an update should be three articles, and whether spares should be written ahead so that it is immediate, at twelve more calls a day. The approved design assumes spares and I propose none (question 2).

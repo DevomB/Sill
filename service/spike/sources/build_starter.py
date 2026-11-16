@@ -46,7 +46,8 @@ PROPOSED = {
     "bis-research": ("Research", 3, "statistics", "Bulletins and papers, many on bank regulation. Repeats the working papers."), "bis-working-papers": ("Research", 3, "calculus", "Abstract pages; papers are PDFs."),
     "oecd-ecoscope": ("Research", 2, "statistics", ""), "rba-bulletin": ("Research", 2, "statistics", "Quarterly."),
     "nber-new": ("Research", 3, "calculus", "Abstracts only; papers are not free to everyone."),
-    "arxiv-qfin-atom": ("Research", 3, "calculus", "Abstract in the feed; full text is HTML or PDF on arXiv. Empty at weekends."),
+    "arxiv-qfin-atom": ("Research", 3, "calculus", "Abstract in the feed; full text is HTML or PDF on arXiv. Each item carries arXiv's own category."),
+    "arxiv-econ-atom": ("Research", 3, "calculus", "Economics broadly: theory, econometrics, game theory. Abstract in the feed. Each item carries arXiv's own category."),
     "apple-ml": ("Research", 3, "linear_algebra", ""), "bair-blog": ("Research", 3, "linear_algebra", "Low volume."),
     "mit-news-ai": ("Research", 2, "none", "A university's account of its own research."),
     "conversation-economy": ("Research and opinion", 1, "none", "Written by academics for general readers."),
@@ -81,7 +82,7 @@ for fid, (label, level, math, note) in PROPOSED.items():
         problems.append(f"{fid}: not reachable in this run")
         continue
     feed_text = f["median_feed_content_words"] >= 250 or f["median_summary_words"] >= 250
-    if not feed_text and not any(p["access"] == "full" for p in f["pages"]) and fid not in ("nber-new", "arxiv-qfin-atom"):
+    if not feed_text and not any(p["access"] == "full" for p in f["pages"]) and fid not in ("nber-new", "arxiv-qfin-atom", "arxiv-econ-atom"):
         problems.append(f"{fid}: no full text in this run")
         continue
     out.append({"id": fid, "name": f["name"], "kind": f["kind"], "label": label, "areas": f["areas"], "feed": f["url"],
