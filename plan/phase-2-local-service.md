@@ -1,6 +1,6 @@
 # Phase 2: local data and service contract
 
-Ownership is the table agreed at the end of phase 1 (`report/phase-1/joint.md`), confirmed in the handshake.
+Inputs from phase 1: the contract at r9 (`contract/`); the storage design and the trace from the design to stored state (`report/phase-1/a-service.md`); the client findings (`report/phase-1/b-desktop.md`); and the ownership table (`report/phase-1/joint.md`), confirmed in the handshake.
 
 Agent A: implement Python persistence/migrations, settings, private service operations, feedback/Undo, local-day call ledger, kept articles, the local search index, the retention rules, and reset and export.
 
@@ -8,4 +8,8 @@ Agent B: implement the Rust client and data types that the application and the s
 
 Together: integrate a real client/service flow early, reconcile schema/version errors, test unauthorized/malformed input and atomic updates, then cross-review fixes.
 
-Gate: durable cache/settings/state, authenticated local operations, consistent Rust/Python contract and passing integration checks. No model calls are needed for this phase's tests.
+Gate: durable cache/settings/state, authenticated local operations, consistent Rust/Python contract and passing integration checks, with the evidence this phase owes for the acceptance rows that name it (`plan/ACCEPTANCE.md`). The settings the service creates carry the brief's defaults. No model calls are needed for this phase's tests.
+
+Not in this phase: live model requests, shell code in the live session, sources and model processing.
+
+Design cases that bear on stored state: rows 5, 6, 10 and 16 in `plan/DESIGN_REQUESTS.md`. Where one cannot be left unbuilt, build the row's suggestion in one place and name it in the handoff.
