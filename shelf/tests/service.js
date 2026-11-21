@@ -100,7 +100,7 @@ observations.firstRead = shown;
 check('when the service appears the shelf reads and draws the selection',
     shown.state === 'up_to_date' && shown.rows === 5 && shown.written === 5 &&
     shown.first === 'Fixture rewritten headline 0' && shown.selection === 's_fixture0001', shown);
-check('the document is inside the 64 kB shelf bound', shown.bytes > 0 && shown.bytes <= 64 * 1024, shown.bytes);
+check('the document is inside the shelf bound of 131072 bytes', shown.bytes > 0 && shown.bytes <= 131072, shown.bytes);
 if (ROUTE === 'inshell') {
     const row = routeState(ROUTE)._rows[0];
     check('the row on screen carries the headline and source from the document',
@@ -272,7 +272,7 @@ const mutate = change => {
     return doc;
 };
 const refusals = [
-    ['larger than 64 kB', () => envelope(good) + ' '.repeat(70 * 1024), 'too_large'],
+    ['larger than the shelf bound of 131072 bytes', () => envelope(good) + ' '.repeat(131072), 'too_large'],
     ['not JSON', () => 'not json {', 'bad_response'],
     ['another contract version', () => JSON.stringify({v: 2, id: 0, ok: true, rev, result: good}), 'unsupported_version'],
     ['an error envelope', () => JSON.stringify({v: 1, id: 0, ok: false, error: {code: 'busy', message: 'x'}}), 'busy'],

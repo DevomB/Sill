@@ -15,7 +15,7 @@ const APP_ID = 'invalid.sill.Sill';
 const OBJECT_PATH = `/${APP_ID.replaceAll('.', '/')}/Service`;
 const INTERFACE = `${APP_ID}.Service1`;
 const TIMEOUT_MS = 2000;
-const MAX_RESPONSE_BYTES = 64 * 1024;   // the contract's bound on everything a shelf reads
+const MAX_RESPONSE_BYTES = 131072;   // the contract's bound on everything a shelf reads
 const REREAD_DELAY_MS = 100;
 
 export function busName(profile) {

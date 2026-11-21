@@ -221,6 +221,18 @@ impl Service {
         assert!(!self.logged().contains("Traceback"), "{}", self.logged());
         status.and_then(|status| status.code())
     }
+
+    /// Holds the service still without ending it: it keeps its name and answers nothing.
+    fn freeze(&self) {
+        let asked = Command::new("kill").args(["-STOP", &self.child.id().to_string()]).status();
+        assert!(asked.is_ok_and(|status| status.success()), "the service could not be signalled");
+    }
+
+    /// Ends the service where it stands, as the kernel ends a program: nothing of its own runs.
+    fn kill(&mut self) {
+        self.child.kill().expect("the service could not be killed");
+        self.child.wait().expect("the service's state");
+    }
 }
 
 impl Drop for Service {
@@ -396,6 +408,11 @@ fn vector(file: &str, name: &str) -> Value {
 
 /// One request text sent as it stands, and the answer: for what the client itself never sends.
 fn raw(connection: &gio::DBusConnection, text: &str) -> Value {
+    serde_json::from_str(&answered(connection, text)).expect("an answer in JSON")
+}
+
+/// The answer to `text` as the service wrote it.
+fn answered(connection: &gio::DBusConnection, text: &str) -> String {
     let reply = connection
         .call_sync(
             Some(NAME),
@@ -409,8 +426,7 @@ fn raw(connection: &gio::DBusConnection, text: &str) -> Value {
             gio::Cancellable::NONE,
         )
         .expect("Call");
-    let (answer,) = reply.get::<(String,)>().expect("an answer of one string");
-    serde_json::from_str(&answer).expect("an answer in JSON")
+    reply.get::<(String,)>().expect("an answer of one string").0
 }
 
 fn ids(rows: &[Row]) -> Vec<&str> {
@@ -1565,6 +1581,151 @@ fn model_calls_are_counted_for_the_local_day_and_refused_at_the_limit() {
         dev(&client, "dev.set_clock", json!({"now": at.as_str()})).await;
         let status = client.shelf().await.expect("shelf.get").result.status;
         assert_eq!((status.state, status.calls.used, &status.calls.day), (State::ProcessingLimit, 3, &today));
+        assert_eq!(service.stop().await, Some(0));
+    });
+}
+
+#[test]
+fn a_killed_service_loses_nothing_it_answered_and_the_application_starts_the_next_one() {
+    run(async {
+        let bus = Bus::start();
+        let connection = bus.connect();
+        let mut service = Service::start(&bus);
+        service.ready(&connection).await;
+
+        let application = bus::on(connection.clone(), Caller::Application, PROFILE).expect("a client");
+        let shelf = bus::on(connection.clone(), Caller::Shelf, PROFILE).expect("a client");
+        let (now, _) = fix_clock(&application).await;
+        let one = id("a_test0001");
+        put(&application, &[article(1, &now)]).await;
+        let kept = application.keep(&one, true).await.expect("article.set");
+        let moved = application.set(&[Change::ShelfEdge(Edge::Left)]).await.expect("settings.set");
+        assert_eq!(moved.rev, kept.rev + 1);
+        let heard = Told::default();
+        let _watch = shelf.watch(listener(&heard));
+        until("the watch to hear the service", || heard.borrow().len() == 1).await;
+
+        // The service stops answering and is killed with a call waiting on it. The caller is told the
+        // call was lost, which is no answer of the service's.
+        let waiting = bus::on(connection.clone(), Caller::Shelf, PROFILE).expect("a client");
+        waiting.shelf().await.expect("shelf.get");
+        service.freeze();
+        let lost = glib::MainContext::ref_thread_default()
+            .spawn_local(async move { waiting.shelf().await.map(|shelf| shelf.rev) });
+        glib::timeout_future(Duration::from_millis(200)).await;
+        assert!(owned(&connection), "a service that is held still keeps its name");
+        service.kill();
+        assert_eq!(lost.await.expect("the call").expect_err("no answer").code, Code::Transport);
+        until("the watch to hear the service go", || heard.borrow().len() == 2).await;
+        assert!(!owned(&connection));
+
+        // A shelf does not start the next one.
+        assert_eq!(shelf.shelf().await.expect_err("no service").code, Code::Transport);
+        assert!(!owned(&connection), "a shelf's call started the service");
+
+        // The application's next call does, and nothing the first one answered is lost.
+        let article = application.article(&one).await.expect("the service, started again by the bus");
+        assert_eq!((article.rev, article.result.state.kept), (moved.rev, true));
+        let settings = application.settings().await.expect("settings.get");
+        assert_eq!((settings.rev, settings.result.general.shelf_edge), (moved.rev, Edge::Left));
+        until("the watch to hear the next service", || heard.borrow().len() == 3).await;
+        assert_eq!(*heard.borrow(), ["up", "down", "up"]);
+        assert_eq!(shelf.shelf().await.expect("shelf.get").rev, moved.rev);
+        // It goes on from the revision the first one reached.
+        assert_eq!(application.keep(&one, false).await.expect("article.set").rev, moved.rev + 1);
+
+        // The bus started it, so it ends when the bus does. A bus that goes
+        // says nothing about names on its way: the watch still hears the
+        // service go, and a call finds no one.
+        let process: u32 = daemon(&connection, "GetConnectionUnixProcessID", Some(NAME));
+        drop(bus);
+        until("the service to end with its bus", || !Path::new(&format!("/proc/{process}")).exists()).await;
+        until("the watch to hear the bus go", || heard.borrow().last().is_some_and(|last| last == "down")).await;
+        assert_eq!(heard.borrow().iter().filter(|told| *told == "down").count(), 2, "{:?}", heard.borrow());
+        assert_eq!(shelf.shelf().await.expect_err("no bus").code, Code::Transport);
+        assert_eq!(application.shelf().await.expect_err("no bus").code, Code::Transport);
+        // A watch begun on a bus that is gone hears that there is no service, once.
+        let late: Told = Rc::default();
+        let _late = shelf.watch(listener(&late));
+        until("the late watch to hear there is no service", || !late.borrow().is_empty()).await;
+        glib::timeout_future(Duration::from_millis(50)).await;
+        assert_eq!(*late.borrow(), ["down"]);
+    });
+}
+
+#[test]
+fn the_fullest_shelf_the_contract_allows_is_answered_and_read() {
+    run(async {
+        let bus = Bus::start();
+        let connection = bus.connect();
+        let mut service = Service::start(&bus);
+        service.ready(&connection).await;
+        let client = bus::on(connection.clone(), Caller::Application, PROFILE).expect("a client");
+        let (now, at) = fix_clock(&client).await;
+
+        // Eight articles with every string a row carries at the length its schema allows, in a
+        // script of four bytes a character.
+        let lengths = [
+            ("/topic", 40),
+            ("/subject", 60),
+            ("/neighbour_of", 40),
+            ("/source/name", 80),
+            ("/headline_original", 300),
+            ("/opening_lines", 600),
+            ("/ai/headline_rewritten", 200),
+            ("/ai/summary", 1200),
+            ("/why/text", 160),
+        ];
+        let long = |places: usize| json!("\u{20000}".repeat(places));
+        let full: Vec<(&str, Value)> = lengths.iter().map(|(pointer, places)| (*pointer, long(*places))).collect();
+        let stored: Vec<Value> = (1..=8).map(|n| with(article(n, &now), &full)).collect();
+        put(&client, &stored).await;
+        // The request that names the selection is bounded too, so its rows are short ones: a
+        // row takes everything but its why-line from the stored article.
+        let brief: Vec<Value> = (1..=8).map(|n| with(article(n, &now), &[("/why/text", long(160))])).collect();
+        let waiting = selection_of("s_test000001", "scheduled", &at, &brief, true);
+        assert!(
+            waiting.to_string().len() < 65_536
+                && selection_of("s", "scheduled", &at, &stored, true).to_string().len() > 65_536
+        );
+        dev(&client, "dev.put_selection", json!({"document": waiting, "as": "pending"})).await;
+        let selection = id("s_test000001");
+
+        // Each of the three answers that carry it is over the bound a shelf had before and inside the one it has.
+        let inside = |text: &str| text.len() > 65_536 && text.len() <= 131_072;
+        let committed = client.commit(&selection, false).await.expect("shelf.commit, over 64 kB");
+        let shelf = client.shelf().await.expect("shelf.get, over 64 kB");
+        assert_eq!((shelf.rev, &shelf.result), (committed.rev, &committed.result));
+        let got = answered(&connection, r#"{"v":1,"id":1,"method":"shelf.get","params":{}}"#);
+        assert!(inside(&got), "shelf.get answered {} bytes", got.len());
+        let shown = shelf.result.selection.expect("a selection");
+        let one = client.selection(&selection).await.expect("selection.get, over 64 kB");
+        assert_eq!(one.result, shown);
+        let got = answered(&connection, r#"{"v":1,"id":1,"method":"selection.get","params":{"id":"s_test000001"}}"#);
+        assert!(inside(&got), "selection.get answered {} bytes", got.len());
+
+        // Nothing was cut on the way.
+        assert_eq!(shown.rows.len(), 8);
+        for (row, document) in shown.rows.iter().zip(&stored) {
+            let places = |text: &str| text.chars().count();
+            assert_eq!(row.article_id.as_str(), document["id"]);
+            assert_eq!(
+                [
+                    places(&row.topic),
+                    places(&row.subject),
+                    places(row.neighbour_of.as_deref().unwrap_or_default()),
+                    places(&row.source.name),
+                    places(&row.headline_original),
+                    places(row.opening_lines.as_deref().unwrap_or_default()),
+                    places(row.headline_rewritten.as_deref().unwrap_or_default()),
+                    places(row.summary.as_deref().unwrap_or_default()),
+                    places(&row.why.text),
+                ],
+                lengths.map(|(_, places)| places),
+                "{}",
+                row.article_id.as_str()
+            );
+        }
         assert_eq!(service.stop().await, Some(0));
     });
 }

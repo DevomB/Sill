@@ -1,6 +1,8 @@
 //! The session bus as the contract's transport (`contract/README.md`, Transport).
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::rc::{Rc, Weak};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use gio::glib;
 use gio::glib::prelude::*;
@@ -122,54 +124,180 @@ impl Transport for Session {
     }
 
     fn watch(&self, heard: Box<dyn Fn(Heard)>) -> Watch {
-        let heard: Rc<dyn Fn(Heard)> = heard.into();
-        let subscription = Rc::new(RefCell::new(None));
-        let (appeared, started) = (heard.clone(), subscription.clone());
-        let (vanished, ended) = (heard, subscription.clone());
-        let watcher = gio::bus_watch_name_on_connection(
-            &self.connection,
-            &self.name,
-            gio::BusNameWatcherFlags::NONE,
-            move |connection, _name, owner| {
-                let changed = appeared.clone();
-                // By the owner's unique name, so that only the service that
-                // owns the name now is heard.
-                started.replace(Some(connection.subscribe_to_signal(
-                    Some(owner),
-                    Some(&interface()),
-                    Some("Changed"),
-                    Some(&object_path()),
-                    None,
-                    gio::DBusSignalFlags::NONE,
-                    move |signal| {
-                        // An event that is not `(t rev, s event)` is passed on as one that cannot be read.
-                        let event = signal.parameters.get::<(u64, String)>().map(|(_rev, event)| event);
-                        changed(Heard::Changed(event.unwrap_or_default()));
-                    },
-                )));
-                appeared(Heard::Up);
-            },
-            move |_connection, _name| {
-                ended.replace(None);
-                vanished(Heard::Down);
+        let watching = Rc::new(Watching {
+            connection: self.connection.clone(),
+            heard,
+            owner: RefCell::new(Owner::Unknown),
+            events: RefCell::new(None),
+            ended: Cell::new(false),
+        });
+
+        // First the bus's word on each change of owner, then who owns the name
+        // now. The answer is never older than a change heard before it.
+        let told = Rc::downgrade(&watching);
+        let names = self.connection.subscribe_to_signal(
+            Some(BUS),
+            Some(BUS),
+            Some("NameOwnerChanged"),
+            Some(BUS_PATH),
+            Some(&self.name),
+            gio::DBusSignalFlags::NONE,
+            move |signal| {
+                let Some(watching) = told.upgrade() else { return };
+                if let Some((_name, _before, now)) = signal.parameters.get::<(String, String, String)>() {
+                    watching.settle((!now.is_empty()).then_some(now));
+                }
             },
         );
-        Watch { watcher: Some(watcher), subscription }
+        let asked = Rc::downgrade(&watching);
+        self.connection.call(
+            Some(BUS),
+            BUS_PATH,
+            BUS,
+            "GetNameOwner",
+            Some(&(self.name.as_str(),).to_variant()),
+            Some(glib::VariantTy::new("(s)").expect("a valid type string")),
+            gio::DBusCallFlags::NONE,
+            TIMEOUT_MS,
+            gio::Cancellable::NONE,
+            move |answer| {
+                let Some(watching) = asked.upgrade() else { return };
+                let owner = owner_in(answer, &watching.owner.borrow());
+                if let Some(owner) = owner {
+                    watching.settle(owner);
+                }
+            },
+        );
+
+        // A bus that goes away takes the service with it, and says nothing
+        // about names on its way. The connection reports that on whichever
+        // thread it was made on, so the report is carried to this thread's
+        // main context and finds the watch by its number there.
+        let id = NEXT_WATCH.fetch_add(1, Ordering::Relaxed);
+        WATCHES.with(|watches| watches.borrow_mut().insert(id, Rc::downgrade(&watching)));
+        let context = glib::MainContext::ref_thread_default();
+        let closed = self.connection.connect_closed(move |_connection, _by_the_bus, _error| {
+            context.invoke(move || {
+                let watching = WATCHES.try_with(|watches| watches.borrow().get(&id).and_then(Weak::upgrade));
+                if let Ok(Some(watching)) = watching {
+                    watching.settle(None);
+                }
+            });
+        });
+        Watch { id, watching, names: Some(names), closed: Some(closed) }
+    }
+}
+
+const BUS: &str = "org.freedesktop.DBus";
+const BUS_PATH: &str = "/org/freedesktop/DBus";
+
+static NEXT_WATCH: AtomicU64 = AtomicU64::new(0);
+
+thread_local! {
+    /// The watches made on this thread, by number.
+    static WATCHES: RefCell<HashMap<u64, Weak<Watching>>> = RefCell::new(HashMap::new());
+}
+
+/// Who owns the service's name, as far as a watch has been told.
+#[derive(Debug)]
+enum Owner {
+    /// The bus has not answered yet.
+    Unknown,
+    Nobody,
+    Service(String),
+}
+
+/// What the bus's answer to "who owns the name" says: the owner to take in
+/// (`None` for nobody), or nothing when what is known is to stand.
+fn owner_in(answer: Result<glib::Variant, glib::Error>, known: &Owner) -> Option<Option<String>> {
+    match answer {
+        Ok(answer) => Some(answer.get::<(String,)>().map(|(owner,)| owner).filter(|owner| !owner.is_empty())),
+        // The bus says so when nobody owns the name.
+        Err(error) if error.matches(gio::DBusError::NameHasNoOwner) => Some(None),
+        // No answer, from a slow bus or one that is gone, says nothing about
+        // the name. What a change of owner has told since stands. A listener
+        // that has heard nothing yet is told there is no service, so that it
+        // is told something; the next change of owner corrects it.
+        Err(_) => matches!(known, Owner::Unknown).then_some(None),
+    }
+}
+
+/// What a watch holds while it runs.
+///
+/// `gio::bus_watch_name_on_connection` is not used: when the connection
+/// closes, GLib calls its handler with no connection, and gio 0.22 panics on
+/// that inside the C callback, which ends the process.
+struct Watching {
+    connection: gio::DBusConnection,
+    heard: Box<dyn Fn(Heard)>,
+    owner: RefCell<Owner>,
+    /// The subscription to the `Changed` signal of the service that owns the name.
+    events: RefCell<Option<gio::SignalSubscription>>,
+    ended: Cell<bool>,
+}
+
+impl Watching {
+    /// Takes in who owns the name now and tells the listener what that
+    /// changed: `Up` or `Down` the first time, and after it only a change.
+    fn settle(self: &Rc<Self>, now: Option<String>) {
+        if self.ended.get() {
+            return;
+        }
+        // Nothing owns a name on a bus that is gone, whatever answer was still on its way.
+        let now = now.filter(|_| !self.connection.is_closed());
+        let next = now.clone().map_or(Owner::Nobody, Owner::Service);
+        let before = self.owner.replace(next);
+        match (&before, &now) {
+            (Owner::Nobody, None) => return,
+            (Owner::Service(before), Some(now)) if before == now => return,
+            _ => {}
+        }
+        self.events.replace(None);
+        if matches!(before, Owner::Service(_)) || now.is_none() {
+            (self.heard)(Heard::Down);
+        }
+        let Some(owner) = now else { return };
+        // The listener may have ended the watch when it heard the service go.
+        if self.ended.get() {
+            return;
+        }
+        let watching = Rc::downgrade(self);
+        // By the owner's unique name, so that only the service that owns the name now is heard.
+        self.events.replace(Some(self.connection.subscribe_to_signal(
+            Some(&owner),
+            Some(&interface()),
+            Some("Changed"),
+            Some(&object_path()),
+            None,
+            gio::DBusSignalFlags::NONE,
+            move |signal| {
+                let Some(watching) = watching.upgrade() else { return };
+                // An event that is not `(t rev, s event)` is passed on as one that cannot be read.
+                let event = signal.parameters.get::<(u64, String)>().map(|(_rev, event)| event);
+                (watching.heard)(Heard::Changed(event.unwrap_or_default()));
+            },
+        )));
+        (self.heard)(Heard::Up);
     }
 }
 
 /// A watch on the service. Dropping it ends the watch.
 pub struct Watch {
-    watcher: Option<gio::WatcherId>,
-    subscription: Rc<RefCell<Option<gio::SignalSubscription>>>,
+    id: u64,
+    watching: Rc<Watching>,
+    names: Option<gio::SignalSubscription>,
+    closed: Option<glib::SignalHandlerId>,
 }
 
 impl Drop for Watch {
     fn drop(&mut self) {
-        if let Some(watcher) = self.watcher.take() {
-            gio::bus_unwatch_name(watcher);
+        self.watching.ended.set(true);
+        self.watching.events.replace(None);
+        self.names.take();
+        if let Some(closed) = self.closed.take() {
+            self.watching.connection.disconnect(closed);
         }
-        self.subscription.replace(None);
+        let _ = WATCHES.try_with(|watches| watches.borrow_mut().remove(&self.id));
     }
 }
 
@@ -196,6 +324,39 @@ mod tests {
         }
         for profile in ["a", "abcdefghijklmnop", "a-b-c-d", "dev-b", "a-1"] {
             assert!(bus_name(profile).is_some_and(|name| gio::dbus_is_name(&name)), "{profile:?}");
+        }
+    }
+
+    #[test]
+    fn only_an_answer_about_the_name_changes_what_a_watch_knows() {
+        let known = || [Owner::Unknown, Owner::Nobody, Owner::Service(":1.7".to_owned())];
+        // An owner, and the bus's own word that there is none, are taken in whatever was known.
+        for known in known() {
+            let owner = owner_in(Ok((":1.9",).to_variant()), &known);
+            assert_eq!(owner, Some(Some(":1.9".to_owned())), "{known:?}");
+            let nobody = glib::Error::new(gio::DBusError::NameHasNoOwner, "no owner");
+            assert_eq!(owner_in(Err(nobody), &known), Some(None), "{known:?}");
+            // An answer that names nobody, or is not a name at all, is no owner.
+            assert_eq!(owner_in(Ok(("",).to_variant()), &known), Some(None), "{known:?}");
+            assert_eq!(owner_in(Ok((7u32,).to_variant()), &known), Some(None), "{known:?}");
+        }
+        // No answer says nothing about the name: a watch that was told who owns it, or that
+        // nobody does, keeps that, and one that has heard nothing is told there is no service.
+        let unanswered = || {
+            [
+                glib::Error::new(gio::IOErrorEnum::TimedOut, "no answer in time"),
+                glib::Error::new(gio::IOErrorEnum::Closed, "the connection is closed"),
+                glib::Error::new(gio::DBusError::NoReply, "no reply"),
+                glib::Error::new(gio::DBusError::ServiceUnknown, "another name"),
+            ]
+        };
+        for error in unanswered() {
+            assert_eq!(owner_in(Err(error), &Owner::Unknown), Some(None));
+        }
+        for known in [Owner::Nobody, Owner::Service(":1.7".to_owned())] {
+            for error in unanswered() {
+                assert_eq!(owner_in(Err(error), &known), None, "{known:?}");
+            }
         }
     }
 }

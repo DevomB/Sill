@@ -88,8 +88,10 @@ fn is_web_address(text: &str) -> bool {
     text.len() <= 2000 && (text.starts_with("https://") || text.starts_with("http://"))
 }
 
+/// A path from the root that holds no control character and neither of the
+/// two separators (U+2028, U+2029) a window would break a line at.
 fn is_file_path(text: &str) -> bool {
-    text.starts_with('/') && !text.chars().any(char::is_control)
+    text.starts_with('/') && !text.chars().any(|c| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'))
 }
 
 formed!(

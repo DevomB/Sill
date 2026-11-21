@@ -432,6 +432,12 @@ const INVALID: &[(&str, Does, Known)] = &[
     ("display wording where the detail's code belongs", Does::Refuses, reads::<Feedback>),
     // The name is null for a difficulty and is never left out.
     ("a note answered without the name it applies to", Does::Refuses, reads::<Feedback>),
+    ("a Clear answer without both counts", Does::Refuses, reads::<Cleared>),
+    ("a Clear answer with a count below zero", Does::Refuses, reads::<Cleared>),
+    ("an export answer whose path is not absolute", Does::Refuses, reads::<Exported>),
+    ("an export answer whose path holds a control character", Does::Refuses, reads::<Exported>),
+    ("a reset answer that does not say whether an export was written", Does::Refuses, reads::<Reset>),
+    ("a reset answer with an empty export", Does::Refuses, reads::<Reset>),
 ];
 
 #[test]
@@ -907,26 +913,52 @@ fn a_request_is_the_contracts_envelope_and_is_not_sent_over_its_bound() {
 
 #[test]
 fn a_response_over_the_bound_of_its_method_is_refused_before_it_is_parsed() {
-    assert_eq!(envelope::response_limit("article.get"), 2 * 1024 * 1024);
-    for method in ["shelf.get", "shelf.commit", "shelf.different", "selection.get"] {
-        assert_eq!(envelope::response_limit(method), 64 * 1024, "{method}");
-        let filler = "x".repeat(64 * 1024);
-        let failure = envelope::response::<Value>(method, 1, &filler).expect_err("over the bound");
-        assert!(failure.message.contains("not a response"), "{}", failure.message);
-        let failure = envelope::response::<Value>(method, 1, &format!("{filler}x")).expect_err("over the bound");
-        assert_eq!(failure.code, Code::Unreadable);
-        assert!(failure.message.contains("over the bound of 65536"), "{}", failure.message);
-    }
-    for method in ["article.get", "library.list", "settings.get", "settings.set", "service.hello", "article.set"] {
-        let padding = "x".repeat(2 * 1024 * 1024);
-        let inside = json!({"v": 1, "id": 1, "ok": true, "rev": 1, "result": {"pad": &padding[..padding.len() - 100]}})
+    // The contract's numbers, written out: a bound that drifts from them is a defect on one side.
+    assert_eq!(envelope::REQUEST_LIMIT, 65_536);
+    let padded = |bytes: usize| {
+        let empty = json!({"v": 1, "id": 1, "ok": true, "rev": 1, "result": {"pad": ""}}).to_string();
+        let text = json!({"v": 1, "id": 1, "ok": true, "rev": 1, "result": {"pad": "x".repeat(bytes - empty.len())}})
             .to_string();
-        assert!(inside.len() <= 2 * 1024 * 1024 && inside.len() > 64 * 1024);
-        assert!(envelope::response::<Value>(method, 1, &inside).is_ok(), "{method}");
-        let over = json!({"v": 1, "id": 1, "ok": true, "rev": 1, "result": {"pad": padding}}).to_string();
-        let failure = envelope::response::<Value>(method, 1, &over).expect_err("over the bound");
-        assert!(failure.message.contains("over the bound of 2097152"), "{method}: {}", failure.message);
+        assert_eq!(text.len(), bytes);
+        text
+    };
+    let small = ["shelf.get", "shelf.commit", "shelf.different", "selection.get"];
+    let other = [
+        "article.get",
+        "article.set",
+        "article.reading",
+        "shelf.mark_seen",
+        "feedback.add",
+        "feedback.undo",
+        "library.list",
+        "settings.get",
+        "settings.set",
+        "service.hello",
+        "data.clear",
+        "data.export",
+        "data.reset",
+        "dev.sweep",
+    ];
+    for (methods, limit) in [(&small[..], 131_072), (&other[..], 2_000_000)] {
+        for method in methods {
+            assert_eq!(envelope::response_limit(method), limit, "{method}");
+            // An answer of exactly the bound is read.
+            assert!(envelope::response::<Value>(method, 1, &padded(limit)).is_ok(), "{method}");
+            let failure = envelope::response::<Value>(method, 1, &padded(limit + 1)).expect_err("one byte over");
+            assert_eq!(failure.code, Code::Unreadable, "{method}");
+            assert!(failure.message.contains(&format!("over the bound of {limit}")), "{method}: {}", failure.message);
+            // It is refused by its size alone, before anything in it is read.
+            let failure = envelope::response::<Value>(method, 1, &"x".repeat(limit + 1)).expect_err("one byte over");
+            assert!(failure.message.contains(&format!("over the bound of {limit}")), "{method}: {}", failure.message);
+            let failure = envelope::response::<Value>(method, 1, &"x".repeat(limit)).expect_err("not JSON");
+            assert!(failure.message.contains("not a response"), "{method}: {}", failure.message);
+        }
     }
+    // The bound counts bytes, not characters: 43,691 three-byte characters are 131,073 bytes.
+    let wide = "\u{4e00}".repeat(43_691);
+    assert_eq!((wide.chars().count(), wide.len()), (43_691, 131_073));
+    let failure = envelope::response::<Value>("shelf.get", 1, &wide).expect_err("over in bytes");
+    assert!(failure.message.contains("a response of 131073 bytes"), "{}", failure.message);
 }
 
 #[test]
@@ -1448,8 +1480,20 @@ fn the_data_calls_send_what_the_contract_names_and_read_only_the_answer_that_fit
     {
         assert!(!reads::<Cleared>(&bad), "{bad}");
     }
-    for bad in [json!({}), json!({"path": null}), json!({"path": "Documents/export.zip"}), json!({"path": "/a\nb.zip"})]
-    {
+    for bad in [json!({}), json!({"path": null}), json!({"path": "Documents/export.zip"}), json!({"path": ""})] {
         assert!(!reads::<Exported>(&bad), "{bad}");
     }
+    // A path holds no control character and neither of the two separators, in an export's answer or a reset's.
+    for mark in ['\n', '\u{0}', '\u{1f}', '\u{7f}', '\u{85}', '\u{9f}', '\u{2028}', '\u{2029}'] {
+        let path = format!("/home/reader/a{mark}b.zip");
+        assert!(!reads::<Exported>(&json!({"path": path})), "{mark:?}");
+        assert!(!reads::<Reset>(&json!({"export": path})), "{mark:?}");
+    }
+    for path in
+        ["/", "/home/reader/Dokumente \u{e4}\u{4e00}\u{1f600}/sill-export-20261115T181000Z.zip", "/a\u{a0}b\u{200b}c"]
+    {
+        assert!(reads::<Exported>(&json!({"path": path})), "{path:?}");
+        assert!(reads::<Reset>(&json!({"export": path})), "{path:?}");
+    }
+    assert!(reads::<Reset>(&json!({"export": null})) && !reads::<Reset>(&json!({})));
 }

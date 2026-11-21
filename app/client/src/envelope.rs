@@ -7,13 +7,17 @@ use serde_json::{Value, json};
 pub const VERSION: u32 = 1;
 
 /// A request is at most this many bytes.
-pub const REQUEST_LIMIT: usize = 64 * 1024;
+pub const REQUEST_LIMIT: usize = 65_536;
 
-/// The methods whose response is at most 64 kB; any other response is at most 2 MB.
+/// The methods a shelf reads, whose response is at most `SMALL_LIMIT` bytes.
 const SMALL: [&str; 4] = ["shelf.get", "shelf.commit", "shelf.different", "selection.get"];
+const SMALL_LIMIT: usize = 131_072;
+/// Any other response is at most this many bytes.
+const RESPONSE_LIMIT: usize = 2_000_000;
 
+/// The most bytes a response to `method` holds, counted over the whole envelope.
 pub fn response_limit(method: &str) -> usize {
-    if SMALL.contains(&method) { 64 * 1024 } else { 2 * 1024 * 1024 }
+    if SMALL.contains(&method) { SMALL_LIMIT } else { RESPONSE_LIMIT }
 }
 
 /// Why a call gave no result. The contract's codes, then two of this client's own.
