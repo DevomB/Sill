@@ -16,9 +16,14 @@ An export is only ever asked for in a directory inside the check's own scratch d
 from __future__ import annotations
 
 import os
+import shutil
 import signal
+import threading
+import time
 import unittest
 from pathlib import Path
+
+from gi.repository import GLib
 
 import harness as h
 
@@ -729,6 +734,111 @@ class FullText(DataCase):
             rows = self.raw.result("shelf.different")["selection"]["rows"]
             self.assertEqual(sorted(row["article_id"] for row in rows), [ident(4), ident(5)])
             self.assertEqual({row["access"] for row in rows}, {"full"})
+
+
+class CutShort(unittest.TestCase):
+    """A removal that was stored, with the process killed before it had tidied its files.
+
+    The store then reads as emptied, and nothing tells the user that the text is still on the
+    disk. The kill is aimed by watching the write-ahead log: it grows while the change is being
+    stored and the tidying cuts it to nothing, so a log that grew and then stood still is the
+    moment between the two. A try counts only when the removal was stored and the files still
+    held the text straight after the kill; what is asked is that they do not once Sill runs again.
+    """
+
+    PHRASE = "Quizzical marmoset ledgers overturned"
+    PAUSES = (0.00005, 0.0001, 0.0002, 0.0004)  # how long the log stands still before the kill, in turn
+    TRIES, ENOUGH = 24, 3
+
+    def setUp(self):
+        self.scratch = h.Scratch()
+        self.addCleanup(self.scratch.close)
+        self.bus = h.Bus(self.scratch)
+        self.addCleanup(self.bus.close)
+        self.out = self.scratch.path / "out"
+        self.out.mkdir()
+        service, caller = self.service(self.scratch.path / "data")
+        for n in range(1, 151):
+            caller.result("dev.put_article", {"document": aged(n, days=13, body=paragraph((self.PHRASE + " ") * 200))})
+        caller.close()
+        self.assertEqual(service.stop(signal.SIGTERM)[0], 0)
+        self.template = self.scratch.path / "template"
+        shutil.copytree(service.data, self.template)
+        self.assertTrue(h.traces(self.template, [self.PHRASE]), "the store that is copied holds the text to begin with")
+
+    def service(self, data: Path, **start) -> tuple[h.Service, h.Session]:
+        service = h.Service(self.bus, self.scratch, "qa-c", data=data)
+        self.addCleanup(service.close)
+        service.start(**dict({"now": h.NOW}, **start))
+        caller = h.Session(self.bus, "qa-c")
+        self.addCleanup(caller.close)
+        return service, caller
+
+    def cut_short(self, number: int, method: str, params: dict, clock: str | None) -> tuple[bool, list, list]:
+        """One removal with the kill aimed at it: whether it was stored, and what the files held
+        straight after the kill and after the next start."""
+        data = self.scratch.path / f"data-{number}"
+        shutil.copytree(self.template, data)
+        service, caller = self.service(data)
+        caller.result("settings.set", {"changes": {"reader": {"text_scale": 1.3}}})
+        if clock:
+            caller.result("dev.set_clock", {"now": clock})
+        log = data / "sill.db-wal"
+        before = log.stat().st_size
+
+        def ask():
+            try:
+                caller.ask(method, params)
+            except GLib.Error:
+                pass  # the service was killed before it answered
+
+        asking = threading.Thread(target=ask)
+        asking.start()
+        pause, size, since = self.PAUSES[number % len(self.PAUSES)], before, time.perf_counter()
+        deadline = since + 5
+        while asking.is_alive() and time.perf_counter() < deadline:
+            now = log.stat().st_size
+            if now != size:
+                size, since = now, time.perf_counter()
+            elif size > before and time.perf_counter() - since >= pause:
+                break
+        self.assertEqual(service.stop(signal.SIGKILL)[0], -signal.SIGKILL)
+        asking.join(30)
+        caller.close()
+        dead = h.traces(data, [self.PHRASE])
+
+        # The start is at the check's noon, when nothing is due: an empty library is the removal that was cut short.
+        service, caller = self.service(data, no_network=h.no_network_prefix())
+        stored = caller.result("library.list", {"view": "all", "limit": 1})["count"] == 0
+        left = h.traces(data, [self.PHRASE])
+        caller.close()
+        self.assertEqual(service.stop(signal.SIGTERM)[0], 0)
+        shutil.rmtree(data)
+        return stored, dead, left
+
+    def cut_short_leaves_nothing(self, method: str, params: dict, clock: str | None = None) -> None:
+        fell, kept = 0, {}
+        for number in range(self.TRIES):
+            stored, dead, left = self.cut_short(number, method, params, clock)
+            if stored and dead:
+                fell += 1
+                if left:
+                    kept[number] = left
+            if fell == self.ENOUGH:
+                break
+        if not fell:
+            self.skipTest(f"in {self.TRIES} tries no kill fell between the storing of {method} and the tidying of the files")
+        self.assertEqual(kept, {}, f"{len(kept)} of {fell} removals that were stored and cut short left the removed text in "
+                                   "the files of a store that reads as emptied, with Sill running again")
+
+    def test_reset_everything_cut_short_leaves_no_text_in_the_files_once_sill_runs_again(self):
+        self.cut_short_leaves_nothing("data.reset", {"scope": "everything", "confirm": "everything", "directory": str(self.out)})
+
+    def test_clear_cut_short_leaves_no_text_in_the_files_once_sill_runs_again(self):
+        self.cut_short_leaves_nothing("data.clear", {})
+
+    def test_an_expiry_cut_short_leaves_no_text_in_the_files_once_sill_runs_again(self):
+        self.cut_short_leaves_nothing("dev.sweep", {}, clock=h.at(2))
 
 
 if __name__ == "__main__":
