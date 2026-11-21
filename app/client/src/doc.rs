@@ -132,6 +132,17 @@ where
     Ok(items)
 }
 
+/// A field the contract always writes, as `null` when there is nothing to say.
+/// Left to itself serde reads a missing `Option` as none, and a document that
+/// lost the key would pass for one that said null.
+fn or_null<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer)
+}
+
 // What several documents share.
 
 coded!(
@@ -168,6 +179,7 @@ pub struct ArticleState {
     pub seen: bool,
     pub read: bool,
     pub kept: bool,
+    #[serde(deserialize_with = "or_null")]
     pub kept_at: Option<Time>,
     pub hidden: bool,
 }
@@ -190,8 +202,11 @@ pub struct Source {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Shelf {
     pub status: Status,
+    #[serde(deserialize_with = "or_null")]
     pub selection: Option<Selection>,
+    #[serde(deserialize_with = "or_null")]
     pub pending: Option<Pending>,
+    #[serde(deserialize_with = "or_null")]
     pub first_launch: Option<FirstLaunch>,
     pub different: Different,
 }
@@ -227,10 +242,15 @@ pub struct Status {
     pub offline: bool,
     pub paused: bool,
     pub summaries: Summaries,
+    #[serde(deserialize_with = "or_null")]
     pub updated_at: Option<Time>,
+    #[serde(deserialize_with = "or_null")]
     pub checked_at: Option<Time>,
+    #[serde(deserialize_with = "or_null")]
     pub next_update_at: Option<Time>,
+    #[serde(deserialize_with = "or_null")]
     pub failed_update_at: Option<Time>,
+    #[serde(deserialize_with = "or_null")]
     pub preparing: Option<Preparing>,
     pub calls: Calls,
     /// The primary and the fallback.
@@ -264,6 +284,7 @@ pub struct Calls {
     pub used: u32,
     pub limit: u32,
     pub by_provider: ByProvider,
+    #[serde(deserialize_with = "or_null")]
     pub recent_per_update: Option<u32>,
 }
 
@@ -280,6 +301,7 @@ pub struct Model {
     pub model: String,
     pub role: Role,
     pub state: ModelState,
+    #[serde(deserialize_with = "or_null")]
     pub checked_at: Option<Time>,
 }
 
@@ -291,8 +313,10 @@ pub struct Selection {
     pub id: Id,
     pub origin: Origin,
     pub created_at: Time,
+    #[serde(deserialize_with = "or_null")]
     pub committed_at: Option<Time>,
-    /// One to eight rows. An older selection can have lost rows, so positions may skip.
+    /// One to eight rows in the order they are shown. An older selection can
+    /// have lost rows, so positions may skip, and no two rows share one.
     #[serde(deserialize_with = "rows")]
     pub rows: Vec<Row>,
 }
@@ -307,6 +331,12 @@ fn rows<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Row>, D::Error
     if let Some(row) = rows.iter().find(|row| row.position > 7) {
         return Err(de::Error::custom(format!("a row at position {}", row.position)));
     }
+    if let Some(pair) = rows.windows(2).find(|pair| pair[0].position >= pair[1].position) {
+        return Err(de::Error::custom(format!(
+            "a row at position {} after the one at {}",
+            pair[1].position, pair[0].position
+        )));
+    }
     Ok(rows)
 }
 
@@ -318,15 +348,20 @@ pub struct Row {
     pub kind: Kind,
     pub topic: String,
     pub subject: String,
+    #[serde(deserialize_with = "or_null")]
     pub neighbour_of: Option<String>,
     pub source: Source,
+    #[serde(deserialize_with = "or_null")]
     pub published_at: Option<Time>,
     pub read_minutes: u32,
     pub access: Access,
     pub prepared: Prepared,
     pub headline_original: String,
+    #[serde(deserialize_with = "or_null")]
     pub headline_rewritten: Option<String>,
+    #[serde(deserialize_with = "or_null")]
     pub summary: Option<String>,
+    #[serde(deserialize_with = "or_null")]
     pub opening_lines: Option<String>,
     pub why: Why,
     pub state: ArticleState,
@@ -340,13 +375,16 @@ pub struct Article {
     pub kind: Kind,
     pub topic: String,
     pub subject: String,
+    #[serde(deserialize_with = "or_null")]
     pub neighbour_of: Option<String>,
     pub source: Source,
     pub url: WebAddress,
+    #[serde(deserialize_with = "or_null")]
     pub published_at: Option<Time>,
     pub fetched_at: Time,
     pub read_minutes: u32,
     pub headline_original: String,
+    #[serde(deserialize_with = "or_null")]
     pub opening_lines: Option<String>,
     pub access: Access,
     pub body: Vec<Block>,
@@ -355,6 +393,7 @@ pub struct Article {
     #[serde(deserialize_with = "at_most::<_, _, 2>")]
     pub deeper: Vec<Deeper>,
     pub prepared: Prepared,
+    #[serde(deserialize_with = "or_null")]
     pub ai: Option<Ai>,
     pub why: Why,
     pub state: ArticleState,
@@ -367,6 +406,7 @@ pub struct Alternative {
     pub headline: String,
     pub url: WebAddress,
     pub access: Access,
+    #[serde(deserialize_with = "or_null")]
     /// Set when Sill holds that account too, so it opens in the reader.
     pub article_id: Option<Id>,
 }
@@ -455,7 +495,9 @@ pub enum Block {
     },
     Figure {
         media: Media,
+        #[serde(deserialize_with = "or_null")]
         caption: Option<String>,
+        #[serde(deserialize_with = "or_null")]
         alt: Option<String>,
     },
     Correction {
@@ -552,10 +594,14 @@ impl Mark {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Library {
     pub view: View,
+    #[serde(deserialize_with = "or_null")]
     pub query: Option<String>,
     /// How many articles the view or the search holds, of which `rows` is one page.
     pub count: u32,
+    /// At most the hundred rows a page may ask for.
+    #[serde(deserialize_with = "at_most::<_, _, 100>")]
     pub rows: Vec<LibraryRow>,
+    #[serde(deserialize_with = "or_null")]
     pub next_cursor: Option<String>,
 }
 
@@ -568,6 +614,7 @@ pub struct LibraryRow {
     pub topic: String,
     pub subject: String,
     pub source: Source,
+    #[serde(deserialize_with = "or_null")]
     pub published_at: Option<Time>,
     pub access: Access,
     pub prepared: Prepared,
@@ -575,7 +622,7 @@ pub struct LibraryRow {
     pub headline_is: HeadlineIs,
     pub kept: bool,
     /// Where a search found its words. Absent when the list is not a search.
-    #[serde(rename = "match")]
+    #[serde(rename = "match", deserialize_with = "or_null")]
     pub found: Option<Match>,
 }
 
@@ -588,7 +635,10 @@ pub struct Match {
     pub spans: Vec<Span>,
 }
 
-coded!(MatchField { Headline, Summary, Text, Label });
+coded!(
+    /// Where the words were found, which decides where the row marks them.
+    MatchField { Headline, Topic, Subject, Source, HeadlineOriginal, Summary, Text }
+);
 
 // Settings: `settings.json`.
 
@@ -786,6 +836,62 @@ pub struct Marked {
     pub id: Id,
     pub state: ArticleState,
 }
+
+/// What the user picked after More or Less: one of the chips the reader and
+/// the shelf offer, and nothing else the contract's three fields could spell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Chip {
+    MoreTopic,
+    MoreSubject,
+    MoreSource,
+    /// "This difficulty".
+    MoreDifficulty,
+    LessTopic,
+    LessSubject,
+    LessSource,
+    TooBasic,
+    TooAdvanced,
+}
+
+impl Chip {
+    /// The `direction`, `scope` and `detail` of `feedback.add`.
+    pub fn coded(self) -> (Direction, Scope, Option<Difficulty>) {
+        match self {
+            Chip::MoreTopic => (Direction::More, Scope::Topic, None),
+            Chip::MoreSubject => (Direction::More, Scope::Subject, None),
+            Chip::MoreSource => (Direction::More, Scope::Source, None),
+            Chip::MoreDifficulty => (Direction::More, Scope::Difficulty, None),
+            Chip::LessTopic => (Direction::Less, Scope::Topic, None),
+            Chip::LessSubject => (Direction::Less, Scope::Subject, None),
+            Chip::LessSource => (Direction::Less, Scope::Source, None),
+            Chip::TooBasic => (Direction::Less, Scope::Difficulty, Some(Difficulty::TooBasic)),
+            Chip::TooAdvanced => (Direction::Less, Scope::Difficulty, Some(Difficulty::TooAdvanced)),
+        }
+    }
+}
+
+coded!(Direction { More, Less });
+coded!(Scope { Topic, Subject, Source, Difficulty });
+coded!(Difficulty { TooBasic, TooAdvanced });
+
+/// What `feedback.add` answers: the feedback as the service recorded it, for
+/// the "Noted" line. The id is given here and nowhere else, so the line's Undo
+/// lasts as long as the window that holds this.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Feedback {
+    pub feedback_id: Id,
+    pub direction: Direction,
+    pub scope: Scope,
+    #[serde(deserialize_with = "or_null")]
+    pub detail: Option<Difficulty>,
+    #[serde(deserialize_with = "or_null")]
+    /// The topic, subject or source it is about. None for difficulty.
+    pub name: Option<String>,
+}
+
+/// What a call answers that changes something and has nothing to show for it.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Done {}
 
 /// What `service.hello` answers. An answer for another contract version than
 /// this client's is refused like any other document it cannot read.

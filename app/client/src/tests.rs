@@ -115,6 +115,8 @@ fn revision(method: &str, id: u64, text: &str) -> Result<u64, Failure> {
         "selection.get" => of::<Selection>(method, id, text),
         "article.get" => of::<Article>(method, id, text),
         "article.set" => of::<Marked>(method, id, text),
+        "shelf.mark_seen" | "article.reading" | "feedback.undo" => of::<Done>(method, id, text),
+        "feedback.add" => of::<Feedback>(method, id, text),
         "library.list" => of::<Library>(method, id, text),
         "settings.get" | "settings.set" => of::<Settings>(method, id, text),
         "service.hello" => of::<Hello>(method, id, text),
@@ -127,7 +129,7 @@ fn revision(method: &str, id: u64, text: &str) -> Result<u64, Failure> {
 #[test]
 fn every_response_in_the_vectors_is_read() {
     let all = exchanges();
-    assert!(all.len() >= 31, "only {} exchanges were found", all.len());
+    assert!(all.len() >= 59, "only {} exchanges were found", all.len());
     for Exchange { name, request, response } in all {
         let method = request["method"].as_str().expect("a method");
         let id = request["id"].as_u64().expect("an integer id");
@@ -245,6 +247,26 @@ fn error_code(value: &Value) -> bool {
     envelope::response::<Value>("shelf.get", 1, &text).is_err_and(|failure| *value == wire(failure.code))
 }
 
+const CHIPS: [Chip; 9] = [
+    Chip::MoreTopic,
+    Chip::MoreSubject,
+    Chip::MoreSource,
+    Chip::MoreDifficulty,
+    Chip::LessTopic,
+    Chip::LessSubject,
+    Chip::LessSource,
+    Chip::TooBasic,
+    Chip::TooAdvanced,
+];
+
+/// The scopes a Less chip names without saying which way: every one but difficulty.
+fn less_with_no_detail(value: &Value) -> bool {
+    CHIPS.iter().any(|chip| {
+        let (direction, scope, detail) = chip.coded();
+        direction == Direction::Less && detail.is_none() && json!(scope) == *value
+    })
+}
+
 fn interval_hours(value: &Value) -> bool {
     reads::<Updates>(
         &json!({"interval_hours": value, "articles": 5, "catch_up": true, "swap": "away", "paused": false}),
@@ -269,6 +291,11 @@ const CODED: &[(&str, Known)] = &[
     ("common.json#/$defs/source_type", reads::<SourceType>),
     ("envelope.json#/$defs/error/properties/code", error_code),
     ("library.json#/properties/view", reads::<View>),
+    ("methods.json#/$defs/detail", reads::<Difficulty>),
+    ("methods.json#/$defs/scope", reads::<Scope>),
+    ("methods.json#/$defs/weight_of_note", reads::<Direction>),
+    ("methods.json#/params/feedback.add/oneOf/1/properties/scope", less_with_no_detail),
+    ("methods.json#/params/library.list/properties/view", reads::<View>),
     ("library.json#/properties/rows/items/properties/headline_is", reads::<HeadlineIs>),
     ("library.json#/properties/rows/items/properties/match/anyOf/1/properties/field", reads::<MatchField>),
     ("settings.json#/properties/interests/properties/topics/additionalProperties", reads::<Weight>),
@@ -346,6 +373,13 @@ fn event_naming_the_shelf(value: &Value) -> bool {
     changed.shelf && !changed.status && !changed.settings && !changed.library
 }
 
+/// This client sends only whole numbers it counted itself, so an answer under
+/// any other id is not the answer to a request of its own.
+fn answered_under_that_id(value: &Value) -> bool {
+    let text = json!({"v": 1, "id": value, "ok": true, "rev": 3, "result": {}}).to_string();
+    (1..=3).any(|id| envelope::response::<Value>("shelf.get", id, &text).is_ok())
+}
+
 fn never(_: &Value) -> bool {
     unreachable!("a client reads no request")
 }
@@ -380,6 +414,17 @@ const INVALID: &[(&str, Does, Known)] = &[
     ("primers value outside the design's three", Does::Refuses, reads::<Settings>),
     // A number the settings window bounds when it draws it.
     ("call limit above the designed range", Does::Reads, reads::<Settings>),
+    ("an id that is a fraction", Does::Refuses, answered_under_that_id),
+    ("an id that is true or false", Does::Refuses, answered_under_that_id),
+    ("an id past what every client reads exactly", Does::Refuses, answered_under_that_id),
+    ("an id of 65 characters", Does::Refuses, answered_under_that_id),
+    ("an id that is an object", Does::Refuses, answered_under_that_id),
+    ("a request with a key the contract does not name", Does::NeverSees, never),
+    ("a parameter the method does not have", Does::NeverSees, never),
+    ("a note that names no direction", Does::NeverSees, never),
+    ("display wording where the detail's code belongs", Does::Refuses, reads::<Feedback>),
+    // The name is null for a difficulty and is never left out.
+    ("a note answered without the name it applies to", Does::Refuses, reads::<Feedback>),
 ];
 
 #[test]
@@ -395,7 +440,13 @@ fn every_invalid_case_in_the_vectors_is_decided() {
             match does {
                 Does::Refuses => assert!(!reads(&case["value"]), "{name}: read"),
                 Does::Reads => assert!(reads(&case["value"]), "{name}: refused"),
-                Does::NeverSees => assert_eq!(case["schema"], "envelope.json#/$defs/request", "{name}"),
+                Does::NeverSees => {
+                    let schema = case["schema"].as_str().expect("a schema");
+                    assert!(
+                        schema == "envelope.json#/$defs/request" || schema.starts_with("methods.json#/params/"),
+                        "{name}: {schema} is not a request or its params"
+                    );
+                }
             }
             seen.insert(name.to_owned());
         }
@@ -527,10 +578,10 @@ fn any_other_value_this_client_does_not_know_refuses_the_whole_document() {
     }
     let document = settings();
     for pointer in [
-        "/interests/topics/Finance",
+        "/interests/topics/Finance and markets",
         "/interests/neighbouring",
         "/interests/primers",
-        "/level/areas/Finance",
+        "/level/areas/Economics and finance",
         "/level/math/0",
         "/level/notes",
         "/updates/swap",
@@ -583,6 +634,12 @@ fn a_document_with_more_than_the_design_has_room_for_is_refused() {
     refuses::<Shelf>(&document, "/selection/rows", rows(9));
     refuses::<Shelf>(&document, "/selection/rows", rows(0));
     refuses::<Shelf>(&document, "/selection/rows/0/position", json!(8));
+    // Two rows in one place, and rows out of the order they are shown in.
+    refuses::<Shelf>(&document, "/selection/rows/1/position", json!(0));
+    refuses::<Shelf>(&document, "/selection/rows/1/position", json!(3));
+    let mut skipped = document.clone();
+    skipped["selection"]["rows"][4]["position"] = json!(7);
+    assert_eq!(read::<Shelf>(skipped).selection.expect("a selection").rows[4].position, 7);
     let model = document["status"]["models"][0].clone();
     refuses::<Shelf>(&document, "/status/models", json!([model]));
     refuses::<Shelf>(&document, "/status/models", json!([model, model, model]));
@@ -596,6 +653,77 @@ fn a_document_with_more_than_the_design_has_room_for_is_refused() {
     let deeper = document["deeper"][0].clone();
     refuses::<Article>(&document, "/deeper", json!([deeper, deeper, deeper]));
     refuses::<Article>(&document, "/ai/context", json!(["a", "b", "c"]));
+
+    let document = result("library: kept list");
+    let row = document["rows"][0].clone();
+    let mut page = document.clone();
+    page["rows"] = Value::Array(vec![row.clone(); 100]);
+    assert_eq!(read::<Library>(page).rows.len(), 100);
+    refuses::<Library>(&document, "/rows", Value::Array(vec![row; 101]));
+}
+
+/// Takes the key at `pointer` out of a document from the vectors, and expects the document to be refused.
+fn refuses_without<T: DeserializeOwned>(document: &Value, pointer: &str) {
+    assert!(reads::<T>(document), "the vector itself was refused");
+    let (parent, key) = pointer.rsplit_once('/').expect("a pointer");
+    let mut changed = document.clone();
+    let holder = changed.pointer_mut(parent).unwrap_or_else(|| panic!("{parent} is not in the vector"));
+    let taken = holder.as_object_mut().expect("an object").remove(key);
+    assert!(taken.is_some(), "{pointer} is not in the vector");
+    assert!(!reads::<T>(&changed), "the document was read without {pointer}");
+}
+
+#[test]
+fn a_key_the_contract_always_writes_is_not_read_as_null_when_it_is_missing() {
+    let document = shelf();
+    for pointer in [
+        "/selection",
+        "/pending",
+        "/first_launch",
+        "/status/updated_at",
+        "/status/checked_at",
+        "/status/next_update_at",
+        "/status/failed_update_at",
+        "/status/preparing",
+        "/status/calls/recent_per_update",
+        "/status/models/0/checked_at",
+        "/selection/committed_at",
+        "/selection/rows/0/neighbour_of",
+        "/selection/rows/0/published_at",
+        "/selection/rows/0/headline_rewritten",
+        "/selection/rows/0/summary",
+        "/selection/rows/0/opening_lines",
+        "/selection/rows/0/state/kept_at",
+        // And one that is never null, which serde refuses by itself.
+        "/selection/rows/0/state/seen",
+    ] {
+        refuses_without::<Shelf>(&document, pointer);
+    }
+    let document = article();
+    for pointer in
+        ["/neighbour_of", "/published_at", "/opening_lines", "/ai", "/state/kept_at", "/body/9/caption", "/body/9/alt"]
+    {
+        refuses_without::<Article>(&document, pointer);
+    }
+    let mut other = document.clone();
+    other["alternatives"] = json!([{"source": "Other Source", "headline": "h", "url": "https://example.org/other", "access": "full", "article_id": null}]);
+    refuses_without::<Article>(&other, "/alternatives/0/article_id");
+    let document = result("library: search matching article text after non-BMP characters");
+    for pointer in ["/query", "/next_cursor", "/rows/0/published_at", "/rows/0/match"] {
+        refuses_without::<Library>(&document, pointer);
+    }
+    let document = result("feedback: More on the topic");
+    for pointer in ["/detail", "/name"] {
+        refuses_without::<Feedback>(&document, pointer);
+    }
+
+    // What the contract lets a document leave out is read without it.
+    let mut document = article();
+    for pointer in ["/body/1/marks", "/body/6/caption", "/body/8/dated"] {
+        let (parent, key) = pointer.rsplit_once('/').expect("a pointer");
+        document.pointer_mut(parent).and_then(Value::as_object_mut).expect("a block").remove(key);
+    }
+    assert!(reads::<Article>(&document));
 }
 
 #[test]
@@ -853,7 +981,7 @@ fn an_event_says_what_moved_and_one_that_cannot_be_read_says_everything_did() {
     let events = contract("vectors/events.json");
     let read: Vec<Changed> =
         events["events"].as_array().expect("events").iter().map(|event| Changed::read(&event.to_string())).collect();
-    assert_eq!(read.len(), 3);
+    assert_eq!(read.len(), 4);
     let id = |id: &str| Id::parse(id).expect("an id");
     assert_eq!(
         (read[0].rev, read[0].shelf, read[0].status, read[0].settings, read[0].library),
@@ -868,6 +996,10 @@ fn an_event_says_what_moved_and_one_that_cannot_be_read_says_everything_did() {
     assert_eq!(
         (read[2].rev, read[2].shelf, read[2].status, read[2].settings, read[2].library),
         (Some(60), false, false, true, false)
+    );
+    assert_eq!(
+        (read[3].rev, read[3].shelf, read[3].status, read[3].settings, read[3].library),
+        (Some(61), true, false, true, false)
     );
 
     for text in [
@@ -989,10 +1121,38 @@ fn each_typed_call_sends_a_vectors_request_and_reads_its_response() {
     );
     assert!(now(client.hide(&id("a_fixture0000"), true)).expect("article.set").result.state.hidden);
     assert!(!now(client.hide(&id("a_fixture0000"), false)).expect("article.set").result.state.hidden);
+    let kept = now(client.keep(&id("a_fixture0000"), true)).expect("article.set").result.state;
+    assert_eq!((kept.kept, kept.kept_at.as_ref().map(Time::as_str)), (true, Some("2026-11-15T18:10:00Z")));
+    assert_eq!(now(client.opened(&id("a_fixture0000"))).expect("article.reading").result, Done {});
+    assert_eq!(now(client.reached_end(&id("a_fixture0000"))).expect("article.reading").result, Done {});
+    assert_eq!(now(client.mark_seen(&id("s_fixture0001"))).expect("shelf.mark_seen").result, Done {});
+    assert_eq!(
+        now(client.mark_seen(&id("s_nosuchselection"))).expect_err("a selection that is not there").code,
+        Code::NotFound
+    );
+    let shown = now(client.commit(&id("s_fixture0003"), true)).expect("shelf.commit, asked").result;
+    assert_eq!(shown.selection.expect("a selection").id, id("s_fixture0003"));
+    let noted = now(client.feedback(&id("a_fixture0000"), Chip::LessSource)).expect("feedback.add").result;
+    assert_eq!((noted.feedback_id.as_str(), noted.name.as_deref()), ("f_fixture0003", Some("Fixture Source")));
+    let noted = now(client.feedback(&id("a_fixture0000"), Chip::TooAdvanced)).expect("feedback.add").result;
+    assert_eq!((noted.detail, noted.name), (Some(Difficulty::TooAdvanced), None));
+    assert_eq!(
+        now(client.feedback(&id("a_nosucharticle"), Chip::MoreTopic)).expect_err("an article that is not there").code,
+        Code::NotFound
+    );
+    assert_eq!(now(client.undo(&id("f_fixture0001"))).expect("feedback.undo").result, Done {});
     let kept = now(client.library(View::Kept, None, 50, None)).expect("library.list").result;
     assert_eq!((kept.view, kept.rows.len()), (View::Kept, 1));
     let found = now(client.library(View::All, Some("third quarter"), 50, None)).expect("library.list").result;
     assert_eq!(found.query.as_deref(), Some("third quarter"));
+    let first = now(client.library(View::All, None, 2, None)).expect("library.list, a page").result;
+    assert_eq!((first.count, first.rows.len()), (5, 2));
+    let after = now(client.library(View::All, None, 3, first.next_cursor.as_deref())).expect("the next page").result;
+    assert_eq!((after.count, after.rows.len(), after.next_cursor), (5, 3, None));
+    assert_eq!(
+        now(client.library(View::All, None, 2, Some("page 2"))).expect_err("a cursor never given").code,
+        Code::InvalidParams
+    );
     assert_eq!(now(client.settings()).expect("settings.get").result, read::<Settings>(settings()));
     let moved = now(client.set(&[Change::ShelfEdge(Edge::Left)])).expect("settings.set").result;
     assert_eq!(moved.general.shelf_edge, Edge::Left);
@@ -1005,7 +1165,7 @@ fn each_typed_call_sends_a_vectors_request_and_reads_its_response() {
 
     // Every request was one a vector has, in the contract's envelope, each under its own id.
     let sent = sent.borrow();
-    assert_eq!(sent.len(), 15);
+    assert_eq!(sent.len(), 28);
     assert_eq!(
         sent[0],
         json!({"v": 1, "id": 1, "method": "service.hello", "params": {"client": "shelf", "contract": 1}})
@@ -1040,6 +1200,44 @@ fn the_calls_no_vector_has_send_what_the_contract_names() {
         (&sent[4]["method"], &sent[4]["params"]),
         (&json!("library.list"), &json!({"view": "all", "limit": 20, "cursor": "c_next"}))
     );
+}
+
+#[test]
+fn each_chip_sends_the_one_feedback_the_contract_allows_for_it() {
+    let (client, sent, _) = scripted("dev-a", |method, params| match method {
+        "service.hello" => hello("dev-a"),
+        // The service answers with what it recorded and the name it is about.
+        _ => Answer::Result(json!({
+            "feedback_id": "f_fixture0001",
+            "direction": params["direction"],
+            "scope": params["scope"],
+            "detail": params.get("detail").cloned().unwrap_or(Value::Null),
+            "name": if params["scope"] == "difficulty" { Value::Null } else { json!("Gradient Notes") },
+        })),
+    });
+    // `detail` goes with Less of a difficulty and with nothing else.
+    let chips = [
+        (Chip::MoreTopic, json!({"direction": "more", "scope": "topic"})),
+        (Chip::MoreSubject, json!({"direction": "more", "scope": "subject"})),
+        (Chip::MoreSource, json!({"direction": "more", "scope": "source"})),
+        (Chip::MoreDifficulty, json!({"direction": "more", "scope": "difficulty"})),
+        (Chip::LessTopic, json!({"direction": "less", "scope": "topic"})),
+        (Chip::LessSubject, json!({"direction": "less", "scope": "subject"})),
+        (Chip::LessSource, json!({"direction": "less", "scope": "source"})),
+        (Chip::TooBasic, json!({"direction": "less", "scope": "difficulty", "detail": "too_basic"})),
+        (Chip::TooAdvanced, json!({"direction": "less", "scope": "difficulty", "detail": "too_advanced"})),
+    ];
+    for (index, (chip, coded)) in chips.into_iter().enumerate() {
+        let noted = now(client.feedback(&id("a_fixture0000"), chip)).expect("feedback.add").result;
+        let mut params = coded;
+        params["article_id"] = json!("a_fixture0000");
+        let request = &sent.borrow()[index + 1];
+        assert_eq!((&request["method"], &request["params"]), (&json!("feedback.add"), &params), "{chip:?}");
+        // What comes back is the chip that was picked.
+        assert_eq!((noted.direction, noted.scope, noted.detail), chip.coded(), "{chip:?}");
+        assert_eq!(noted.name.is_none(), noted.scope == Scope::Difficulty, "{chip:?}");
+        assert_eq!(noted.feedback_id, id("f_fixture0001"));
+    }
 }
 
 #[test]

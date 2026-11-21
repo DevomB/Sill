@@ -6,7 +6,7 @@ use std::rc::Rc;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use crate::doc::{Article, Change, Hello, Id, Library, Marked, Selection, Settings, Shelf, View};
+use crate::doc::{Article, Change, Chip, Done, Feedback, Hello, Id, Library, Marked, Selection, Settings, Shelf, View};
 use crate::envelope::{self, Changed, Code, Failure, Reply};
 
 /// What a transport hears while it is watched.
@@ -88,6 +88,12 @@ impl<T: Transport> Client<T> {
         self.call("shelf.commit", Value::Object(params)).await
     }
 
+    /// The user looked at this selection: the pointer entered the shelf or the
+    /// shelf took keyboard focus while it was shown.
+    pub async fn mark_seen(&self, selection: &Id) -> Result<Reply<Done>, Failure> {
+        self.call("shelf.mark_seen", json!({"selection_id": selection.as_str()})).await
+    }
+
     /// The Refresh button.
     pub async fn different(&self) -> Result<Reply<Shelf>, Failure> {
         self.call("shelf.different", json!({})).await
@@ -109,6 +115,35 @@ impl<T: Transport> Client<T> {
     /// Hide, and with `false` its Undo.
     pub async fn hide(&self, id: &Id, hidden: bool) -> Result<Reply<Marked>, Failure> {
         self.call("article.set", json!({"id": id.as_str(), "hidden": hidden})).await
+    }
+
+    /// The reader opened the article.
+    pub async fn opened(&self, id: &Id) -> Result<Reply<Done>, Failure> {
+        self.call("article.reading", json!({"id": id.as_str(), "opened": true})).await
+    }
+
+    /// The reader reached the article's end.
+    pub async fn reached_end(&self, id: &Id) -> Result<Reply<Done>, Failure> {
+        self.call("article.reading", json!({"id": id.as_str(), "reached_end": true})).await
+    }
+
+    /// More or Less of something about an article. The answer carries the id
+    /// that [`Client::undo`] takes.
+    pub async fn feedback(&self, article: &Id, chip: Chip) -> Result<Reply<Feedback>, Failure> {
+        let (direction, scope, detail) = chip.coded();
+        let mut params = Map::new();
+        params.insert("article_id".to_owned(), json!(article.as_str()));
+        params.insert("direction".to_owned(), json!(direction));
+        params.insert("scope".to_owned(), json!(scope));
+        if let Some(detail) = detail {
+            params.insert("detail".to_owned(), json!(detail));
+        }
+        self.call("feedback.add", Value::Object(params)).await
+    }
+
+    /// Undo on the "Noted" line. `not_found` says it was undone already.
+    pub async fn undo(&self, feedback: &Id) -> Result<Reply<Done>, Failure> {
+        self.call("feedback.undo", json!({"feedback_id": feedback.as_str()})).await
     }
 
     /// One page of a library view, or of a search in it when `query` is given.

@@ -17,10 +17,11 @@ use std::time::{Duration, Instant};
 
 use gio::glib;
 use gio::prelude::*;
-use sill_client::Code;
+use serde_json::{Value, json};
 use sill_client::bus::{self, Caller};
 use sill_client::client::Event;
 use sill_client::doc::*;
+use sill_client::{Client, Code, span};
 
 const PROFILE: &str = "dev-b";
 // The contract's transport, written out so that the client is held to it.
@@ -280,6 +281,146 @@ fn names<T>(named: &Named<T>) -> Vec<&str> {
     named.0.iter().map(|(name, _)| name.as_str()).collect()
 }
 
+/// As `listener`, and it names those of `articles` an event says changed.
+fn watching(heard: &Told, articles: &[Id]) -> impl Fn(Event) + 'static {
+    let (heard, articles) = (heard.clone(), articles.to_vec());
+    move |event| {
+        let mut told = told(&event);
+        if let Event::Changed(changed) = &event {
+            for article in articles.iter().filter(|article| changed.article(article)) {
+                told.push_str(&format!(" article:{}", article.as_str()));
+            }
+        }
+        heard.borrow_mut().push(told);
+    }
+}
+
+/// Waits for the event at `rev` and gives everything heard since the last time, leaving none.
+async fn heard_to(heard: &Told, rev: u64) -> Vec<String> {
+    let last = format!("changed at {rev}:");
+    until(&format!("the event at {rev}"), || heard.borrow().last().is_some_and(|told| told.starts_with(&last))).await;
+    heard.take()
+}
+
+type Calls = Client<bus::Session>;
+
+fn id(text: &str) -> Id {
+    Id::parse(text).unwrap_or_else(|| panic!("{text:?} is not an id"))
+}
+
+/// A `dev.*` call, which is how these tests fill a store. Gives the `rev` it answered at.
+async fn dev(client: &Calls, method: &str, params: Value) -> u64 {
+    client.call::<Done>(method, params).await.unwrap_or_else(|refused| panic!("{method}: {refused}")).rev
+}
+
+async fn put(client: &Calls, documents: &[Value]) -> u64 {
+    let mut rev = 0;
+    for document in documents {
+        rev = dev(client, "dev.put_article", json!({"document": document})).await;
+    }
+    rev
+}
+
+/// The contract's time, `hours` before `now`.
+fn stamp(now: &glib::DateTime, hours: i32) -> String {
+    let moment = now.add_hours(-hours).expect("a time");
+    moment.format("%Y-%m-%dT%H:%M:%SZ").expect("a time").to_string()
+}
+
+/// The service's clock is fixed at the time the test began: what it stamps can then be compared, and
+/// nothing a test stores is old enough for the service to expire it when it starts again.
+async fn fix_clock(client: &Calls) -> (glib::DateTime, Time) {
+    let now = glib::DateTime::now_utc().expect("the time");
+    let text = stamp(&now, 0);
+    dev(client, "dev.set_clock", json!({"now": text})).await;
+    (now, Time::parse(&text).expect("a contract time"))
+}
+
+/// A small prepared article `a_test<n>`, published `n` hours before `now`: the one the service's own
+/// tests build (`service/tests/support.py`).
+fn article(n: u32, now: &glib::DateTime) -> Value {
+    json!({
+        "id": format!("a_test{n:04}"), "kind": "news", "topic": "Test topic", "subject": "Test subject",
+        "neighbour_of": null, "source": {"name": "Test Source", "type": "news"},
+        "url": format!("https://example.invalid/{n}"), "published_at": stamp(now, n as i32),
+        "fetched_at": stamp(now, 0), "read_minutes": 3, "headline_original": format!("Original headline {n}"),
+        "opening_lines": format!("Opening lines {n}."), "access": "full",
+        "body": [{"type": "paragraph", "text": format!("Body text of article {n}.")}],
+        "alternatives": [], "deeper": [], "prepared": "ready",
+        "ai": {"written_by": {"provider": "claude", "model": "sonnet"}, "written_at": stamp(now, 0),
+               "headline_rewritten": format!("Rewritten headline {n}"), "summary": format!("Summary of article {n}."),
+               "summary_basis": "full", "context": [], "notes": [], "terms": []},
+        "why": {"code": "follows_topic", "text": "You follow Test topic."},
+        "state": {"new": false, "seen": false, "read": false, "kept": false, "kept_at": null, "hidden": false},
+    })
+}
+
+/// `document` with the values at these pointers replaced.
+fn with(mut document: Value, changes: &[(&str, Value)]) -> Value {
+    for (pointer, value) in changes {
+        *document.pointer_mut(pointer).unwrap_or_else(|| panic!("nothing at {pointer}")) = value.clone();
+    }
+    document
+}
+
+/// The selection that holds these article documents in this order, as `dev.put_selection` takes one.
+fn selection_of(selection: &str, origin: &str, created_at: &Time, documents: &[Value], new: bool) -> Value {
+    let rows: Vec<Value> = documents
+        .iter()
+        .enumerate()
+        .map(|(position, document)| {
+            let mut state = document["state"].clone();
+            state["new"] = json!(new);
+            json!({
+                "position": position, "article_id": document["id"], "kind": document["kind"],
+                "topic": document["topic"], "subject": document["subject"], "neighbour_of": document["neighbour_of"],
+                "source": document["source"], "published_at": document["published_at"],
+                "read_minutes": document["read_minutes"], "access": document["access"],
+                "prepared": document["prepared"], "headline_original": document["headline_original"],
+                "headline_rewritten": document["ai"]["headline_rewritten"], "summary": document["ai"]["summary"],
+                "opening_lines": document["opening_lines"], "why": document["why"], "state": state,
+            })
+        })
+        .collect();
+    json!({"id": selection, "origin": origin, "created_at": created_at.as_str(), "committed_at": null, "rows": rows})
+}
+
+/// The result of the named exchange in one of the contract's vector files.
+fn vector(file: &str, name: &str) -> Value {
+    let text = fs::read_to_string(repo().join("contract/vectors").join(file)).expect("a vector file");
+    let vectors: Value = serde_json::from_str(&text).expect("vectors are JSON");
+    let exchanges = vectors["exchanges"].as_array().expect("exchanges");
+    let found = exchanges.iter().find(|exchange| exchange["name"] == name);
+    found.unwrap_or_else(|| panic!("{file} has no exchange named {name:?}"))["response"]["result"].clone()
+}
+
+/// One request text sent as it stands, and the answer: for what the client itself never sends.
+fn raw(connection: &gio::DBusConnection, text: &str) -> Value {
+    let reply = connection
+        .call_sync(
+            Some(NAME),
+            OBJECT,
+            INTERFACE,
+            "Call",
+            Some(&(text,).to_variant()),
+            None,
+            gio::DBusCallFlags::NO_AUTO_START,
+            5000,
+            gio::Cancellable::NONE,
+        )
+        .expect("Call");
+    let (answer,) = reply.get::<(String,)>().expect("an answer of one string");
+    serde_json::from_str(&answer).expect("an answer in JSON")
+}
+
+fn ids(rows: &[Row]) -> Vec<&str> {
+    rows.iter().map(|row| row.article_id.as_str()).collect()
+}
+
+fn listed(library: &Library) -> Vec<&str> {
+    library.rows.iter().map(|row| row.article_id.as_str()).collect()
+}
+
 #[test]
 fn settings_and_the_first_launch_shelf_hold_across_a_restart() {
     run(async {
@@ -426,5 +567,535 @@ fn the_shelf_does_not_start_the_service_and_the_application_does() {
         let process: u32 = daemon(&connection, "GetConnectionUnixProcessID", Some(NAME));
         drop(bus);
         until("the service to end with its bus", || !Path::new(&format!("/proc/{process}")).exists()).await;
+    });
+}
+
+#[test]
+fn a_filled_store_answers_selections_and_article_state_and_keeps_them_across_a_restart() {
+    run(async {
+        let bus = Bus::start();
+        let connection = bus.connect();
+        let mut service = Service::start(&bus);
+        service.ready(&connection).await;
+        let client = bus::on(connection.clone(), Caller::Application, PROFILE).expect("a client");
+        let (now, at) = fix_clock(&client).await;
+
+        // The store: the contract's own article with every block type, a selection of five on the
+        // shelf, one of three waiting, and four saved articles no selection holds.
+        let fixture = with(
+            vector("article.json", "prepared article with every block type, written by the fallback"),
+            &[("/fetched_at", json!(at.as_str()))],
+        );
+        let stored: Vec<Value> = (1..=12).map(|n| article(n, &now)).collect();
+        put(&client, std::slice::from_ref(&fixture)).await;
+        put(&client, &stored).await;
+        let shown = selection_of("s_test000001", "scheduled", &at, &stored[0..5], true);
+        let waiting = selection_of("s_test000002", "scheduled", &at, &stored[5..8], false);
+        dev(&client, "dev.put_selection", json!({"document": shown, "as": "shown"})).await;
+        let filled = dev(&client, "dev.put_selection", json!({"document": waiting, "as": "pending"})).await;
+        let (first, second) = (id("s_test000001"), id("s_test000002"));
+        let (one, two, three) = (id("a_test0001"), id("a_test0002"), id("a_test0003"));
+
+        let heard = Told::default();
+        let _watch = client.watch(watching(&heard, &[one.clone(), two.clone(), three.clone()]));
+        until("the watch to hear the service", || heard.borrow().len() == 1).await;
+        heard.take();
+
+        // The service gives back the article it was given, block for block.
+        let whole: Article = serde_json::from_value(fixture.clone()).expect("the vector is an article");
+        let read = client.article(&whole.id).await.expect("article.get");
+        assert_eq!((read.rev, &read.result), (filled, &whole));
+        assert_eq!(whole.body.len(), fixture["body"].as_array().expect("a body").len());
+
+        let shelf = client.shelf().await.expect("shelf.get");
+        assert_eq!((shelf.rev, shelf.result.status.state), (filled, State::NewSelectionReady));
+        let selection = shelf.result.selection.as_ref().expect("a selection");
+        assert_eq!(
+            (&selection.id, selection.origin, &selection.committed_at),
+            (&first, Origin::Scheduled, &Some(at.clone()))
+        );
+        assert_eq!(ids(&selection.rows), ["a_test0001", "a_test0002", "a_test0003", "a_test0004", "a_test0005"]);
+        assert!(selection.rows.iter().all(|row| row.state.new && !row.state.seen && !row.state.read));
+        assert_eq!(selection.rows[0].headline_rewritten.as_deref(), Some("Rewritten headline 1"));
+        assert_eq!(shelf.result.pending, Some(Pending { selection_id: second.clone(), ready_at: at.clone() }));
+        assert_eq!(shelf.result.first_launch, None);
+        let unread = Different { shown: true, enabled: true, hint: Hint::SavedUnread, saved_unread: 4 };
+        assert_eq!(shelf.result.different, unread);
+
+        // Opening makes an article seen; the end makes it read, and only then is the article named.
+        assert_eq!(client.opened(&one).await.expect("article.reading").rev, filled + 1);
+        assert_eq!(client.opened(&one).await.expect("article.reading").rev, filled + 1);
+        assert_eq!(client.reached_end(&one).await.expect("article.reading").rev, filled + 2);
+        assert_eq!(client.reached_end(&one).await.expect("article.reading").rev, filled + 2);
+        // The end without the opening says both.
+        assert_eq!(client.reached_end(&two).await.expect("article.reading").rev, filled + 3);
+        let state = client.article(&one).await.expect("article.get").result.state;
+        assert_eq!((state.new, state.seen, state.read), (true, true, true));
+        assert_eq!(
+            heard_to(&heard, filled + 3).await,
+            [
+                format!("changed at {}: shelf", filled + 1),
+                format!("changed at {}: shelf article:a_test0001", filled + 2),
+                format!("changed at {}: shelf article:a_test0002", filled + 3),
+            ]
+        );
+
+        // Keep and Hide, and the same call with the value before as their Undo.
+        let kept = client.keep(&two, true).await.expect("article.set");
+        assert_eq!((kept.rev, &kept.result.id), (filled + 4, &two));
+        assert_eq!((kept.result.state.kept, &kept.result.state.kept_at), (true, &Some(at.clone())));
+        assert_eq!(client.keep(&two, true).await.expect("article.set"), kept);
+        let hidden = client.hide(&three, true).await.expect("article.set");
+        assert_eq!((hidden.rev, hidden.result.state.hidden, hidden.result.state.kept), (filled + 5, true, false));
+        // A hidden article keeps its row, which is where its Undo is offered.
+        let rows = client.shelf().await.expect("shelf.get").result.selection.expect("a selection").rows;
+        assert_eq!(rows.iter().map(|row| row.state.hidden).collect::<Vec<_>>(), [false, false, true, false, false]);
+        assert_eq!((rows[1].state.kept, &rows[1].state.kept_at), (true, &Some(at.clone())));
+        let back = client.hide(&three, false).await.expect("article.set");
+        assert_eq!((back.rev, back.result.state.hidden), (filled + 6, false));
+        assert_eq!(
+            heard_to(&heard, filled + 6).await,
+            [
+                format!("changed at {}: shelf library article:a_test0002", filled + 4),
+                format!("changed at {}: shelf library article:a_test0003", filled + 5),
+                format!("changed at {}: shelf library article:a_test0003", filled + 6),
+            ]
+        );
+
+        // Looking at the shelf: every row is seen and none is new. A second look changes nothing,
+        // and neither does a look at the selection that still waits.
+        assert_eq!(client.mark_seen(&first).await.expect("shelf.mark_seen").rev, filled + 7);
+        assert_eq!(client.mark_seen(&first).await.expect("shelf.mark_seen").rev, filled + 7);
+        assert_eq!(client.mark_seen(&second).await.expect("shelf.mark_seen").rev, filled + 7);
+        assert_eq!(client.mark_seen(&id("s_nosuchselection")).await.expect_err("no selection").code, Code::NotFound);
+        let looked = client.shelf().await.expect("shelf.get").result;
+        assert!(looked.selection.expect("a selection").rows.iter().all(|row| row.state.seen && !row.state.new));
+        assert_eq!(looked.different, unread);
+
+        // The shelf shows the waiting selection when the client says so, and only once.
+        let committed = client.commit(&second, false).await.expect("shelf.commit");
+        assert_eq!((committed.rev, committed.result.status.state), (filled + 8, State::UpToDate));
+        let selection = committed.result.selection.as_ref().expect("a selection");
+        assert_eq!((&selection.id, &selection.committed_at), (&second, &Some(at.clone())));
+        assert_eq!(ids(&selection.rows), ["a_test0006", "a_test0007", "a_test0008"]);
+        assert!(selection.rows.iter().all(|row| row.state.new && !row.state.seen));
+        assert_eq!(committed.result.pending, None);
+        assert_eq!(client.commit(&second, false).await.expect_err("nothing waits").code, Code::NotPending);
+        assert_eq!(client.commit(&first, true).await.expect_err("nothing waits").code, Code::NotPending);
+        assert_eq!(
+            heard_to(&heard, filled + 8).await,
+            [format!("changed at {}: shelf", filled + 7), format!("changed at {}: shelf status", filled + 8)]
+        );
+
+        // A reader opened from the first selection still finds it, with no row marked new.
+        let past = client.selection(&first).await.expect("selection.get").result;
+        assert_eq!((past.rows.len(), past.rows.iter().any(|row| row.state.new)), (5, false));
+        assert_eq!((past.rows[0].state.read, past.rows[1].state.read, past.rows[2].state.read), (true, true, false));
+        assert_eq!(client.selection(&id("s_nosuchselection")).await.expect_err("no selection").code, Code::NotFound);
+
+        // Refresh brings saved articles nobody has seen, newest first, for as long as one is left.
+        let different = client.different().await.expect("shelf.different");
+        let selection = different.result.selection.as_ref().expect("a selection");
+        assert_eq!((different.rev, selection.origin), (filled + 9, Origin::Different));
+        assert_eq!(ids(&selection.rows), ["a_test0009", "a_test0010", "a_test0011"]);
+        let left = Different { shown: true, enabled: true, hint: Hint::SavedUnread, saved_unread: 1 };
+        assert_eq!(different.result.different, left);
+        let last = client.different().await.expect("shelf.different");
+        assert_eq!(ids(&last.result.selection.as_ref().expect("a selection").rows), ["a_test0012"]);
+        let none = Different { shown: true, enabled: false, hint: Hint::None, saved_unread: 0 };
+        assert_eq!((last.rev, &last.result.different), (filled + 10, &none));
+        assert_eq!(client.different().await.expect_err("nothing unseen is saved").code, Code::Conflict);
+        assert_eq!(
+            heard_to(&heard, filled + 10).await,
+            [format!("changed at {}: shelf status", filled + 9), format!("changed at {}: shelf status", filled + 10)]
+        );
+
+        // A restart with no network: the selection, its summaries, the articles and their state are there.
+        let before = client.shelf().await.expect("shelf.get");
+        assert_eq!(service.stop().await, Some(0));
+        until("the watch to hear the service go", || heard.borrow().len() == 1).await;
+        let mut service = Service::start(&bus);
+        service.ready(&connection).await;
+        until("the watch to hear the service again", || heard.borrow().len() == 2).await;
+        assert_eq!(heard.take(), ["down", "up"]);
+        assert_eq!(client.shelf().await.expect("shelf.get"), before);
+        assert_eq!(client.article(&whole.id).await.expect("article.get"), read_at(&read, filled + 10));
+        let state = client.article(&two).await.expect("article.get").result.state;
+        assert_eq!((state.seen, state.read, state.kept, state.kept_at), (true, true, true, Some(at.clone())));
+        assert_eq!(client.selection(&first).await.expect("selection.get").result, past);
+        // Reading is only ever set, so a second end changes nothing after the restart either.
+        assert_eq!(client.reached_end(&one).await.expect("article.reading").rev, filled + 10);
+
+        assert_eq!(service.stop().await, Some(0));
+    });
+}
+
+/// The same answer, as the service gives it once `rev` has moved on.
+fn read_at<T: Clone>(reply: &sill_client::Reply<T>, rev: u64) -> sill_client::Reply<T> {
+    sill_client::Reply { rev, result: reply.result.clone() }
+}
+
+#[test]
+fn every_chip_is_noted_and_undone_and_a_neighbouring_topic_joins_interests() {
+    run(async {
+        let bus = Bus::start();
+        let connection = bus.connect();
+        let mut service = Service::start(&bus);
+        service.ready(&connection).await;
+        let client = bus::on(connection.clone(), Caller::Application, PROFILE).expect("a client");
+        let (now, _) = fix_clock(&client).await;
+        let near =
+            with(article(2, &now), &[("/topic", json!("Energy markets")), ("/neighbour_of", json!("Economics"))]);
+        let filled = put(&client, &[article(1, &now), near]).await;
+        let (plain, near) = (id("a_test0001"), id("a_test0002"));
+
+        let heard = Told::default();
+        let _watch = client.watch(listener(&heard));
+        until("the watch to hear the service", || heard.borrow().len() == 1).await;
+        heard.take();
+
+        // Each chip of the reader is one note. None of these changes what a window shows.
+        let chips = [
+            (Chip::MoreTopic, Some("Test topic")),
+            (Chip::MoreSubject, Some("Test subject")),
+            (Chip::MoreSource, Some("Test Source")),
+            (Chip::MoreDifficulty, None),
+            (Chip::LessTopic, Some("Test topic")),
+            (Chip::LessSubject, Some("Test subject")),
+            (Chip::LessSource, Some("Test Source")),
+            (Chip::TooBasic, None),
+            (Chip::TooAdvanced, None),
+        ];
+        let mut notes = Vec::new();
+        for (chip, name) in chips {
+            let noted = client.feedback(&plain, chip).await.unwrap_or_else(|refused| panic!("{chip:?}: {refused}"));
+            let said = (noted.result.direction, noted.result.scope, noted.result.detail);
+            assert_eq!((noted.rev, said, noted.result.name.as_deref()), (filled, chip.coded(), name), "{chip:?}");
+            notes.push(noted.result.feedback_id);
+        }
+        let mut distinct = notes.clone();
+        distinct.sort();
+        distinct.dedup();
+        assert_eq!(distinct.len(), 9);
+        assert_eq!(
+            client.feedback(&id("a_nosucharticle"), Chip::MoreTopic).await.expect_err("no article").code,
+            Code::NotFound
+        );
+
+        // Undo takes a note back once.
+        assert_eq!(client.undo(&notes[0]).await.expect("feedback.undo").rev, filled);
+        assert_eq!(client.undo(&notes[0]).await.expect_err("already undone").code, Code::NotFound);
+        assert_eq!(client.undo(&id("f_nosuchnote")).await.expect_err("no note").code, Code::NotFound);
+
+        // More on the topic of a neighbouring article puts that topic in Interests, at Normal.
+        let more = client.feedback(&near, Chip::MoreTopic).await.expect("feedback.add");
+        assert_eq!((more.rev, more.result.name.as_deref()), (filled + 1, Some("Energy markets")));
+        let settings = client.settings().await.expect("settings.get").result;
+        let followed =
+            ["Economics", "Finance and markets", "AI", "Technology", "Quantitative finance", "Energy markets"];
+        assert_eq!(names(&settings.interests.topics), followed);
+        assert_eq!(settings.interests.topics.0[5].1, Weight::Normal);
+        // Once it is there, a second note adds nothing.
+        let again = client.feedback(&near, Chip::MoreTopic).await.expect("feedback.add");
+        assert_eq!(again.rev, filled + 1);
+        assert_eq!(heard_to(&heard, filled + 1).await, [format!("changed at {}: shelf settings", filled + 1)]);
+
+        // The notes outlive the service that took them: this Undo is of a note given before a restart.
+        assert_eq!(service.stop().await, Some(0));
+        let mut service = Service::start(&bus);
+        service.ready(&connection).await;
+        until("the watch to hear the service again", || heard.borrow().len() == 2).await;
+        heard.take();
+        assert_eq!(client.undo(&again.result.feedback_id).await.expect("feedback.undo").rev, filled + 1);
+        assert_eq!(client.undo(&more.result.feedback_id).await.expect("feedback.undo").rev, filled + 2);
+        assert_eq!(names(&client.settings().await.expect("settings.get").result.interests.topics), followed[..5]);
+        assert_eq!(heard_to(&heard, filled + 2).await, [format!("changed at {}: shelf settings", filled + 2)]);
+
+        // A topic the user has since weighted is theirs, and Undo of the note leaves it.
+        let third = client.feedback(&near, Chip::MoreTopic).await.expect("feedback.add");
+        let weighted =
+            client.set(&[Change::Topic("Energy markets".to_owned(), Weight::More)]).await.expect("settings.set");
+        assert_eq!((third.rev, weighted.rev), (filled + 3, filled + 4));
+        assert_eq!(client.undo(&third.result.feedback_id).await.expect("feedback.undo").rev, filled + 4);
+        let settings = client.settings().await.expect("settings.get").result;
+        assert_eq!(settings.interests.topics.0[5], ("Energy markets".to_owned(), Weight::More));
+
+        assert_eq!(service.stop().await, Some(0));
+    });
+}
+
+#[test]
+fn the_library_lists_pages_and_finds_words_where_the_contract_says() {
+    run(async {
+        let bus = Bus::start();
+        let connection = bus.connect();
+        let mut service = Service::start(&bus);
+        service.ready(&connection).await;
+        let client = bus::on(connection.clone(), Caller::Application, PROFILE).expect("a client");
+        let (now, at) = fix_clock(&client).await;
+
+        // One article for each place a search looks, in the order the contract names the places.
+        // The text is composed, as the contract's texts are. `g\u{303}` has no composed form.
+        let text = "\u{1d49c}\u{1d4c1}\u{1d4c5}\u{1d4bd}\u{1d4b6} \u{1f1e6}\u{1f1fa} caf\u{e9} g\u{303}uide: the Bandicoot burrows, \
+                    and a second bandicoot follows.";
+        let documents = [
+            with(article(1, &now), &[("/ai/headline_rewritten", json!("Quokka census finishes early"))]),
+            with(article(2, &now), &[("/topic", json!("Wombat policy"))]),
+            with(article(3, &now), &[("/subject", json!("Numbat habitat"))]),
+            with(article(4, &now), &[("/source/name", json!("Bilby Gazette"))]),
+            with(article(5, &now), &[("/headline_original", json!("Dugong count revised"))]),
+            with(article(6, &now), &[("/ai/summary", json!("The potoroo returned."))]),
+            with(article(7, &now), &[("/body/0/text", json!(text))]),
+            // A primer, which the list puts after the news.
+            with(article(8, &now), &[("/kind", json!("primer"))]),
+            // Kept and hidden: in Kept, and in no other list.
+            with(article(9, &now), &[("/state/kept", json!(true)), ("/state/hidden", json!(true))]),
+            // Hidden: in no list.
+            with(article(10, &now), &[("/state/hidden", json!(true))]),
+            // Stored with no AI text and only an excerpt: listed under its own headline.
+            with(
+                article(11, &now),
+                &[("/access", json!("partial")), ("/prepared", json!("none")), ("/ai", Value::Null)],
+            ),
+        ];
+        put(&client, &documents).await;
+
+        let everything = [
+            "a_test0001",
+            "a_test0002",
+            "a_test0003",
+            "a_test0004",
+            "a_test0005",
+            "a_test0006",
+            "a_test0007",
+            "a_test0011",
+            "a_test0008",
+        ];
+        let all = client.library(View::All, None, 100, None).await.expect("library.list").result;
+        assert_eq!((all.view, all.query.as_deref(), all.count, &all.next_cursor), (View::All, None, 9, &None));
+        assert_eq!(listed(&all), everything);
+        assert!(all.rows.iter().all(|row| row.found.is_none() && !row.kept));
+        let (first, bare) = (&all.rows[0], &all.rows[7]);
+        assert_eq!(
+            (first.headline.as_str(), first.headline_is),
+            ("Quokka census finishes early", HeadlineIs::Rewritten)
+        );
+        assert_eq!((bare.headline.as_str(), bare.headline_is), ("Original headline 11", HeadlineIs::Original));
+        assert_eq!((bare.access, bare.prepared, all.rows[8].kind), (Access::Partial, Prepared::None, Kind::Primer));
+        let kept = client.library(View::Kept, None, 100, None).await.expect("library.list").result;
+        assert_eq!((listed(&kept), kept.count, kept.rows[0].kept), (vec!["a_test0009"], 1, true));
+        assert_eq!(client.article(&id("a_test0009")).await.expect("article.get").result.state.kept_at, Some(at));
+
+        // Pages: each says how many rows there are in all, and the last gives no cursor.
+        let mut paged = Vec::new();
+        let mut cursor: Option<String> = None;
+        for size in [4, 4, 1] {
+            let page = client.library(View::All, None, 4, cursor.as_deref()).await.expect("library.list").result;
+            assert_eq!((page.rows.len(), page.count), (size, 9));
+            paged.extend(page.rows);
+            cursor = page.next_cursor;
+        }
+        assert_eq!((paged, cursor), (all.rows.clone(), None));
+        for (limit, cursor) in [(0, None), (101, None), (4, Some("0|-|a_test0001 ")), (4, Some("never given"))] {
+            let refused = client.library(View::All, None, limit, cursor).await.expect_err("out of the contract");
+            assert_eq!(refused.code, Code::InvalidParams, "limit {limit}, cursor {cursor:?}");
+        }
+
+        // A search says where it found its words, and its spans mark them in the text it gives.
+        let found = async |query: &str| {
+            let page = client
+                .library(View::All, Some(query), 100, None)
+                .await
+                .unwrap_or_else(|refused| panic!("{query:?}: {refused}"));
+            let rows = page.result.rows.into_iter().map(|row| {
+                let found = row.found.unwrap_or_else(|| panic!("{query:?} found {} nowhere", row.article_id.as_str()));
+                let marked: Vec<String> = span::usable(&found.text, &found.spans)
+                    .into_iter()
+                    .map(|range| {
+                        found.text[range.unwrap_or_else(|| panic!("{query:?}: a span the client drops in {found:?}"))]
+                            .to_owned()
+                    })
+                    .collect();
+                (row.article_id.as_str().to_owned(), found.field, found.text, marked)
+            });
+            (page.result.query, page.result.count, rows.collect::<Vec<_>>())
+        };
+        let one = |article: &str, field: MatchField, text: &str, marked: &[&str]| {
+            (
+                article.to_owned(),
+                field,
+                text.to_owned(),
+                marked.iter().map(|part| (*part).to_owned()).collect::<Vec<_>>(),
+            )
+        };
+        let places = [
+            ("quokka", one("a_test0001", MatchField::Headline, "Quokka census finishes early", &["Quokka"])),
+            ("WOMBAT pol", one("a_test0002", MatchField::Topic, "Wombat policy", &["Wombat pol"])),
+            ("numbat", one("a_test0003", MatchField::Subject, "Numbat habitat", &["Numbat"])),
+            ("bilby gazette", one("a_test0004", MatchField::Source, "Bilby Gazette", &["Bilby Gazette"])),
+            ("dugong", one("a_test0005", MatchField::HeadlineOriginal, "Dugong count revised", &["Dugong"])),
+            ("potoroo", one("a_test0006", MatchField::Summary, "The potoroo returned.", &["potoroo"])),
+            // After characters outside the basic plane, a flag and two accents, twice.
+            ("bandicoot", one("a_test0007", MatchField::Text, text, &["Bandicoot", "bandicoot"])),
+            ("caf\u{e9} g\u{303}", one("a_test0007", MatchField::Text, text, &["caf\u{e9} g\u{303}"])),
+            ("the bandi", one("a_test0007", MatchField::Text, text, &["the Bandi"])),
+        ];
+        for (query, row) in places {
+            assert_eq!(found(query).await, (Some(query.to_owned()), 1, vec![row]), "{query:?}");
+        }
+        // The accent is found however the query writes it, and the query comes back composed.
+        let composed = found("cafe\u{301}").await;
+        assert_eq!(
+            (composed.0.as_deref(), composed.2[0].3.as_slice()),
+            (Some("caf\u{e9}"), ["caf\u{e9}".to_owned()].as_slice())
+        );
+        // A match that ends inside a word ends where a character does: `g` takes the mark that sits on it.
+        let inside = [
+            one("a_test0004", MatchField::Source, "Bilby Gazette", &["G"]),
+            one("a_test0007", MatchField::Text, text, &["g\u{303}"]),
+        ];
+        assert_eq!(found("g").await, (Some("g".to_owned()), 2, inside.to_vec()));
+        // A match starts where a word starts, and only the last word may end inside one.
+        for nowhere in ["andicoot", "bandi burrows", "bandicoot the", "zebra"] {
+            assert_eq!(found(nowhere).await, (Some(nowhere.to_owned()), 0, vec![]), "{nowhere:?}");
+        }
+        // Every listed article holds this word in a headline. The shown headline is looked at first, and
+        // the original one answers for the row whose rewritten headline does not hold the word.
+        let (_, count, rows) = found("headline").await;
+        let fields: Vec<(&str, MatchField)> =
+            rows.iter().map(|(article, field, _, _)| (article.as_str(), *field)).collect();
+        let shown = |article| {
+            (article, if article == "a_test0001" { MatchField::HeadlineOriginal } else { MatchField::Headline })
+        };
+        assert_eq!((count, fields), (9, everything.map(shown).to_vec()));
+        assert_eq!(rows[0].2, "Original headline 1");
+        let kept = client.library(View::Kept, Some("headline"), 100, None).await.expect("library.list").result;
+        assert_eq!(listed(&kept), ["a_test0009"]);
+
+        // A query with no letter or digit is no query.
+        let none = client.library(View::All, Some(" \u{2014} !? "), 100, None).await.expect("library.list").result;
+        assert_eq!(none, all);
+        let long = "a".repeat(201);
+        assert_eq!(
+            client.library(View::All, Some(&long), 100, None).await.expect_err("too long").code,
+            Code::InvalidParams
+        );
+        assert_eq!(
+            client.library(View::All, Some(&long[..200]), 100, None).await.expect("library.list").result.count,
+            0
+        );
+
+        // The same answers after a restart, with nothing but the store to answer from.
+        let before = found("bandicoot").await;
+        assert_eq!(service.stop().await, Some(0));
+        let mut service = Service::start(&bus);
+        service.ready(&connection).await;
+        assert_eq!(found("bandicoot").await, before);
+        assert_eq!(client.library(View::All, None, 100, None).await.expect("library.list").result, all);
+        assert_eq!(service.stop().await, Some(0));
+    });
+}
+
+#[test]
+fn the_service_refuses_what_the_contract_refuses_and_the_client_reads_each_refusal() {
+    run(async {
+        let bus = Bus::start();
+        let connection = bus.connect();
+        let mut service = Service::start(&bus);
+        service.ready(&connection).await;
+        let client = bus::on(connection.clone(), Caller::Application, PROFILE).expect("a client");
+        let (now, _) = fix_clock(&client).await;
+        let filled = put(&client, &[article(1, &now)]).await;
+        let (held, absent) = (id("a_test0001"), id("a_nosucharticle"));
+
+        // What a typed call can be refused for.
+        assert_eq!(client.article(&absent).await.expect_err("no article").code, Code::NotFound);
+        assert_eq!(client.keep(&absent, true).await.expect_err("no article").code, Code::NotFound);
+        assert_eq!(client.hide(&absent, true).await.expect_err("no article").code, Code::NotFound);
+        assert_eq!(client.opened(&absent).await.expect_err("no article").code, Code::NotFound);
+        assert_eq!(client.reached_end(&absent).await.expect_err("no article").code, Code::NotFound);
+        assert_eq!(client.different().await.expect_err("no selection is shown").code, Code::Conflict);
+        assert_eq!(
+            client.commit(&id("s_nosuchselection"), false).await.expect_err("nothing waits").code,
+            Code::NotPending
+        );
+
+        // What only a client with a defect would send, each answered under the id it was sent with.
+        let refusals = [
+            ("no.such_method", json!({}), Code::UnknownMethod),
+            // A name no method could have is refused as a request, before it is looked up.
+            ("Shelf.Get", json!({}), Code::InvalidParams),
+            ("shelf.get", json!({"also": 1}), Code::InvalidParams),
+            ("shelf.get", json!([]), Code::InvalidParams),
+            ("article.set", json!({"id": held.as_str()}), Code::InvalidParams),
+            ("article.set", json!({"id": held.as_str(), "kept": 1}), Code::InvalidParams),
+            ("article.reading", json!({"id": held.as_str(), "opened": false}), Code::InvalidParams),
+            ("article.reading", json!({"id": held.as_str()}), Code::InvalidParams),
+            ("article.get", json!({"id": "A_TEST0001"}), Code::InvalidParams),
+            (
+                "feedback.add",
+                json!({"article_id": held.as_str(), "direction": "less", "scope": "difficulty"}),
+                Code::InvalidParams,
+            ),
+            (
+                "feedback.add",
+                json!({"article_id": held.as_str(), "direction": "more", "scope": "topic", "detail": "too_basic"}),
+                Code::InvalidParams,
+            ),
+            ("library.list", json!({"view": "bookmarks", "limit": 10}), Code::InvalidParams),
+            ("library.list", json!({"view": "all"}), Code::InvalidParams),
+            ("settings.set", json!({}), Code::InvalidParams),
+            ("dev.put_article", json!({"document": {"id": "a_test0002"}}), Code::InvalidParams),
+        ];
+        for (method, params, code) in refusals {
+            let refused = client.call::<Value>(method, params.clone()).await.expect_err("a refusal");
+            assert_eq!(refused.code, code, "{method} {params}: {refused}");
+        }
+        // A request over the bound is not sent at all.
+        let large = client.call::<Value>("dev.put_article", json!({"document": "x".repeat(70_000)})).await;
+        assert_eq!(large.expect_err("over 64 kB").code, Code::TooLarge);
+
+        // What is not a request at all, sent as text: the answer names no id, or the one that could be read.
+        let refused = |text: &str| {
+            let answer = raw(&connection, text);
+            assert_eq!((&answer["v"], &answer["ok"]), (&json!(1), &json!(false)), "{answer}");
+            assert!(answer.get("rev").is_none() && answer.get("result").is_none(), "{answer}");
+            (answer["id"].clone(), answer["error"]["code"].as_str().expect("a code").to_owned())
+        };
+        let invalid = |id: Value| (id, "invalid_params".to_owned());
+        assert_eq!(refused("not JSON"), invalid(Value::Null));
+        assert_eq!(refused("[1, 2]"), invalid(Value::Null));
+        assert_eq!(refused(r#"{"v":1,"id":7,"method":"shelf.get","params":{},"more":true}"#), invalid(json!(7)));
+        assert_eq!(refused(r#"{"v":1,"id":7,"method":"shelf.get","params":"none"}"#), invalid(json!(7)));
+        assert_eq!(refused(r#"{"v":1,"id":7,"method":7,"params":{}}"#), invalid(json!(7)));
+        assert_eq!(refused(r#"{"v":1,"id":1.5,"method":"shelf.get","params":{}}"#), invalid(Value::Null));
+        assert_eq!(refused(r#"{"v":1,"id":9007199254740993,"method":"shelf.get","params":{}}"#), invalid(Value::Null));
+        assert_eq!(refused(r#"{"v":1,"id":[7],"method":"shelf.get","params":{}}"#), invalid(Value::Null));
+        assert_eq!(
+            refused(&format!(r#"{{"v":1,"id":"{}","method":"shelf.get","params":{{}}}}"#, "i".repeat(65))),
+            invalid(Value::Null)
+        );
+        assert_eq!(
+            refused(r#"{"v":2,"id":7,"method":"shelf.get","params":{}}"#),
+            (json!(7), "unsupported_version".to_owned())
+        );
+        let padded = format!(r#"{{"v":1,"id":7,"method":"shelf.get","params":{{}}}}{}"#, " ".repeat(64 * 1024));
+        assert_eq!(refused(&padded), (Value::Null, "too_large".to_owned()));
+        // The greeting says which contract the service speaks when it is asked for another.
+        let other =
+            raw(&connection, r#"{"v":1,"id":"h","method":"service.hello","params":{"client":"joint","contract":2}}"#);
+        assert_eq!((&other["id"], &other["error"]["code"]), (&json!("h"), &json!("unsupported_version")));
+        assert_eq!(other["error"]["detail"]["speaks"], json!([1]));
+        // An id the contract allows comes back as it was sent: a string, the largest integer, null.
+        for sent in [json!("a string of an id"), json!(9007199254740992u64), json!(-9007199254740992i64), Value::Null] {
+            let answer =
+                raw(&connection, &json!({"v": 1, "id": sent, "method": "shelf.get", "params": {}}).to_string());
+            assert_eq!((&answer["id"], &answer["ok"]), (&sent, &json!(true)), "{answer}");
+        }
+
+        // None of it changed anything, and the service is still the one that was asked.
+        let article = client.article(&held).await.expect("article.get");
+        assert_eq!((article.rev, article.result.state.seen), (filled, false));
+        assert_eq!(service.stop().await, Some(0));
     });
 }
