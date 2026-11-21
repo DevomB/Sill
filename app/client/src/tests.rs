@@ -4,6 +4,8 @@
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::future::Future;
+use std::os::unix::ffi::OsStrExt;
+use std::path::Path;
 use std::pin::pin;
 use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
@@ -120,6 +122,11 @@ fn revision(method: &str, id: u64, text: &str) -> Result<u64, Failure> {
         "library.list" => of::<Library>(method, id, text),
         "settings.get" | "settings.set" => of::<Settings>(method, id, text),
         "service.hello" => of::<Hello>(method, id, text),
+        "data.clear" => of::<Cleared>(method, id, text),
+        "data.export" => of::<Exported>(method, id, text),
+        "data.reset" => of::<Reset>(method, id, text),
+        // A method of a development profile has no typed call. Only its envelope is read.
+        other if other.starts_with("dev.") => of::<Value>(method, id, text),
         other => panic!("this test knows no document for {other}"),
     }
 }
@@ -981,8 +988,14 @@ fn an_event_says_what_moved_and_one_that_cannot_be_read_says_everything_did() {
     let events = contract("vectors/events.json");
     let read: Vec<Changed> =
         events["events"].as_array().expect("events").iter().map(|event| Changed::read(&event.to_string())).collect();
-    assert_eq!(read.len(), 4);
+    assert!(read.len() >= 4, "only {} events were found", read.len());
     let id = |id: &str| Id::parse(id).expect("an id");
+    // An event with every place taken may have left articles out, so it names one it does not list.
+    for (event, read) in events["events"].as_array().expect("events").iter().zip(&read) {
+        let topics = event["topics"].as_array().expect("topics");
+        assert!(read.rev.is_some(), "{event}");
+        assert_eq!(read.article(&id("a_unlisted")), topics.len() == envelope::TOPICS_LIMIT, "{event}");
+    }
     assert_eq!(
         (read[0].rev, read[0].shelf, read[0].status, read[0].settings, read[0].library),
         (Some(58), true, true, false, false)
@@ -1343,4 +1356,100 @@ fn a_service_replaced_while_it_was_being_greeted_is_greeted_again() {
     ear.replace(script_ear.take());
     now(client.shelf()).expect("shelf.get");
     assert_eq!(methods(&sent), ["service.hello", "service.hello", "shelf.get"]);
+}
+
+#[test]
+fn an_event_with_every_place_taken_is_read_as_naming_every_article() {
+    // Two topics that are not articles, then as many articles as asked for.
+    let event = |articles: usize| {
+        let mut topics = vec!["library".to_owned(), "shelf".to_owned()];
+        topics.extend((0..articles).map(|n| format!("article:a_listed{n:04}")));
+        Changed::read(&json!({"v": 1, "event": "changed", "rev": 70, "topics": topics}).to_string())
+    };
+    let (listed, left_out) = (id("a_listed0000"), id("a_leftout0000"));
+    let named = |changed: &Changed| (changed.rev, changed.shelf, changed.status, changed.settings, changed.library);
+
+    // One place free: the event named every article it had to.
+    let short = event(envelope::TOPICS_LIMIT - 3);
+    assert_eq!(named(&short), (Some(70), true, false, false, true));
+    assert!(short.article(&listed) && !short.article(&left_out));
+
+    // Every place taken: the service may have cut articles off, so each one may have changed.
+    // The other topics are never cut, and are read as they stand.
+    let full = event(envelope::TOPICS_LIMIT - 2);
+    assert_eq!(named(&full), (Some(70), true, false, false, true));
+    assert!(full.article(&listed) && full.article(&left_out));
+
+    // More than an event may hold is not the contract's event.
+    let over = event(envelope::TOPICS_LIMIT - 1);
+    assert_eq!(named(&over), (Some(70), true, true, true, true));
+    assert!(over.article(&left_out));
+}
+
+#[test]
+fn the_data_calls_send_what_the_contract_names_and_read_only_the_answer_that_fits() {
+    const FILE: &str = "/home/reader/Documents/sill-export-20261115T181000Z.zip";
+    let directory = Path::new("/home/reader/Documents");
+    let answers = |learning: Value, everything: Value| {
+        scripted("dev-a", move |method, params| match (method, params["scope"].as_str()) {
+            ("service.hello", _) => hello("dev-a"),
+            ("data.clear", _) => Answer::Result(json!({"removed": 3, "remaining": 2})),
+            ("data.export", _) => Answer::Result(json!({"path": FILE})),
+            ("data.reset", Some("learning")) => Answer::Result(learning.clone()),
+            ("data.reset", Some("everything")) => Answer::Result(everything.clone()),
+            _ => Answer::Lost,
+        })
+    };
+
+    let (client, sent, _) = answers(json!({"export": null}), json!({"export": FILE}));
+    let cleared = now(client.clear()).expect("data.clear");
+    assert_eq!((cleared.rev, cleared.result), (9, Cleared { removed: 3, remaining: 2 }));
+    assert_eq!(now(client.export(directory)).expect("data.export").result.path.as_str(), FILE);
+    assert_eq!(now(client.reset_learning()).expect("data.reset").result, Done {});
+    assert_eq!(now(client.reset_everything(directory)).expect("data.reset").result.path.as_str(), FILE);
+    let requests: Vec<(Value, Value)> =
+        sent.borrow()[1..].iter().map(|request| (request["method"].clone(), request["params"].clone())).collect();
+    assert_eq!(
+        requests,
+        [
+            (json!("data.clear"), json!({})),
+            (json!("data.export"), json!({"directory": "/home/reader/Documents"})),
+            (json!("data.reset"), json!({"scope": "learning", "confirm": "learning"})),
+            (
+                json!("data.reset"),
+                json!({"scope": "everything", "confirm": "everything", "directory": "/home/reader/Documents"})
+            ),
+        ]
+    );
+
+    // A directory whose name is not Unicode cannot be written in a request, and no request is sent.
+    let unnamed = Path::new(std::ffi::OsStr::from_bytes(b"/home/reader/\xff"));
+    let before = sent.borrow().len();
+    assert_eq!(now(client.export(unnamed)).expect_err("no such request").code, Code::InvalidParams);
+    assert_eq!(now(client.reset_everything(unnamed)).expect_err("no such request").code, Code::InvalidParams);
+    assert_eq!(sent.borrow().len(), before);
+
+    // An answer of the other reset, or one that lacks `export`, is not read as a reset that was done.
+    for (learning, everything) in [
+        (json!({"export": FILE}), json!({"export": null})),
+        (json!({}), json!({})),
+        (json!({"export": ""}), json!({"export": "sill-export-20261115T181000Z.zip"})),
+        (json!({"export": 0}), json!({"export": "/home/reader/a\u{7}.zip"})),
+    ] {
+        let (client, _, _) = answers(learning.clone(), everything.clone());
+        assert_eq!(now(client.reset_learning()).expect_err("not that reset").code, Code::Unreadable, "{learning}");
+        let refused = now(client.reset_everything(directory)).expect_err("not that reset");
+        assert_eq!(refused.code, Code::Unreadable, "{everything}");
+    }
+
+    // The result documents themselves.
+    assert!(reads::<Cleared>(&json!({"removed": 0, "remaining": 0, "later": true})));
+    for bad in [json!({"removed": 3}), json!({"removed": -1, "remaining": 2}), json!({"removed": 1.5, "remaining": 2})]
+    {
+        assert!(!reads::<Cleared>(&bad), "{bad}");
+    }
+    for bad in [json!({}), json!({"path": null}), json!({"path": "Documents/export.zip"}), json!({"path": "/a\nb.zip"})]
+    {
+        assert!(!reads::<Exported>(&bad), "{bad}");
+    }
 }

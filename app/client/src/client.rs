@@ -1,12 +1,16 @@
 //! The calls a window makes to the service, typed by the contract's documents.
 use std::cell::Cell;
 use std::future::Future;
+use std::path::Path;
 use std::rc::Rc;
 
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use crate::doc::{Article, Change, Chip, Done, Feedback, Hello, Id, Library, Marked, Selection, Settings, Shelf, View};
+use crate::doc::{
+    Article, Change, Chip, Cleared, Done, Exported, Feedback, Hello, Id, Library, Marked, Reset, Selection, Settings,
+    Shelf, View,
+};
 use crate::envelope::{self, Changed, Code, Failure, Reply};
 
 /// What a transport hears while it is watched.
@@ -177,6 +181,40 @@ impl<T: Transport> Client<T> {
         self.call("settings.set", json!({"changes": Change::document(changes)})).await
     }
 
+    /// Clear: removes the saved articles that nothing holds on to. Kept
+    /// articles stay, and so do the ones the shelf shows or waits to show.
+    pub async fn clear(&self) -> Result<Reply<Cleared>, Failure> {
+        self.call("data.clear", json!({})).await
+    }
+
+    /// Writes an export as a new file in `directory`, which is there already
+    /// and is named from the root. No file is ever overwritten.
+    pub async fn export(&self, directory: &Path) -> Result<Reply<Exported>, Failure> {
+        self.call("data.export", json!({"directory": named(directory)?})).await
+    }
+
+    /// Reset learning: removes the feedback and the read-to-the-end records,
+    /// and returns interests and levels to their defaults.
+    pub async fn reset_learning(&self) -> Result<Reply<Done>, Failure> {
+        let reply: Reply<Reset> = self.call("data.reset", json!({"scope": "learning", "confirm": "learning"})).await?;
+        match reply.result.export {
+            None => Ok(Reply { rev: reply.rev, result: Done {} }),
+            Some(_) => Err(Failure::new(Code::Unreadable, "data.reset: a reset of learning answered with an export")),
+        }
+    }
+
+    /// Reset everything: writes an export into `directory` as
+    /// [`Client::export`] does, then removes all that the service stores.
+    /// When the export cannot be written, nothing is removed.
+    pub async fn reset_everything(&self, directory: &Path) -> Result<Reply<Exported>, Failure> {
+        let params = json!({"scope": "everything", "confirm": "everything", "directory": named(directory)?});
+        let reply: Reply<Reset> = self.call("data.reset", params).await?;
+        match reply.result.export {
+            Some(path) => Ok(Reply { rev: reply.rev, result: Exported { path } }),
+            None => Err(Failure::new(Code::Unreadable, "data.reset: a reset of everything answered with no export")),
+        }
+    }
+
     /// Any method of the contract, for the ones above and for a method this
     /// client has no typed call for yet.
     pub async fn call<R: DeserializeOwned>(&self, method: &str, params: Value) -> Result<Reply<R>, Failure> {
@@ -233,4 +271,12 @@ impl<T: Transport> Client<T> {
             }
         }
     }
+}
+
+/// The directory as the contract can carry it. A request is JSON text, so a
+/// directory whose name is not Unicode cannot be named and is not sent.
+fn named(directory: &Path) -> Result<&str, Failure> {
+    directory.to_str().ok_or_else(|| {
+        Failure::new(Code::InvalidParams, format!("{} has a name that is not Unicode text", directory.display()))
+    })
 }

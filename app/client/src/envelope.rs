@@ -159,6 +159,10 @@ pub fn response<T: DeserializeOwned>(method: &str, id: u64, text: &str) -> Resul
     }
 }
 
+/// The most topics one event holds (`contract/schema/envelope.json`). The
+/// service leaves articles out of an event that would hold more.
+pub const TOPICS_LIMIT: usize = 16;
+
 /// What a `Changed` signal says moved. It carries no content: a client re-reads what it shows.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Changed {
@@ -169,12 +173,15 @@ pub struct Changed {
     pub settings: bool,
     pub library: bool,
     articles: Vec<String>,
+    /// The event holds as many topics as one can, so it may have left articles out.
+    full: bool,
     everything: bool,
 }
 
 impl Changed {
     /// Reads an event. One that is not the contract's event, or names a topic
     /// this client does not know, is read as "everything may have changed".
+    /// One that is full is read as naming every article.
     pub fn read(text: &str) -> Changed {
         #[derive(Deserialize)]
         struct Event {
@@ -191,6 +198,7 @@ impl Changed {
             settings: true,
             library: true,
             articles: Vec::new(),
+            full: false,
             everything: true,
         };
         let Ok(event) = serde_json::from_str::<Event>(text) else {
@@ -199,7 +207,12 @@ impl Changed {
         if event.v != u64::from(VERSION) || event.event != "changed" {
             return everything(None);
         }
-        let mut changed = Changed { rev: Some(event.rev), ..Changed::default() };
+        if event.topics.len() > TOPICS_LIMIT {
+            // More than the contract lets an event hold: not an event this client can trust.
+            return everything(Some(event.rev));
+        }
+        let full = event.topics.len() == TOPICS_LIMIT;
+        let mut changed = Changed { rev: Some(event.rev), full, ..Changed::default() };
         for topic in event.topics {
             match topic.as_str() {
                 "shelf" => changed.shelf = true,
@@ -217,6 +230,6 @@ impl Changed {
 
     /// Whether the article with this id may have changed.
     pub fn article(&self, id: &crate::doc::Id) -> bool {
-        self.everything || self.articles.iter().any(|changed| changed == id.as_str())
+        self.everything || self.full || self.articles.iter().any(|changed| changed == id.as_str())
     }
 }

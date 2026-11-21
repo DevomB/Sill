@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use std::fs;
 use std::future::Future;
 use std::io::{BufRead, BufReader};
-use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::rc::Rc;
@@ -1096,6 +1096,475 @@ fn the_service_refuses_what_the_contract_refuses_and_the_client_reads_each_refus
         // None of it changed anything, and the service is still the one that was asked.
         let article = client.article(&held).await.expect("article.get");
         assert_eq!((article.rev, article.result.state.seen), (filled, false));
+        assert_eq!(service.stop().await, Some(0));
+    });
+}
+
+/// Every event as the service sent it, for what the client's reading of one does not keep.
+fn sent(connection: &gio::DBusConnection) -> (gio::SignalSubscription, Rc<RefCell<Vec<Value>>>) {
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let heard = events.clone();
+    let subscription = connection.subscribe_to_signal(
+        Some(NAME),
+        Some(INTERFACE),
+        Some("Changed"),
+        Some(OBJECT),
+        None,
+        gio::DBusSignalFlags::NONE,
+        move |signal| {
+            let (_, event) = signal.parameters.get::<(u64, String)>().expect("an event of a number and a text");
+            heard.borrow_mut().push(serde_json::from_str(&event).expect("an event in JSON"));
+        },
+    );
+    (subscription, events)
+}
+
+#[test]
+fn saved_articles_expire_after_fourteen_days_and_clear_removes_what_nothing_holds() {
+    run(async {
+        let bus = Bus::start();
+        let connection = bus.connect();
+        let mut service = Service::start(&bus);
+        service.ready(&connection).await;
+        let client = bus::on(connection.clone(), Caller::Application, PROFILE).expect("a client");
+        let (now, at) = fix_clock(&client).await;
+
+        // Fourteen days are 336 hours. All of these were fetched long before that, but for 9, just
+        // past it, and 10, just short of it. 1 to 3 are on the shelf and 4 and 5 wait to be; 6 is
+        // kept and links to the explainer 8; nothing links to the explainer 7; 11 is hidden and 12 read.
+        let aged = |n: u32, hours: i32| with(article(n, &now), &[("/fetched_at", json!(stamp(&now, hours)))]);
+        let explainer = |n: u32| with(aged(n, 400), &[("/kind", json!("primer"))]);
+        let held: Vec<Value> = (1..=5).map(|n| aged(n, 400)).collect();
+        let link = json!([{"label": "primer", "article_id": "a_test0008", "headline": "Original headline 8"}]);
+        let kept = with(
+            aged(6, 400),
+            &[("/state/kept", json!(true)), ("/state/kept_at", json!(at.as_str())), ("/deeper", link)],
+        );
+        let hidden = with(aged(11, 400), &[("/state/hidden", json!(true))]);
+        let read = with(aged(12, 400), &[("/state/seen", json!(true)), ("/state/read", json!(true))]);
+        put(&client, &held).await;
+        put(&client, &[explainer(7), explainer(8), kept, aged(9, 337), aged(10, 335), hidden, read]).await;
+        let shown = selection_of("s_test000001", "scheduled", &at, &held[0..3], false);
+        let waiting = selection_of("s_test000002", "scheduled", &at, &held[3..5], false);
+        dev(&client, "dev.put_selection", json!({"document": shown, "as": "shown"})).await;
+        let filled = dev(&client, "dev.put_selection", json!({"document": waiting, "as": "pending"})).await;
+
+        let watched: Vec<Id> = [1, 7, 9, 10, 11, 12].iter().map(|n| id(&format!("a_test{n:04}"))).collect();
+        let heard = Told::default();
+        let _watch = client.watch(watching(&heard, &watched));
+        until("the watch to hear the service", || heard.borrow().len() == 1).await;
+        heard.take();
+        let (_subscription, events) = sent(&connection);
+        assert_eq!(client.shelf().await.expect("shelf.get").result.different.saved_unread, 5);
+
+        // What is past its fourteen days goes, unless a selection, Keep or being an explainer holds
+        // it. A hidden article and a read one go like any other.
+        let swept = client.call::<Value>("dev.sweep", json!({})).await.expect("dev.sweep");
+        assert_eq!((swept.rev, &swept.result), (filled + 1, &json!({"expired": 3})));
+        let again = client.call::<Value>("dev.sweep", json!({})).await.expect("dev.sweep");
+        assert_eq!((again.rev, &again.result), (filled + 1, &json!({"expired": 0})));
+        let gone = "article:a_test0009 article:a_test0011 article:a_test0012";
+        assert_eq!(heard_to(&heard, filled + 1).await, [format!("changed at {}: shelf library {gone}", filled + 1)]);
+        for gone in ["a_test0009", "a_test0011", "a_test0012"] {
+            assert_eq!(client.article(&id(gone)).await.expect_err(gone).code, Code::NotFound, "{gone}");
+        }
+        let all = client.library(View::All, None, 100, None).await.expect("library.list").result;
+        assert_eq!(
+            listed(&all),
+            [
+                "a_test0001",
+                "a_test0002",
+                "a_test0003",
+                "a_test0004",
+                "a_test0005",
+                "a_test0006",
+                "a_test0010",
+                "a_test0007",
+                "a_test0008"
+            ]
+        );
+        assert_eq!(client.shelf().await.expect("shelf.get").result.different.saved_unread, 4);
+
+        // What the user said of an article outlives it: fetched again, the one is hidden still and
+        // the other read.
+        for n in [11, 12] {
+            dev(&client, "dev.put_article", json!({"document": article(n, &now), "as": "fetched"})).await;
+        }
+        let state = client.article(&id("a_test0011")).await.expect("article.get").result.state;
+        assert_eq!((state.hidden, state.seen, state.read), (true, false, false));
+        let state = client.article(&id("a_test0012")).await.expect("article.get").result.state;
+        assert_eq!((state.hidden, state.seen, state.read), (false, true, true));
+        heard_to(&heard, filled + 3).await;
+
+        // Clear removes every saved article that nothing holds, however new, and an explainer too
+        // unless an article that stays links to it.
+        let cleared = client.clear().await.expect("data.clear");
+        assert_eq!((cleared.rev, &cleared.result), (filled + 4, &Cleared { removed: 4, remaining: 7 }));
+        let again = client.clear().await.expect("data.clear");
+        assert_eq!((again.rev, &again.result), (filled + 4, &Cleared { removed: 0, remaining: 7 }));
+        let gone = "article:a_test0007 article:a_test0010 article:a_test0011 article:a_test0012";
+        assert_eq!(heard_to(&heard, filled + 4).await, [format!("changed at {}: shelf library {gone}", filled + 4)]);
+        let held = ["a_test0001", "a_test0002", "a_test0003", "a_test0004", "a_test0005", "a_test0006", "a_test0008"];
+        let all = client.library(View::All, None, 100, None).await.expect("library.list").result;
+        assert_eq!(listed(&all), held);
+        let shelf = client.shelf().await.expect("shelf.get").result;
+        assert_eq!(ids(&shelf.selection.as_ref().expect("a selection").rows), held[..3]);
+        assert_eq!(shelf.pending.as_ref().map(|pending| pending.selection_id.as_str()), Some("s_test000002"));
+        assert_eq!(shelf.different.saved_unread, 2);
+
+        // Fifteen go at once. An event holds sixteen topics, so this one leaves an article out, and
+        // the client reads an event that full as naming every article: one that did not change is
+        // read again, and none that changed is missed.
+        let loose: Vec<Value> = (13..=27).map(|n| article(n, &now)).collect();
+        let more = put(&client, &loose).await;
+        heard_to(&heard, more).await;
+        events.take();
+        let cleared = client.clear().await.expect("data.clear");
+        assert_eq!((cleared.rev, &cleared.result), (more + 1, &Cleared { removed: 15, remaining: 7 }));
+        let every: String = watched.iter().map(|article| format!(" article:{}", article.as_str())).collect();
+        assert_eq!(heard_to(&heard, more + 1).await, [format!("changed at {}: shelf library{every}", more + 1)]);
+        until("the event as it was sent", || !events.borrow().is_empty()).await;
+        let events = events.take();
+        let topics: Vec<&str> =
+            events[0]["topics"].as_array().expect("topics").iter().filter_map(Value::as_str).collect();
+        assert_eq!((events.len(), topics.len()), (1, 16));
+        assert!(topics.contains(&"shelf") && topics.contains(&"library"));
+        assert_eq!(topics.iter().filter(|topic| topic.starts_with("article:a_test00")).count(), 14);
+
+        // The service looks for what has expired when it starts, before a client can hear of it: the
+        // client hears the service come back, and reads everything again as it does at any start.
+        let stale = put(&client, &[aged(30, 400)]).await;
+        heard_to(&heard, stale).await;
+        assert_eq!(service.stop().await, Some(0));
+        let mut service = Service::start(&bus);
+        service.ready(&connection).await;
+        until("the watch to hear the service again", || heard.borrow().len() == 2).await;
+        assert_eq!(client.article(&id("a_test0030")).await.expect_err("expired").code, Code::NotFound);
+        let shelf = client.shelf().await.expect("shelf.get");
+        assert_eq!(shelf.rev, stale + 1);
+        assert_eq!(ids(&shelf.result.selection.as_ref().expect("a selection").rows), held[..3]);
+        assert_eq!(shelf.result.pending.as_ref().map(|pending| pending.selection_id.as_str()), Some("s_test000002"));
+        let all = client.library(View::All, None, 100, None).await.expect("library.list").result;
+        assert_eq!(listed(&all), held);
+        assert_eq!(heard.take(), ["down", "up"]);
+        assert_eq!(service.stop().await, Some(0));
+    });
+}
+
+/// The names in a directory, in order.
+fn entries(directory: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(directory)
+        .unwrap_or_else(|error| panic!("{}: {error}", directory.display()))
+        .map(|entry| entry.expect("an entry").file_name().into_string().expect("a name in Unicode"))
+        .collect();
+    names.sort();
+    names
+}
+
+/// The parts of an export, unpacked into a directory of their own under `into`.
+fn unpacked(export: &str, into: &Path) -> PathBuf {
+    let parts = into.join(Path::new(export).file_stem().expect("a file name"));
+    let done = Command::new("python3").args(["-m", "zipfile", "-e", export]).arg(&parts).status().expect("python3");
+    assert!(done.success(), "{export} is not a zip file");
+    parts
+}
+
+fn part(parts: &Path, name: &str) -> Value {
+    let text = fs::read_to_string(parts.join(name)).unwrap_or_else(|error| panic!("{name}: {error}"));
+    serde_json::from_str(&text).unwrap_or_else(|error| panic!("{name}: {error}"))
+}
+
+/// A part read as the document the client knows. Not by way of `Value`, which sorts the keys of an
+/// object and so loses the order the service wrote them in.
+fn document<T: serde::de::DeserializeOwned>(parts: &Path, name: &str) -> T {
+    let text = fs::read_to_string(parts.join(name)).unwrap_or_else(|error| panic!("{name}: {error}"));
+    serde_json::from_str(&text).unwrap_or_else(|error| panic!("{name}: {error}"))
+}
+
+/// A part that holds one JSON object on each line.
+fn lines(parts: &Path, name: &str) -> Vec<Value> {
+    let text = fs::read_to_string(parts.join(name)).unwrap_or_else(|error| panic!("{name}: {error}"));
+    text.lines().map(|line| serde_json::from_str(line).unwrap_or_else(|error| panic!("{name}: {error}"))).collect()
+}
+
+/// The local calendar date at this moment, which is the day the service counts model calls by.
+fn local_day(moment: &glib::DateTime) -> Day {
+    let date = moment.to_local().expect("the local time").format("%Y-%m-%d").expect("a date").to_string();
+    Day::parse(&date).expect("a contract day")
+}
+
+#[test]
+fn an_export_is_one_new_file_and_each_reset_removes_what_it_names() {
+    run(async {
+        let bus = Bus::start();
+        let connection = bus.connect();
+        let mut service = Service::start(&bus);
+        service.ready(&connection).await;
+        let client = bus::on(connection.clone(), Caller::Application, PROFILE).expect("a client");
+        let fresh = client.settings().await.expect("settings.get").result;
+        let (now, at) = fix_clock(&client).await;
+
+        // A store with something of each kind an export holds: 1 to 3 on the shelf, 4 kept, 5
+        // hidden, 6 read to the end, a note, changed settings and one counted model call.
+        let kept = with(article(4, &now), &[("/state/kept", json!(true)), ("/state/kept_at", json!(at.as_str()))]);
+        let hidden = with(article(5, &now), &[("/state/hidden", json!(true))]);
+        let stored = [article(1, &now), article(2, &now), article(3, &now), kept, hidden, article(6, &now)];
+        put(&client, &stored).await;
+        let shown = selection_of("s_test000001", "scheduled", &at, &stored[0..3], false);
+        dev(&client, "dev.put_selection", json!({"document": shown, "as": "shown"})).await;
+        let (one, four, five, six) = (id("a_test0001"), id("a_test0004"), id("a_test0005"), id("a_test0006"));
+        let note = client.feedback(&one, Chip::MoreTopic).await.expect("feedback.add").result.feedback_id;
+        client.opened(&one).await.expect("article.reading");
+        client.reached_end(&six).await.expect("article.reading");
+        let changes = [
+            Change::Topic("Tide tables".to_owned(), Weight::More),
+            Change::Stretch(!fresh.level.stretch),
+            Change::ShelfEdge(Edge::Left),
+        ];
+        let changed = client.set(&changes).await.expect("settings.set").result;
+        let counted = json!({"provider": "claude", "input_bytes": 120});
+        let filled = client.call::<Value>("dev.count_call", counted).await.expect("dev.count_call").rev;
+
+        let heard = Told::default();
+        let _watch = client.watch(watching(&heard, &[one.clone(), four.clone(), six.clone()]));
+        until("the watch to hear the service", || heard.borrow().len() == 1).await;
+        heard.take();
+
+        // An export is one new private file, named for the moment, in the directory asked for. It
+        // changes nothing, and a second one leaves the first as it was.
+        let exports = bus.scratch.0.join("exports");
+        let parts = bus.scratch.0.join("parts");
+        fs::create_dir(&exports).expect("a directory for exports");
+        fs::create_dir(&parts).expect("a directory for their parts");
+        let place = fs::canonicalize(&exports).expect("the directory");
+        let name = format!("sill-export-{}", at.as_str().replace(['-', ':'], ""));
+        let named =
+            |tail: &str| place.join(format!("{name}{tail}.zip")).to_str().expect("a path in Unicode").to_owned();
+        let first = client.export(&exports).await.expect("data.export");
+        assert_eq!((first.rev, first.result.path.as_str()), (filled, named("").as_str()));
+        let wrote = fs::read(first.result.path.as_str()).expect("the export");
+        let mode = fs::metadata(first.result.path.as_str()).expect("the export").permissions().mode();
+        assert_eq!(mode & 0o7777, 0o600);
+        let second = client.export(&exports).await.expect("data.export");
+        assert_eq!((second.rev, second.result.path.as_str()), (filled, named("-2").as_str()));
+        assert_eq!(fs::read(first.result.path.as_str()).expect("the first export"), wrote);
+        assert_eq!(entries(&exports), [format!("{name}-2.zip"), format!("{name}.zip")]);
+
+        // What it holds, read back through the types the client reads the service's answers with.
+        let held = unpacked(first.result.path.as_str(), &parts);
+        assert_eq!(
+            entries(&held),
+            [
+                "calls.jsonl",
+                "feedback.jsonl",
+                "hidden.jsonl",
+                "kept",
+                "manifest.json",
+                "reading.jsonl",
+                "settings.json"
+            ]
+        );
+        assert_eq!(entries(&held.join("kept")), ["a_test0004.json"]);
+        let manifest = part(&held, "manifest.json");
+        assert_eq!((&manifest["contract"], &manifest["exported_at"]), (&json!(1), &json!(at.as_str())));
+        let records = json!({"feedback": 1, "hidden": 1, "reading": 2, "call_days": 1, "kept": 1});
+        assert_eq!(manifest["records"], records);
+        assert_eq!(manifest["kept"], json!([{"article_id": "a_test0004", "kept_at": at.as_str()}]));
+        let settings: Settings = document(&held, "settings.json");
+        assert_eq!(settings, changed);
+        let article: Article = document(&held, "kept/a_test0004.json");
+        assert_eq!(article, client.article(&four).await.expect("article.get").result);
+        assert_eq!(article.ai.as_ref().map(|ai| ai.written_by.model.as_str()), Some("sonnet"));
+        let feedback = lines(&held, "feedback.jsonl");
+        assert_eq!((feedback.len(), &feedback[0]["id"]), (1, &json!(note.as_str())));
+        let hidden = lines(&held, "hidden.jsonl");
+        assert_eq!((hidden.len(), &hidden[0]["article_id"]), (1, &json!("a_test0005")));
+        let seen = json!({"article_id": "a_test0001", "topic": "Test topic", "subject": "Test subject",
+                          "seen_at": at.as_str(), "read_at": null});
+        let read = json!({"article_id": "a_test0006", "topic": "Test topic", "subject": "Test subject",
+                          "seen_at": at.as_str(), "read_at": at.as_str()});
+        assert_eq!(lines(&held, "reading.jsonl"), [seen.clone(), read]);
+        let today = local_day(&now);
+        let calls =
+            json!({"day": today.as_str(), "calls": 1, "by_provider": {"claude": 1, "codex": 0}, "input_bytes": 120});
+        assert_eq!(lines(&held, "calls.jsonl"), std::slice::from_ref(&calls));
+
+        // A directory that cannot take an export is refused, for an export and for a reset alike,
+        // and a reset that is not confirmed as the contract says is refused. None changes anything.
+        let file = exports.join("a-file");
+        fs::write(&file, "not a directory").expect("a file");
+        let inside = bus.data().join("inside");
+        fs::create_dir(&inside).expect("a directory inside the service's data");
+        let refused =
+            [PathBuf::from("exports"), exports.join("none"), file, bus.data(), inside, PathBuf::from("/proc/1/fd")];
+        for directory in &refused {
+            let what = directory.display().to_string();
+            assert_eq!(client.export(directory).await.expect_err(&what).code, Code::InvalidParams, "{what}");
+            assert_eq!(client.reset_everything(directory).await.expect_err(&what).code, Code::InvalidParams, "{what}");
+        }
+        let there = place.to_str().expect("a path in Unicode");
+        for params in [
+            json!({"scope": "learning", "confirm": "everything"}),
+            json!({"scope": "everything", "confirm": "learning", "directory": there}),
+            json!({"scope": "learning", "confirm": "learning", "directory": there}),
+            json!({"scope": "everything", "confirm": "everything"}),
+            json!({"scope": "all", "confirm": "all", "directory": there}),
+            json!({"scope": "learning"}),
+            json!({"confirm": "learning"}),
+        ] {
+            let refused = client.call::<Value>("data.reset", params.clone()).await.expect_err("not a reset");
+            assert_eq!(refused.code, Code::InvalidParams, "{params}");
+        }
+        assert_eq!(entries(&exports), ["a-file".to_owned(), format!("{name}-2.zip"), format!("{name}.zip")]);
+        assert_eq!(client.shelf().await.expect("shelf.get").rev, filled);
+        assert_eq!(client.settings().await.expect("settings.get").result, changed);
+
+        // Reset learning: the notes and the read-to-the-end records go, and interests and levels
+        // are the first ones again. What was seen, kept or hidden stays, and so does every other
+        // setting and the day's count of calls.
+        let learned = client.reset_learning().await.expect("data.reset");
+        assert_eq!(learned.rev, filled + 1);
+        assert_eq!(client.reset_learning().await.expect("data.reset").rev, filled + 1);
+        assert_eq!(
+            heard_to(&heard, filled + 1).await,
+            [format!("changed at {}: shelf settings library article:a_test0006", filled + 1)]
+        );
+        assert_eq!(client.undo(&note).await.expect_err("the note went").code, Code::NotFound);
+        let state = client.article(&six).await.expect("article.get").result.state;
+        assert_eq!((state.seen, state.read), (true, false));
+        assert!(client.article(&one).await.expect("article.get").result.state.seen);
+        assert!(client.article(&four).await.expect("article.get").result.state.kept);
+        assert!(client.article(&five).await.expect("article.get").result.state.hidden);
+        let settings = client.settings().await.expect("settings.get").result;
+        assert_eq!((&settings.interests, &settings.level), (&fresh.interests, &fresh.level));
+        assert_eq!((settings.general.shelf_edge, &settings.updates), (Edge::Left, &fresh.updates));
+        assert_eq!(client.shelf().await.expect("shelf.get").result.status.calls.used, 1);
+
+        // Reset everything: the export first, of what there was, and then nothing is left but the
+        // revision, which goes on from where it was.
+        let emptied = client.reset_everything(&exports).await.expect("data.reset");
+        assert_eq!((emptied.rev, emptied.result.path.as_str()), (filled + 2, named("-3").as_str()));
+        assert_eq!(
+            heard_to(&heard, filled + 2).await,
+            [format!(
+                "changed at {}: shelf status settings library article:a_test0001 article:a_test0004 article:a_test0006",
+                filled + 2
+            )]
+        );
+        let last = unpacked(emptied.result.path.as_str(), &parts);
+        let records = json!({"feedback": 0, "hidden": 1, "reading": 2, "call_days": 1, "kept": 1});
+        assert_eq!(part(&last, "manifest.json")["records"], records);
+        let settings: Settings = document(&last, "settings.json");
+        assert_eq!(settings.general.shelf_edge, Edge::Left);
+        assert_eq!(lines(&last, "reading.jsonl")[0], seen);
+        assert_eq!(lines(&last, "calls.jsonl"), [calls]);
+        assert_eq!(entries(&last.join("kept")), ["a_test0004.json"]);
+        let mode = fs::metadata(emptied.result.path.as_str()).expect("the export").permissions().mode();
+        assert_eq!(mode & 0o7777, 0o600);
+
+        for restarted in [false, true] {
+            if restarted {
+                assert_eq!(service.stop().await, Some(0));
+                service = Service::start(&bus);
+                service.ready(&connection).await;
+            }
+            let shelf = client.shelf().await.expect("shelf.get");
+            assert_eq!((shelf.rev, shelf.result.status.state), (filled + 2, State::FirstLaunch), "{restarted}");
+            assert!(shelf.result.selection.is_none() && shelf.result.pending.is_none());
+            assert_eq!(shelf.result.first_launch.as_ref().map(|first| first.interests.len()), Some(5));
+            assert_eq!(shelf.result.status.calls.used, 0);
+            assert_eq!(client.settings().await.expect("settings.get").result, fresh);
+            for view in [View::All, View::Kept] {
+                let library = client.library(view, None, 100, None).await.expect("library.list").result;
+                assert_eq!((library.count, library.rows.len()), (0, 0));
+            }
+            assert_eq!(client.article(&four).await.expect_err("removed").code, Code::NotFound);
+            assert_eq!(client.undo(&note).await.expect_err("removed").code, Code::NotFound);
+        }
+        let exported = ["a-file".to_owned(), format!("{name}-2.zip"), format!("{name}-3.zip"), format!("{name}.zip")];
+        assert_eq!(entries(&exports), exported);
+        assert_eq!(fs::read(first.result.path.as_str()).expect("the first export"), wrote);
+        assert_eq!(service.stop().await, Some(0));
+    });
+}
+
+#[test]
+fn model_calls_are_counted_for_the_local_day_and_refused_at_the_limit() {
+    run(async {
+        let bus = Bus::start();
+        let connection = bus.connect();
+        let mut service = Service::start(&bus);
+        service.ready(&connection).await;
+        let client = bus::on(connection.clone(), Caller::Application, PROFILE).expect("a client");
+        let (now, at) = fix_clock(&client).await;
+        let stored: Vec<Value> = (1..=3).map(|n| article(n, &now)).collect();
+        put(&client, &stored).await;
+        let shown = selection_of("s_test000001", "scheduled", &at, &stored, false);
+        dev(&client, "dev.put_selection", json!({"document": shown, "as": "shown"})).await;
+        let limited = client.set(&[Change::CallLimit(2)]).await.expect("settings.set").rev;
+        let count = |params: Value| client.call::<Value>("dev.count_call", params);
+        let today = local_day(&now);
+
+        let heard = Told::default();
+        let _watch = client.watch(listener(&heard));
+        until("the watch to hear the service", || heard.borrow().len() == 1).await;
+        heard.take();
+        let status = client.shelf().await.expect("shelf.get").result.status;
+        assert_eq!((status.state, &status.calls.day), (State::UpToDate, &today));
+        assert_eq!((status.calls.used, status.calls.limit), (0, 2));
+
+        // Each attempt is counted before it is made, and at the limit none is.
+        let first = count(json!({"provider": "claude", "input_bytes": 2048})).await.expect("dev.count_call");
+        let second = count(json!({"provider": "codex"})).await.expect("dev.count_call");
+        assert_eq!((first.rev, &first.result), (limited + 1, &json!({"used": 1})));
+        assert_eq!((second.rev, &second.result), (limited + 2, &json!({"used": 2})));
+        assert_eq!(count(json!({"provider": "claude"})).await.expect_err("the limit").code, Code::LimitReached);
+        for params in [json!({}), json!({"provider": "gemini"}), json!({"provider": "claude", "input_bytes": -1})] {
+            assert_eq!(count(params.clone()).await.expect_err("not a call").code, Code::InvalidParams, "{params}");
+        }
+        let shelf = client.shelf().await.expect("shelf.get");
+        let calls = &shelf.result.status.calls;
+        assert_eq!((shelf.rev, shelf.result.status.state), (limited + 2, State::ProcessingLimit));
+        assert_eq!((calls.used, calls.limit, &calls.by_provider), (2, 2, &ByProvider { claude: 1, codex: 1 }));
+        assert_eq!(
+            heard_to(&heard, limited + 2).await,
+            [format!("changed at {}: status", limited + 1), format!("changed at {}: status", limited + 2)]
+        );
+
+        // A higher limit holds from the next attempt on.
+        assert_eq!(client.set(&[Change::CallLimit(3)]).await.expect("settings.set").rev, limited + 3);
+        assert_eq!(client.shelf().await.expect("shelf.get").result.status.state, State::UpToDate);
+        let third = count(json!({"provider": "claude"})).await.expect("dev.count_call");
+        assert_eq!((third.rev, &third.result), (limited + 4, &json!({"used": 3})));
+        assert_eq!(
+            heard_to(&heard, limited + 4).await,
+            [format!("changed at {}: status settings", limited + 3), format!("changed at {}: status", limited + 4)]
+        );
+
+        // The count is stored: a service started again knows it. Its clock is the real one again,
+        // so it is set back to the moment the test began.
+        assert_eq!(service.stop().await, Some(0));
+        let mut service = Service::start(&bus);
+        service.ready(&connection).await;
+        dev(&client, "dev.set_clock", json!({"now": at.as_str()})).await;
+        let shelf = client.shelf().await.expect("shelf.get");
+        let calls = &shelf.result.status.calls;
+        assert_eq!((shelf.rev, shelf.result.status.state), (limited + 4, State::ProcessingLimit));
+        assert_eq!((calls.used, calls.limit, &calls.by_provider), (3, 3, &ByProvider { claude: 2, codex: 1 }));
+        assert_eq!(calls.day, today);
+
+        // The count is of a local day. Two days on it starts at nothing, and the day that was
+        // counted keeps its count.
+        let later = now.add_hours(48).expect("a time");
+        dev(&client, "dev.set_clock", json!({"now": stamp(&now, -48)})).await;
+        let status = client.shelf().await.expect("shelf.get").result.status;
+        assert_eq!((status.state, &status.calls.day), (State::UpToDate, &local_day(&later)));
+        assert_eq!((status.calls.used, &status.calls.by_provider), (0, &ByProvider { claude: 0, codex: 0 }));
+        let next = count(json!({"provider": "codex"})).await.expect("dev.count_call");
+        assert_eq!((next.rev, &next.result), (limited + 5, &json!({"used": 1})));
+        dev(&client, "dev.set_clock", json!({"now": at.as_str()})).await;
+        let status = client.shelf().await.expect("shelf.get").result.status;
+        assert_eq!((status.state, status.calls.used, &status.calls.day), (State::ProcessingLimit, 3, &today));
         assert_eq!(service.stop().await, Some(0));
     });
 }

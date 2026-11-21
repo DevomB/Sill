@@ -8,8 +8,8 @@
 //!
 //! Beyond the coded fields, a document is refused when it breaks a bound the
 //! interface is laid out by (eight rows, two context points, two Go deeper
-//! links, three alternatives, two models), or carries an identifier, a time
-//! or an address that is not in the contract's form. A quantity that is only
+//! links, three alternatives, two models), or carries an identifier, a time,
+//! an address or a path that is not in the contract's form. A quantity that is only
 //! shown, such as a count of minutes, is taken as the number it is.
 use serde::de::{self, Deserializer, MapAccess, Visitor};
 use serde::{Deserialize, Serialize};
@@ -88,6 +88,10 @@ fn is_web_address(text: &str) -> bool {
     text.len() <= 2000 && (text.starts_with("https://") || text.starts_with("http://"))
 }
 
+fn is_file_path(text: &str) -> bool {
+    text.starts_with('/') && !text.chars().any(char::is_control)
+}
+
 formed!(
     /// An opaque identifier: a short prefix (`a_` article, `s_` selection, `f_` feedback) and a tail.
     Id,
@@ -117,6 +121,12 @@ formed!(
     WebAddress,
     is_web_address,
     "a web address"
+);
+formed!(
+    /// The whole path of a file the service wrote, from the root.
+    FilePath,
+    is_file_path,
+    "a path from the root"
 );
 
 /// A list the interface has a fixed number of places for.
@@ -892,6 +902,27 @@ pub struct Feedback {
 /// What a call answers that changes something and has nothing to show for it.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Done {}
+
+/// What `data.clear` answers: the saved articles it removed and the ones still held.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Cleared {
+    pub removed: u64,
+    pub remaining: u64,
+}
+
+/// What `data.export` answers: the new file that holds the export.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Exported {
+    pub path: FilePath,
+}
+
+/// What `data.reset` answers: the export a reset of everything wrote before
+/// it removed anything. None for a reset of learning, which writes none.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Reset {
+    #[serde(deserialize_with = "or_null")]
+    pub export: Option<FilePath>,
+}
 
 /// What `service.hello` answers. An answer for another contract version than
 /// this client's is refused like any other document it cannot read.
