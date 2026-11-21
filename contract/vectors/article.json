@@ -402,7 +402,7 @@
       },
       {
        "position": 2,
-       "article_id": "a_fixture0002",
+       "article_id": "a_fixture0005",
        "kind": "news",
        "topic": "Fixture topic",
        "subject": "Fixture subject",
@@ -413,7 +413,7 @@
        },
        "published_at": "2026-11-15T14:10:00Z",
        "read_minutes": 6,
-       "access": "partial",
+       "access": "full",
        "prepared": "ready",
        "headline_original": "Fixture original headline 2",
        "headline_rewritten": "Fixture rewritten headline 2",
@@ -575,6 +575,134 @@
       "kept_at": null,
       "hidden": false
      }
+    }
+   }
+  },
+  {
+   "name": "keep",
+   "request": {
+    "v": 1,
+    "id": 8,
+    "method": "article.set",
+    "params": {
+     "id": "a_fixture0000",
+     "kept": true
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 8,
+    "ok": true,
+    "rev": 44,
+    "result": {
+     "id": "a_fixture0000",
+     "state": {
+      "new": false,
+      "seen": true,
+      "read": false,
+      "kept": true,
+      "kept_at": "2026-11-15T18:10:00Z",
+      "hidden": false
+     }
+    }
+   }
+  },
+  {
+   "name": "neither kept nor hidden",
+   "request": {
+    "v": 1,
+    "id": 9,
+    "method": "article.set",
+    "params": {
+     "id": "a_fixture0000"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 9,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "kept or hidden is required."
+    }
+   }
+  },
+  {
+   "name": "the reader opened the article",
+   "request": {
+    "v": 1,
+    "id": 10,
+    "method": "article.reading",
+    "params": {
+     "id": "a_fixture0000",
+     "opened": true
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 10,
+    "ok": true,
+    "rev": 45,
+    "result": {}
+   }
+  },
+  {
+   "name": "the reader reached the end",
+   "request": {
+    "v": 1,
+    "id": 11,
+    "method": "article.reading",
+    "params": {
+     "id": "a_fixture0000",
+     "reached_end": true
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 11,
+    "ok": true,
+    "rev": 46,
+    "result": {}
+   }
+  },
+  {
+   "name": "reading is only ever set",
+   "request": {
+    "v": 1,
+    "id": 12,
+    "method": "article.reading",
+    "params": {
+     "id": "a_fixture0000",
+     "opened": false
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 12,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "opened or reached_end is required, and each is true."
+    }
+   }
+  },
+  {
+   "name": "a selection the service does not hold, or one with no row left",
+   "request": {
+    "v": 1,
+    "id": 13,
+    "method": "selection.get",
+    "params": {
+     "id": "s_nosuchselection"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 13,
+    "ok": false,
+    "error": {
+     "code": "not_found",
+     "message": "Sill holds no such selection."
     }
    }
   }

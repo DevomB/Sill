@@ -250,6 +250,38 @@ def read(store) -> dict:
     return document
 
 
+def topic_name(value) -> str | None:
+    """The name a topic is stored under, or None when it is not one a topic can have."""
+    try:
+        return clean_name(value)
+    except _Invalid:
+        return None
+
+
+def add_topic(store, name, now: str) -> str | None:
+    """Add a topic to Interests at Normal. Returns the name as stored, or None when nothing was added:
+    the topic is already there, Interests is full, or the name is not one a topic can have."""
+    name = topic_name(name)
+    document = read(store)
+    topics = document["interests"]["topics"]
+    if name is None or name in topics or len(topics) >= MAX_TOPICS:
+        return None
+    topics[name] = "normal"
+    write(store, document, now)
+    return name
+
+
+def drop_topic_at_normal(store, name: str, now: str) -> bool:
+    """Remove a topic that still stands at Normal. Returns whether it went."""
+    document = read(store)
+    topics = document["interests"]["topics"]
+    if topics.get(name) != "normal":
+        return False
+    del topics[name]
+    write(store, document, now)
+    return True
+
+
 def write(store, document: dict, now: str) -> None:
     store.db.execute(
         "insert into settings (id, document, updated_at) values (1, ?, ?)"

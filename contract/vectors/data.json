@@ -1,0 +1,412 @@
+{
+ "exchanges": [
+  {
+   "name": "Clear removes the saved articles nothing holds, and says how many stay",
+   "request": {
+    "v": 1,
+    "id": 1,
+    "method": "data.clear",
+    "params": {}
+   },
+   "response": {
+    "v": 1,
+    "id": 1,
+    "ok": true,
+    "rev": 42,
+    "result": {
+     "removed": 12,
+     "remaining": 5
+    }
+   }
+  },
+  {
+   "name": "a Clear with nothing to remove raises no event, so rev stays",
+   "request": {
+    "v": 1,
+    "id": 2,
+    "method": "data.clear",
+    "params": {}
+   },
+   "response": {
+    "v": 1,
+    "id": 2,
+    "ok": true,
+    "rev": 42,
+    "result": {
+     "removed": 0,
+     "remaining": 5
+    }
+   }
+  },
+  {
+   "name": "an export is one new file in the directory given, and changes nothing",
+   "request": {
+    "v": 1,
+    "id": 3,
+    "method": "data.export",
+    "params": {
+     "directory": "/home/reader/Documents"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 3,
+    "ok": true,
+    "rev": 42,
+    "result": {
+     "path": "/home/reader/Documents/sill-export-20261115T181000Z.zip"
+    }
+   }
+  },
+  {
+   "name": "a second export in the same second takes the next name",
+   "request": {
+    "v": 1,
+    "id": 4,
+    "method": "data.export",
+    "params": {
+     "directory": "/home/reader/Documents"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 4,
+    "ok": true,
+    "rev": 42,
+    "result": {
+     "path": "/home/reader/Documents/sill-export-20261115T181000Z-2.zip"
+    }
+   }
+  },
+  {
+   "name": "Reset learning writes no export",
+   "request": {
+    "v": 1,
+    "id": 5,
+    "method": "data.reset",
+    "params": {
+     "scope": "learning",
+     "confirm": "learning"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 5,
+    "ok": true,
+    "rev": 43,
+    "result": {
+     "export": null
+    }
+   }
+  },
+  {
+   "name": "Reset everything writes an export, then removes all data",
+   "request": {
+    "v": 1,
+    "id": 6,
+    "method": "data.reset",
+    "params": {
+     "directory": "/home/reader/Documents",
+     "scope": "everything",
+     "confirm": "everything"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 6,
+    "ok": true,
+    "rev": 44,
+    "result": {
+     "export": "/home/reader/Documents/sill-export-20261115T181000Z-3.zip"
+    }
+   }
+  },
+  {
+   "name": "Clear takes no parameter",
+   "request": {
+    "v": 1,
+    "id": 7,
+    "method": "data.clear",
+    "params": {
+     "kept": true
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 7,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "The method has no such parameter."
+    }
+   }
+  },
+  {
+   "name": "an export without a directory",
+   "request": {
+    "v": 1,
+    "id": 8,
+    "method": "data.export",
+    "params": {}
+   },
+   "response": {
+    "v": 1,
+    "id": 8,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "directory is required."
+    }
+   }
+  },
+  {
+   "name": "a directory that is not an absolute path",
+   "request": {
+    "v": 1,
+    "id": 9,
+    "method": "data.export",
+    "params": {
+     "directory": "Documents"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 9,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "directory is an absolute path."
+    }
+   }
+  },
+  {
+   "name": "a directory that is not there, or is a file",
+   "request": {
+    "v": 1,
+    "id": 10,
+    "method": "data.export",
+    "params": {
+     "directory": "/home/reader/Nowhere"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 10,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "directory names no directory."
+    }
+   }
+  },
+  {
+   "name": "a directory inside Sill's own data",
+   "request": {
+    "v": 1,
+    "id": 11,
+    "method": "data.export",
+    "params": {
+     "directory": "/home/reader/.local/share/sill/exports"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 11,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "directory is outside Sill's own data."
+    }
+   }
+  },
+  {
+   "name": "a directory whose name holds a line break",
+   "request": {
+    "v": 1,
+    "id": 12,
+    "method": "data.export",
+    "params": {
+     "directory": "/home/reader/Documents/a\nb"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 12,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "directory is a path of at most 4096 bytes with no control character."
+    }
+   }
+  },
+  {
+   "name": "a directory the service cannot write to",
+   "request": {
+    "v": 1,
+    "id": 13,
+    "method": "data.export",
+    "params": {
+     "directory": "/usr/share"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 13,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "directory cannot be written to."
+    }
+   }
+  },
+  {
+   "name": "a reset that does not repeat its scope",
+   "request": {
+    "v": 1,
+    "id": 14,
+    "method": "data.reset",
+    "params": {
+     "scope": "everything",
+     "confirm": "yes",
+     "directory": "/home/reader/Documents"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 14,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "confirm repeats the scope."
+    }
+   }
+  },
+  {
+   "name": "a reset with no confirmation",
+   "request": {
+    "v": 1,
+    "id": 15,
+    "method": "data.reset",
+    "params": {
+     "scope": "learning"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 15,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "confirm repeats the scope."
+    }
+   }
+  },
+  {
+   "name": "Reset learning takes no directory",
+   "request": {
+    "v": 1,
+    "id": 16,
+    "method": "data.reset",
+    "params": {
+     "scope": "learning",
+     "confirm": "learning",
+     "directory": "/home/reader/Documents"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 16,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "directory goes with everything only."
+    }
+   }
+  },
+  {
+   "name": "Reset everything without a directory for its export",
+   "request": {
+    "v": 1,
+    "id": 17,
+    "method": "data.reset",
+    "params": {
+     "scope": "everything",
+     "confirm": "everything"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 17,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "directory is required."
+    }
+   }
+  },
+  {
+   "name": "a scope the contract does not name",
+   "request": {
+    "v": 1,
+    "id": 18,
+    "method": "data.reset",
+    "params": {
+     "scope": "feedback",
+     "confirm": "feedback"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 18,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "scope is one of: learning, everything."
+    }
+   }
+  }
+ ],
+ "invalid": [
+  {
+   "name": "a Clear answer without both counts",
+   "schema": "methods.json#/result/data.clear",
+   "value": {
+    "removed": 3
+   }
+  },
+  {
+   "name": "a Clear answer with a count below zero",
+   "schema": "methods.json#/result/data.clear",
+   "value": {
+    "removed": -1,
+    "remaining": 5
+   }
+  },
+  {
+   "name": "an export answer whose path is not absolute",
+   "schema": "methods.json#/result/data.export",
+   "value": {
+    "path": "Documents/sill-export-20261115T181000Z.zip"
+   }
+  },
+  {
+   "name": "an export answer whose path holds a control character",
+   "schema": "methods.json#/result/data.export",
+   "value": {
+    "path": "/home/reader/Documents/ab/sill-export-20261115T181000Z.zip"
+   }
+  },
+  {
+   "name": "a reset answer that does not say whether an export was written",
+   "schema": "methods.json#/result/data.reset",
+   "value": {}
+  },
+  {
+   "name": "a reset answer with an empty export",
+   "schema": "methods.json#/result/data.reset",
+   "value": {
+    "export": ""
+   }
+  }
+ ]
+}

@@ -240,6 +240,51 @@
    }
   },
   {
+   "name": "an id that is a fraction",
+   "schema": "envelope.json#/$defs/id",
+   "value": 1.5
+  },
+  {
+   "name": "an id that is true or false",
+   "schema": "envelope.json#/$defs/id",
+   "value": true
+  },
+  {
+   "name": "an id past what every client reads exactly",
+   "schema": "envelope.json#/$defs/id",
+   "value": 9007199254740993
+  },
+  {
+   "name": "an id of 65 characters",
+   "schema": "envelope.json#/$defs/id",
+   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "name": "an id that is an object",
+   "schema": "envelope.json#/$defs/id",
+   "value": {
+    "n": 1
+   }
+  },
+  {
+   "name": "a request with a key the contract does not name",
+   "schema": "envelope.json#/$defs/request",
+   "value": {
+    "v": 1,
+    "id": 1,
+    "method": "shelf.get",
+    "params": {},
+    "trace": "x"
+   }
+  },
+  {
+   "name": "a parameter the method does not have",
+   "schema": "methods.json#/params/shelf.get",
+   "value": {
+    "full": true
+   }
+  },
+  {
    "name": "three go-deeper links",
    "schema": "article.json",
    "value": {
@@ -458,6 +503,67 @@
      "kept": false,
      "kept_at": null,
      "hidden": false
+    }
+   }
+  }
+ ],
+ "raw": [
+  {
+   "name": "text that is not JSON",
+   "text": "shelf.get",
+   "code": "invalid_params",
+   "response": {
+    "v": 1,
+    "id": null,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "The request is not JSON that Sill reads."
+    }
+   }
+  },
+  {
+   "name": "JSON that is not an object",
+   "text": "[1, 2]",
+   "code": "invalid_params",
+   "response": {
+    "v": 1,
+    "id": null,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "A request is a JSON object."
+    }
+   }
+  },
+  {
+   "name": "an id the contract does not allow is not echoed",
+   "text": "{\"v\": 1, \"id\": 1.5, \"method\": \"shelf.get\", \"params\": {}}",
+   "code": "invalid_params",
+   "response": {
+    "v": 1,
+    "id": null,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "id is null, an integer or a string of at most 64 characters."
+    }
+   }
+  },
+  {
+   "name": "a request over 64 kB is refused before it is read",
+   "repeat": {
+    "text": " ",
+    "times": 65537
+   },
+   "code": "too_large",
+   "response": {
+    "v": 1,
+    "id": null,
+    "ok": false,
+    "error": {
+     "code": "too_large",
+     "message": "A request is at most 64 kB."
     }
    }
   }

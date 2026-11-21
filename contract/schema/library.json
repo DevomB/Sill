@@ -111,9 +111,12 @@
                   "field": {
                     "enum": [
                       "headline",
+                      "topic",
+                      "subject",
+                      "source",
+                      "headline_original",
                       "summary",
-                      "text",
-                      "label"
+                      "text"
                     ]
                   },
                   "text": {

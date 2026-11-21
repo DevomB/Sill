@@ -48,7 +48,7 @@ class Opening(StoreCase):
         self.assertEqual((self.directory / FILE).read_bytes(), before)
         # The refusal released the lock.
         db = sqlite3.connect(self.directory / FILE)
-        db.execute("pragma user_version = 1")
+        db.execute(f"pragma user_version = {len(migrations.STEPS)}")
         db.close()
         Store(self.directory, NOW).close()
 

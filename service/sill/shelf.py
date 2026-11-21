@@ -1,45 +1,74 @@
-"""The shelf document: the status, the selection shown, the one waiting, and Refresh."""
+"""The shelf document: status, the selection shown, the one waiting, first launch and Refresh.
+
+Phase 2 holds no updater, so the status says only what the store can: nothing has been shown yet,
+today's model calls are used, a selection is waiting, or one is shown. Phase 3 adds the states an
+update can be in. When several apply the first in that order is given, which is the design's order.
+"""
 
 from __future__ import annotations
 
-from . import config, settings
+from . import config, ledger, selections, settings
 
 
 def document(store, clock, current: dict) -> dict:
-    """What `shelf.get` answers. `current` is the settings document."""
+    """What `shelf.get` answers."""
+    shown = selections.document(store, selections.shown(store))
+    waiting = selections.find(store, selections.pending(store) or "")
+    unread = selections.count_unread(store)
     return {
         "status": status(store, clock, current),
-        "selection": None,
-        "pending": None,
-        # Shown until a first selection has been shown. Nothing can show one yet.
-        "first_launch": {
+        "selection": shown,
+        "pending": None if waiting is None else {
+            "selection_id": waiting["id"], "ready_at": waiting["created_at"]},
+        # The first-launch block goes when the first selection takes the shelf, and never returns.
+        "first_launch": None if selections.shown(store) is not None else {
             "interests": settings.first_launch_interests(current),
             "start_at_login": current["general"]["start_at_login"],
         },
-        "different": {"shown": False, "enabled": False, "hint": "none", "saved_unread": 0},
+        # Refresh. With nothing saved and unread it would prepare new articles, which is phase 3's.
+        "different": {
+            "shown": shown is not None,
+            "enabled": shown is not None and unread > 0,
+            "hint": "saved_unread" if unread > 0 else "none",
+            "saved_unread": unread,
+        },
     }
 
 
 def status(store, clock, current: dict) -> dict:
+    day = clock.local_day()
+    used = ledger.used(store, day)
+    limit = current["advanced"]["call_limit"]
+    waiting = selections.pending(store) is not None
+    if selections.shown(store) is None:
+        # The first selection waits only until the client shows it, which it does at once.
+        state = "new_selection_ready" if waiting else "first_launch"
+    elif used >= limit:
+        state = "processing_limit"
+    elif waiting:
+        state = "new_selection_ready"
+    else:
+        state = "up_to_date"
+    updated = store.db.execute(
+        "select max(created_at) from selection where origin in ('first', 'scheduled')").fetchone()[0]
     return {
-        "state": "first_launch",
+        "state": state,
         "updating": False,
         "offline": False,
         "paused": current["updates"]["paused"],
         "summaries": "on",
-        "updated_at": None,
-        "checked_at": None,
+        "updated_at": updated,
+        "checked_at": updated,
         "next_update_at": None,
         "failed_update_at": None,
         "preparing": None,
         "calls": {
-            "day": clock.local_day(),
-            "used": 0,
-            "limit": current["advanced"]["call_limit"],
-            "by_provider": {"claude": 0, "codex": 0},
-            "recent_per_update": None,
+            "day": day,
+            "used": used,
+            "limit": limit,
+            "by_provider": ledger.by_provider(store, day),
+            "recent_per_update": None,     # measured over updates, which phase 3 brings
         },
-        # What Sill asks each CLI for. Nothing has asked a CLI for its state yet.
         "models": [
             {"provider": provider, "model": model, "role": role, "state": "unknown", "checked_at": None}
             for provider, model, role in config.MODELS

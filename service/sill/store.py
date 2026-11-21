@@ -19,6 +19,7 @@ class Store:
     """Open with `Store(directory, now)`. Every call goes through `run`, which is one transaction."""
 
     def __init__(self, directory: Path, now: str):
+        self.directory = directory
         self._lock = _lock(directory)
         try:
             _private(directory / FILE)
@@ -31,6 +32,8 @@ class Store:
             self.db.execute("pragma journal_mode = wal")
             self.db.execute("pragma synchronous = normal")
             self.db.execute("pragma foreign_keys = on")
+            # What is removed is overwritten in the file, not left in a free page.
+            self.db.execute("pragma secure_delete = on")
             self.db.execute("pragma cache_size = -2000")
             migrations.migrate(self.db, now)
         except migrations.StoreTooNew:
@@ -40,6 +43,7 @@ class Store:
             self.close()
             raise StartupError(EXIT_STORE, "refused: the store cannot be read.")
         self._topics: list[str] | None = None
+        self._tidy: str | None = None
 
     def close(self) -> None:
         if self.db is not None:
@@ -52,11 +56,47 @@ class Store:
     def rev(self) -> int:
         return self.db.execute("select value from meta where key = 'rev'").fetchone()[0]
 
+    def note(self, key: str, default=None):
+        """A single value the store keeps under a name, or `default`."""
+        row = self.db.execute("select value from meta where key = ?", (key,)).fetchone()
+        return default if row is None else row[0]
+
+    def keep(self, key: str, value) -> None:
+        """Set a named value. None removes it."""
+        if value is None:
+            self.db.execute("delete from meta where key = ?", (key,))
+        else:
+            self.db.execute(
+                "insert into meta (key, value) values (?, ?)"
+                " on conflict (key) do update set value = excluded.value", (key, value),
+            )
+
     def touch(self, *topics: str) -> None:
         """Say that this transaction changed what these topics show."""
         for topic in topics:
             if topic not in self._topics:
                 self._topics.append(topic)
+
+    def tidy_later(self, shrink: bool = False) -> None:
+        """Ask that what this transaction removes leave the files too, once it is stored.
+
+        `shrink` also gives the freed space back, which rewrites the whole file.
+        """
+        self._tidy = "shrink" if shrink or self._tidy == "shrink" else "truncate"
+
+    def tidy(self) -> None:
+        """Do what `tidy_later` asked for. Call it outside `run`; it does nothing when nothing was asked.
+
+        Removed rows are overwritten as they go, but the write-ahead log still holds the pages as they
+        were before. Checkpointing it and cutting it to nothing ends that.
+        """
+        wanted, self._tidy = self._tidy, None
+        if wanted is None:
+            return
+        self.db.execute("pragma wal_checkpoint(truncate)").fetchall()
+        if wanted == "shrink":
+            self.db.execute("vacuum")
+            self.db.execute("pragma wal_checkpoint(truncate)").fetchall()
 
     def run(self, work):
         """Run `work()` in one transaction. Returns (its result, the revision, the event or None).
@@ -74,6 +114,7 @@ class Store:
         except BaseException:
             self.db.execute("rollback")
             self._topics = None
+            self._tidy = None
             raise
         topics, self._topics = self._topics, None
         event = None

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import signal
+import sqlite3
 
 import gi
 
@@ -19,7 +20,7 @@ from gi.repository import Gio, GLib, GLibUnix  # noqa: E402
 from . import config, core  # noqa: E402
 from .clock import Clock  # noqa: E402
 from .errors import (  # noqa: E402
-    EXIT_BUS, EXIT_OK, EXIT_RUNNING, EXIT_USAGE, ContractError, StartupError,
+    EXIT_BUS, EXIT_OK, EXIT_RUNNING, EXIT_STORE, EXIT_USAGE, ContractError, StartupError,
 )
 from .store import Store  # noqa: E402
 
@@ -29,6 +30,7 @@ ACCESS_DENIED = "org.freedesktop.DBus.Error.AccessDenied"
 _FRAMING_BYTES = 16
 _BUS_TIMEOUT_MS = 1000
 _KNOWN_CALLERS = 64
+SWEEP_SECONDS = 3600    # how often a running service looks for articles that have expired
 
 
 def introspection() -> str:
@@ -48,6 +50,9 @@ class Gate:
 
     The bus daemon says which user a connection belongs to. A caller is let in only when the
     daemon names this process's own user. An error or any other answer keeps it out.
+
+    An answer is remembered, since a unique name is never given to a second connection. A question
+    that failed is not an answer: that one call is refused and the daemon is asked again on the next.
     """
 
     def __init__(self, ask_daemon, own_uid: int):
@@ -62,10 +67,9 @@ class Gate:
         if known is None:
             try:
                 uid = self._ask(sender)
-                known = type(uid) is int and uid == self._own
             except Exception:
-                known = False
-            # A unique name is never given to a second connection, so the answer holds.
+                return False
+            known = type(uid) is int and uid == self._own
             if len(self._known) >= _KNOWN_CALLERS:
                 self._known.clear()
             self._known[sender] = known
@@ -91,10 +95,22 @@ class Endpoint:
         else:
             response, event = self.service.call(params.get_child_value(0).get_string())
         invocation.return_value(GLib.Variant("(s)", (response,)))
+        self.announce(event)
+
+    def announce(self, event: dict | None) -> None:
+        """Raise `Changed` for an event, if there is one."""
         if event is not None:
             self.conn.emit_signal(
                 None, config.object_path(), config.interface(), "Changed",
                 GLib.Variant("(ts)", (event["rev"], core.encode(event))))
+
+    def sweep(self) -> bool:
+        """The hourly look for articles that have expired. A failure is logged and the timer goes on."""
+        try:
+            self.announce(self.service.sweep())
+        except Exception as error:
+            core.Service._log_defect(error)
+        return GLib.SOURCE_CONTINUE
 
 
 def _daemon_call(conn, method: str, argument: str, reply: str):
@@ -142,6 +158,12 @@ def serve(dev: bool, environ=os.environ) -> int:
         return GLib.SOURCE_REMOVE
 
     service = core.Service(store, clock, profile, dev=dev)
+    try:
+        # Before the name is asked for: no client is told of what expired while Sill was not running.
+        service.sweep()
+    except sqlite3.Error:
+        store.close()
+        raise StartupError(EXIT_STORE, "refused: the store cannot be read.")
     gate = Gate(lambda sender: _daemon_call(conn, "GetConnectionUnixUser", sender, "(u)"), os.getuid())
     endpoint = Endpoint(conn, service, gate)
     node = Gio.DBusNodeInfo.new_for_xml(introspection())
@@ -163,6 +185,7 @@ def serve(dev: bool, environ=os.environ) -> int:
     conn.connect("closed", lambda *_: stop(EXIT_BUS))
     for number in (signal.SIGTERM, signal.SIGINT):
         GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, number, stop, EXIT_OK)
+    GLib.timeout_add_seconds(SWEEP_SECONDS, endpoint.sweep)
 
     try:
         loop.run()

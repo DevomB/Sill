@@ -13,7 +13,7 @@
       "properties": {
         "v": {"const": 1},
         "id": {"$ref": "envelope.json#/$defs/id"},
-        "method": {"type": "string", "pattern": "^[a-z]+\\.[a-z_]+$"},
+        "method": {"type": "string", "maxLength": 64, "pattern": "^[a-z]+\\.[a-z_]+$"},
         "params": {"type": "object"}
       }
     },

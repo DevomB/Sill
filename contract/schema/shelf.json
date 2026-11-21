@@ -365,7 +365,7 @@
           "maxLength": 60
         },
         "neighbour_of": {
-          "$ref": "common.json#/$defs/string_or_null"
+          "$ref": "common.json#/$defs/topic_or_null"
         },
         "source": {
           "$ref": "common.json#/$defs/source"

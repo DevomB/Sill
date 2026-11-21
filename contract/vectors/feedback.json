@@ -1,0 +1,342 @@
+{
+ "exchanges": [
+  {
+   "name": "More on the topic",
+   "request": {
+    "v": 1,
+    "id": 1,
+    "method": "feedback.add",
+    "params": {
+     "article_id": "a_fixture0000",
+     "direction": "more",
+     "scope": "topic"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 1,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "feedback_id": "f_fixture0001",
+     "direction": "more",
+     "scope": "topic",
+     "detail": null,
+     "name": "Fixture topic"
+    }
+   }
+  },
+  {
+   "name": "More on the subject",
+   "request": {
+    "v": 1,
+    "id": 2,
+    "method": "feedback.add",
+    "params": {
+     "article_id": "a_fixture0000",
+     "direction": "more",
+     "scope": "subject"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 2,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "feedback_id": "f_fixture0002",
+     "direction": "more",
+     "scope": "subject",
+     "detail": null,
+     "name": "Fixture subject"
+    }
+   }
+  },
+  {
+   "name": "Less from the source",
+   "request": {
+    "v": 1,
+    "id": 3,
+    "method": "feedback.add",
+    "params": {
+     "article_id": "a_fixture0000",
+     "direction": "less",
+     "scope": "source"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 3,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "feedback_id": "f_fixture0003",
+     "direction": "less",
+     "scope": "source",
+     "detail": null,
+     "name": "Fixture Source"
+    }
+   }
+  },
+  {
+   "name": "More at this difficulty: no name, no detail",
+   "request": {
+    "v": 1,
+    "id": 4,
+    "method": "feedback.add",
+    "params": {
+     "article_id": "a_fixture0000",
+     "direction": "more",
+     "scope": "difficulty"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 4,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "feedback_id": "f_fixture0004",
+     "direction": "more",
+     "scope": "difficulty",
+     "detail": null,
+     "name": null
+    }
+   }
+  },
+  {
+   "name": "Too basic",
+   "request": {
+    "v": 1,
+    "id": 5,
+    "method": "feedback.add",
+    "params": {
+     "article_id": "a_fixture0000",
+     "direction": "less",
+     "scope": "difficulty",
+     "detail": "too_basic"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 5,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "feedback_id": "f_fixture0005",
+     "direction": "less",
+     "scope": "difficulty",
+     "detail": "too_basic",
+     "name": null
+    }
+   }
+  },
+  {
+   "name": "Too advanced",
+   "request": {
+    "v": 1,
+    "id": 6,
+    "method": "feedback.add",
+    "params": {
+     "article_id": "a_fixture0000",
+     "direction": "less",
+     "scope": "difficulty",
+     "detail": "too_advanced"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 6,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "feedback_id": "f_fixture0006",
+     "direction": "less",
+     "scope": "difficulty",
+     "detail": "too_advanced",
+     "name": null
+    }
+   }
+  },
+  {
+   "name": "More on a neighbouring topic adds it to Interests, so rev rises",
+   "request": {
+    "v": 1,
+    "id": 7,
+    "method": "feedback.add",
+    "params": {
+     "article_id": "a_fixture0004",
+     "direction": "more",
+     "scope": "topic"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 7,
+    "ok": true,
+    "rev": 42,
+    "result": {
+     "feedback_id": "f_fixture0007",
+     "direction": "more",
+     "scope": "topic",
+     "detail": null,
+     "name": "Fixture neighbour"
+    }
+   }
+  },
+  {
+   "name": "Undo of that note takes the topic out again",
+   "request": {
+    "v": 1,
+    "id": 8,
+    "method": "feedback.undo",
+    "params": {
+     "feedback_id": "f_fixture0007"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 8,
+    "ok": true,
+    "rev": 43,
+    "result": {}
+   }
+  },
+  {
+   "name": "a second Undo of the same note",
+   "request": {
+    "v": 1,
+    "id": 9,
+    "method": "feedback.undo",
+    "params": {
+     "feedback_id": "f_fixture0007"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 9,
+    "ok": false,
+    "error": {
+     "code": "not_found",
+     "message": "Sill holds no such note."
+    }
+   }
+  },
+  {
+   "name": "Undo of a note that added no topic leaves rev where it was",
+   "request": {
+    "v": 1,
+    "id": 10,
+    "method": "feedback.undo",
+    "params": {
+     "feedback_id": "f_fixture0001"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 10,
+    "ok": true,
+    "rev": 43,
+    "result": {}
+   }
+  },
+  {
+   "name": "Less on difficulty without saying which way",
+   "request": {
+    "v": 1,
+    "id": 11,
+    "method": "feedback.add",
+    "params": {
+     "article_id": "a_fixture0000",
+     "direction": "less",
+     "scope": "difficulty"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 11,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "detail is required: too_basic or too_advanced."
+    }
+   }
+  },
+  {
+   "name": "a detail where none belongs",
+   "request": {
+    "v": 1,
+    "id": 12,
+    "method": "feedback.add",
+    "params": {
+     "article_id": "a_fixture0000",
+     "direction": "more",
+     "scope": "topic",
+     "detail": "too_basic"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 12,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "detail goes with less and difficulty only."
+    }
+   }
+  },
+  {
+   "name": "a note on an article the service does not hold",
+   "request": {
+    "v": 1,
+    "id": 13,
+    "method": "feedback.add",
+    "params": {
+     "article_id": "a_nosucharticle",
+     "direction": "more",
+     "scope": "topic"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 13,
+    "ok": false,
+    "error": {
+     "code": "not_found",
+     "message": "Sill holds no such article."
+    }
+   }
+  }
+ ],
+ "invalid": [
+  {
+   "name": "a note that names no direction",
+   "schema": "methods.json#/params/feedback.add",
+   "value": {
+    "article_id": "a_fixture0000",
+    "scope": "topic"
+   }
+  },
+  {
+   "name": "display wording where the detail's code belongs",
+   "schema": "methods.json#/$defs/feedback_add_result",
+   "value": {
+    "feedback_id": "f_fixture0001",
+    "direction": "less",
+    "scope": "difficulty",
+    "detail": "Too basic",
+    "name": null
+   }
+  },
+  {
+   "name": "a note answered without the name it applies to",
+   "schema": "methods.json#/$defs/feedback_add_result",
+   "value": {
+    "feedback_id": "f_fixture0001",
+    "direction": "more",
+    "scope": "topic",
+    "detail": null
+   }
+  }
+ ]
+}

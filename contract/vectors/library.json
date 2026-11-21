@@ -83,11 +83,11 @@
        "kept": false,
        "match": {
         "field": "text",
-        "text": "…the naïve forecast missed by 0.3 σ 📉 in the third quarter.",
+        "text": "Growth in the 𝛼 series slowed, and the naïve forecast missed by 0.3 σ 📉 in the third quarter.",
         "spans": [
          [
-          45,
-          58
+          79,
+          92
          ]
         ]
        }
@@ -119,6 +119,369 @@
      "count": 0,
      "next_cursor": null,
      "rows": []
+    }
+   }
+  },
+  {
+   "name": "a match in the topic: the text is the topic",
+   "request": {
+    "v": 1,
+    "id": 4,
+    "method": "library.list",
+    "params": {
+     "view": "all",
+     "query": "Neighbour",
+     "limit": 50
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 4,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "view": "all",
+     "query": "Neighbour",
+     "count": 1,
+     "next_cursor": null,
+     "rows": [
+      {
+       "article_id": "a_fixture0004",
+       "kind": "news",
+       "topic": "Fixture neighbour",
+       "subject": "Fixture subject",
+       "source": {
+        "name": "Fixture Review",
+        "type": "research"
+       },
+       "published_at": "2026-11-15T14:10:00Z",
+       "access": "full",
+       "prepared": "ready",
+       "headline": "Fixture rewritten headline 4",
+       "headline_is": "rewritten",
+       "kept": false,
+       "match": {
+        "field": "topic",
+        "text": "Fixture neighbour",
+        "spans": [
+         [
+          8,
+          17
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a match in the original headline of a row that shows the rewritten one",
+   "request": {
+    "v": 1,
+    "id": 5,
+    "method": "library.list",
+    "params": {
+     "view": "kept",
+     "query": "original headline 3",
+     "limit": 50
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 5,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "view": "kept",
+     "query": "original headline 3",
+     "count": 1,
+     "next_cursor": null,
+     "rows": [
+      {
+       "article_id": "a_fixture0003",
+       "kind": "news",
+       "topic": "Fixture topic",
+       "subject": "Fixture subject",
+       "source": {
+        "name": "Fixture Source",
+        "type": "news"
+       },
+       "published_at": "2026-11-15T14:10:00Z",
+       "access": "full",
+       "prepared": "ready",
+       "headline": "Fixture rewritten headline 3",
+       "headline_is": "rewritten",
+       "kept": true,
+       "match": {
+        "field": "headline_original",
+        "text": "Fixture original headline 3",
+        "spans": [
+         [
+          8,
+          27
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "only the last word of the query may end inside a word",
+   "request": {
+    "v": 1,
+    "id": 6,
+    "method": "library.list",
+    "params": {
+     "view": "all",
+     "query": "  rewritten head ",
+     "limit": 1
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 6,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "view": "all",
+     "query": "rewritten head",
+     "count": 5,
+     "next_cursor": "0|2026-11-15T14:10:00Z|a_fixture0000",
+     "rows": [
+      {
+       "article_id": "a_fixture0000",
+       "kind": "news",
+       "topic": "Fixture topic",
+       "subject": "Fixture subject",
+       "source": {
+        "name": "Fixture Source",
+        "type": "news"
+       },
+       "published_at": "2026-11-15T14:10:00Z",
+       "access": "full",
+       "prepared": "ready",
+       "headline": "Fixture rewritten headline 0",
+       "headline_is": "rewritten",
+       "kept": false,
+       "match": {
+        "field": "headline",
+        "text": "Fixture rewritten headline 0",
+        "spans": [
+         [
+          8,
+          22
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a query with no letter or digit is no query",
+   "request": {
+    "v": 1,
+    "id": 7,
+    "method": "library.list",
+    "params": {
+     "view": "kept",
+     "query": " … ",
+     "limit": 50
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 7,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "view": "kept",
+     "query": null,
+     "count": 1,
+     "next_cursor": null,
+     "rows": [
+      {
+       "article_id": "a_fixture0003",
+       "kind": "news",
+       "topic": "Fixture topic",
+       "subject": "Fixture subject",
+       "source": {
+        "name": "Fixture Source",
+        "type": "news"
+       },
+       "published_at": "2026-11-15T14:10:00Z",
+       "access": "full",
+       "prepared": "ready",
+       "headline": "Fixture rewritten headline 3",
+       "headline_is": "rewritten",
+       "kept": true,
+       "match": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "the first page: count is every row, not the page",
+   "request": {
+    "v": 1,
+    "id": 8,
+    "method": "library.list",
+    "params": {
+     "view": "all",
+     "limit": 2
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 8,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "view": "all",
+     "query": null,
+     "count": 5,
+     "next_cursor": "0|2026-11-15T14:10:00Z|a_fixture0002",
+     "rows": [
+      {
+       "article_id": "a_fixture0000",
+       "kind": "news",
+       "topic": "Fixture topic",
+       "subject": "Fixture subject",
+       "source": {
+        "name": "Fixture Source",
+        "type": "news"
+       },
+       "published_at": "2026-11-15T14:10:00Z",
+       "access": "full",
+       "prepared": "ready",
+       "headline": "Fixture rewritten headline 0",
+       "headline_is": "rewritten",
+       "kept": false,
+       "match": null
+      },
+      {
+       "article_id": "a_fixture0002",
+       "kind": "news",
+       "topic": "Fixture topic",
+       "subject": "Fixture subject",
+       "source": {
+        "name": "Fixture Source",
+        "type": "news"
+       },
+       "published_at": "2026-11-15T14:10:00Z",
+       "access": "partial",
+       "prepared": "ready",
+       "headline": "Fixture rewritten headline 2",
+       "headline_is": "rewritten",
+       "kept": false,
+       "match": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "the page after it",
+   "request": {
+    "v": 1,
+    "id": 9,
+    "method": "library.list",
+    "params": {
+     "view": "all",
+     "limit": 3,
+     "cursor": "0|2026-11-15T14:10:00Z|a_fixture0002"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 9,
+    "ok": true,
+    "rev": 41,
+    "result": {
+     "view": "all",
+     "query": null,
+     "count": 5,
+     "next_cursor": null,
+     "rows": [
+      {
+       "article_id": "a_fixture0003",
+       "kind": "news",
+       "topic": "Fixture topic",
+       "subject": "Fixture subject",
+       "source": {
+        "name": "Fixture Source",
+        "type": "news"
+       },
+       "published_at": "2026-11-15T14:10:00Z",
+       "access": "full",
+       "prepared": "ready",
+       "headline": "Fixture rewritten headline 3",
+       "headline_is": "rewritten",
+       "kept": true,
+       "match": null
+      },
+      {
+       "article_id": "a_fixture0004",
+       "kind": "news",
+       "topic": "Fixture neighbour",
+       "subject": "Fixture subject",
+       "source": {
+        "name": "Fixture Review",
+        "type": "research"
+       },
+       "published_at": "2026-11-15T14:10:00Z",
+       "access": "full",
+       "prepared": "ready",
+       "headline": "Fixture rewritten headline 4",
+       "headline_is": "rewritten",
+       "kept": false,
+       "match": null
+      },
+      {
+       "article_id": "a_fixture0001",
+       "kind": "primer",
+       "topic": "Fixture topic",
+       "subject": "Fixture subject",
+       "source": {
+        "name": "Fixture Institute",
+        "type": "primary"
+       },
+       "published_at": "2026-11-15T14:10:00Z",
+       "access": "full",
+       "prepared": "ready",
+       "headline": "Fixture rewritten headline 1",
+       "headline_is": "rewritten",
+       "kept": false,
+       "match": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a cursor the service never gave",
+   "request": {
+    "v": 1,
+    "id": 10,
+    "method": "library.list",
+    "params": {
+     "view": "all",
+     "limit": 2,
+     "cursor": "page 2"
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 10,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "cursor is not one Sill gave."
     }
    }
   }

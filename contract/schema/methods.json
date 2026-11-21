@@ -1,0 +1,155 @@
+{
+  "$id": "methods.json",
+  "$defs": {
+    "none": {"type": "object", "additionalProperties": false},
+    "weight_of_note": {"enum": ["more", "less"]},
+    "scope": {"enum": ["topic", "subject", "source", "difficulty"]},
+    "detail": {"enum": ["too_basic", "too_advanced"]},
+    "article_set_result": {
+      "type": "object", "additionalProperties": false, "required": ["id", "state"],
+      "properties": {
+        "id": {"$ref": "common.json#/$defs/id"},
+        "state": {"$ref": "common.json#/$defs/article_state"}
+      }
+    },
+    "feedback_add_result": {
+      "type": "object", "additionalProperties": false,
+      "required": ["feedback_id", "direction", "scope", "detail", "name"],
+      "properties": {
+        "feedback_id": {"$ref": "common.json#/$defs/id"},
+        "direction": {"$ref": "methods.json#/$defs/weight_of_note"},
+        "scope": {"$ref": "methods.json#/$defs/scope"},
+        "detail": {"anyOf": [{"type": "null"}, {"$ref": "methods.json#/$defs/detail"}]},
+        "name": {"type": ["string", "null"], "maxLength": 80}
+      }
+    },
+    "path": {"type": "string", "maxLength": 4096, "pattern": "^/[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]*$"},
+    "data_clear_result": {
+      "type": "object", "additionalProperties": false, "required": ["removed", "remaining"],
+      "properties": {
+        "removed": {"type": "integer", "minimum": 0},
+        "remaining": {"type": "integer", "minimum": 0}
+      }
+    },
+    "data_export_result": {
+      "type": "object", "additionalProperties": false, "required": ["path"],
+      "properties": {"path": {"$ref": "methods.json#/$defs/path"}}
+    },
+    "data_reset_result": {
+      "type": "object", "additionalProperties": false, "required": ["export"],
+      "properties": {"export": {"anyOf": [{"type": "null"}, {"$ref": "methods.json#/$defs/path"}]}}
+    }
+  },
+  "params": {
+    "service.hello": {
+      "type": "object", "additionalProperties": false, "required": ["client", "contract"],
+      "properties": {
+        "client": {"type": "string", "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]{1,40}$"},
+        "contract": {"type": "integer"}
+      }
+    },
+    "shelf.get": {"$ref": "methods.json#/$defs/none"},
+    "shelf.commit": {
+      "type": "object", "additionalProperties": false, "required": ["selection_id"],
+      "properties": {
+        "selection_id": {"$ref": "common.json#/$defs/id"},
+        "asked": {"type": "boolean"}
+      }
+    },
+    "shelf.mark_seen": {
+      "type": "object", "additionalProperties": false, "required": ["selection_id"],
+      "properties": {"selection_id": {"$ref": "common.json#/$defs/id"}}
+    },
+    "shelf.different": {"$ref": "methods.json#/$defs/none"},
+    "selection.get": {
+      "type": "object", "additionalProperties": false, "required": ["id"],
+      "properties": {"id": {"$ref": "common.json#/$defs/id"}}
+    },
+    "article.get": {
+      "type": "object", "additionalProperties": false, "required": ["id"],
+      "properties": {"id": {"$ref": "common.json#/$defs/id"}}
+    },
+    "article.set": {
+      "type": "object", "additionalProperties": false, "required": ["id"],
+      "anyOf": [{"required": ["kept"]}, {"required": ["hidden"]}],
+      "properties": {
+        "id": {"$ref": "common.json#/$defs/id"},
+        "kept": {"type": "boolean"},
+        "hidden": {"type": "boolean"}
+      }
+    },
+    "article.reading": {
+      "type": "object", "additionalProperties": false, "required": ["id"],
+      "anyOf": [{"required": ["opened"]}, {"required": ["reached_end"]}],
+      "properties": {
+        "id": {"$ref": "common.json#/$defs/id"},
+        "opened": {"const": true},
+        "reached_end": {"const": true}
+      }
+    },
+    "feedback.add": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["article_id", "direction", "scope"],
+         "properties": {"article_id": {"$ref": "common.json#/$defs/id"}, "direction": {"const": "more"},
+                        "scope": {"$ref": "methods.json#/$defs/scope"}}},
+        {"type": "object", "additionalProperties": false, "required": ["article_id", "direction", "scope"],
+         "properties": {"article_id": {"$ref": "common.json#/$defs/id"}, "direction": {"const": "less"},
+                        "scope": {"enum": ["topic", "subject", "source"]}}},
+        {"type": "object", "additionalProperties": false, "required": ["article_id", "direction", "scope", "detail"],
+         "properties": {"article_id": {"$ref": "common.json#/$defs/id"}, "direction": {"const": "less"},
+                        "scope": {"const": "difficulty"}, "detail": {"$ref": "methods.json#/$defs/detail"}}}
+      ]
+    },
+    "feedback.undo": {
+      "type": "object", "additionalProperties": false, "required": ["feedback_id"],
+      "properties": {"feedback_id": {"$ref": "common.json#/$defs/id"}}
+    },
+    "library.list": {
+      "type": "object", "additionalProperties": false, "required": ["view", "limit"],
+      "properties": {
+        "view": {"enum": ["kept", "all"]},
+        "query": {"type": ["string", "null"], "maxLength": 200},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 100},
+        "cursor": {"type": ["string", "null"], "maxLength": 100}
+      }
+    },
+    "settings.get": {"$ref": "methods.json#/$defs/none"},
+    "settings.set": {
+      "type": "object", "additionalProperties": false, "required": ["changes"],
+      "properties": {"changes": {"type": "object"}}
+    },
+    "data.clear": {"$ref": "methods.json#/$defs/none"},
+    "data.export": {
+      "type": "object", "additionalProperties": false, "required": ["directory"],
+      "properties": {"directory": {"$ref": "methods.json#/$defs/path"}}
+    },
+    "data.reset": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["scope", "confirm"],
+         "properties": {"scope": {"const": "learning"}, "confirm": {"const": "learning"}}},
+        {"type": "object", "additionalProperties": false, "required": ["scope", "confirm", "directory"],
+         "properties": {"scope": {"const": "everything"}, "confirm": {"const": "everything"},
+                        "directory": {"$ref": "methods.json#/$defs/path"}}}
+      ]
+    }
+  },
+  "result": {
+    "shelf.get": {"$ref": "shelf.json"},
+    "shelf.commit": {"$ref": "shelf.json"},
+    "shelf.mark_seen": {"$ref": "methods.json#/$defs/none"},
+    "shelf.different": {"$ref": "shelf.json"},
+    "selection.get": {"$ref": "shelf.json#/$defs/selection"},
+    "article.get": {"$ref": "article.json"},
+    "article.set": {"$ref": "methods.json#/$defs/article_set_result"},
+    "article.reading": {"$ref": "methods.json#/$defs/none"},
+    "feedback.add": {"$ref": "methods.json#/$defs/feedback_add_result"},
+    "feedback.undo": {"$ref": "methods.json#/$defs/none"},
+    "library.list": {"$ref": "library.json"},
+    "settings.get": {"$ref": "settings.json"},
+    "settings.set": {"$ref": "settings.json"},
+    "data.clear": {"$ref": "methods.json#/$defs/data_clear_result"},
+    "data.export": {"$ref": "methods.json#/$defs/data_export_result"},
+    "data.reset": {"$ref": "methods.json#/$defs/data_reset_result"},
+    "service.hello": {"$ref": "envelope.json#/$defs/hello"}
+  }
+}

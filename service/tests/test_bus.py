@@ -1,4 +1,5 @@
-"""The service on a bus: starting, the first path across a restart, and who is answered.
+"""The service on a bus: starting, the first path and a filled store across a restart, what expires,
+Clear, the export and both resets, the daily call count, and who is answered.
 
 Every test here runs on a bus daemon it starts itself, with the socket in a temporary
 directory. Nothing connects to the user's session bus: the test's own connection is opened by
@@ -8,21 +9,26 @@ else.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import shutil
 import signal
 import socket
 import sqlite3
+import stat
 import struct
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+import zipfile
+from datetime import timedelta
 from pathlib import Path
 
-from support import NOW, REPO, StoreCase, check, problems
+from support import NOW, REPO, StoreCase, article, check, problems, selection_of
 
 import gi
 
@@ -30,6 +36,7 @@ gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib  # noqa: E402
 
 from sill import VERSION, config, core, migrations, settings  # noqa: E402
+from sill.clock import format_time, parse_time  # noqa: E402
 from sill.dbus_transport import ACCESS_DENIED, Endpoint, Gate  # noqa: E402
 from sill.store import Store  # noqa: E402
 
@@ -358,7 +365,8 @@ class Starting(BusCase):
 class DevelopmentMethods(BusCase):
     def test_a_service_not_started_for_development_has_none(self):
         self.ready(self.start(dev=False, SILL_DEV_NOW="2031-03-04T12:00:00Z"))
-        for method in ("dev.set_clock", "dev.put_article", "dev.put_selection", "dev.run_housekeeping"):
+        for method in ("dev.set_clock", "dev.put_article", "dev.put_selection", "dev.count_call", "dev.sweep",
+                       "dev.run_housekeeping"):
             response = self.ask(method, {"now": "2031-03-04T12:00:00Z"})
             self.assertEqual(response["error"]["code"], "unknown_method", method)
         # And the clock it was offered at its start is not used.
@@ -369,6 +377,272 @@ class DevelopmentMethods(BusCase):
         self.assertEqual(self.result("shelf.get")["status"]["calls"]["day"], "2031-03-04")
         self.assertEqual(self.ask("dev.set_clock", {"now": "2032-07-08T12:00:00Z"})["result"], {})
         self.assertEqual(self.result("shelf.get")["status"]["calls"]["day"], "2032-07-08")
+
+
+def a(n: int) -> str:
+    return f"a_test{n:04d}"
+
+
+def later(days: int = 0, hours: int = 0) -> str:
+    """A time counted from the harness's NOW."""
+    return format_time(parse_time(NOW) + timedelta(days=days, hours=hours))
+
+
+S1 = "s_test000001"
+
+
+class Filled(BusCase):
+    """Checkpoints C2 and C3: a development service on a fixed clock, with a client that listens."""
+
+    def setUp(self):
+        super().setUp()
+        self.rev = 0        # the revision the service should be at
+        self.told = []      # every signal it should have sent, in order
+        self.listen()
+
+    def serve(self, now: str = NOW, **extra) -> None:
+        """Start the service at this time, and greet it: its revision is the one it stopped at."""
+        self.child = self.ready(self.start(SILL_DEV_NOW=now, **extra))
+        self.call("service.hello", {"client": "app", "contract": 1})
+
+    def stop(self) -> None:
+        status, logged = self.end(self.child)
+        self.assertEqual(status, 0, logged)
+
+    def call(self, method: str, params: dict | None = None, *topics: str) -> dict:
+        """The result of a call that announces exactly these topics, or nothing and leaves rev alone."""
+        response = self.ask(method, params)
+        self.assertTrue(response["ok"], (method, response))
+        schema = check.RESULT_SCHEMA.get(method)
+        if schema is not None:
+            self.assertEqual(check.errors(response["result"], schema), [])
+            self.assertEqual(check.check_spans(response["result"]), [])
+        if topics:
+            self.rev += 1
+            self.told.append((self.rev, {"v": 1, "event": "changed", "rev": self.rev, "topics": sorted(topics)}))
+        self.assertEqual(response["rev"], self.rev, method)
+        return response["result"]
+
+    def refused(self, method: str, params: dict | None = None) -> dict:
+        response = self.ask(method, params)
+        self.assertFalse(response["ok"], (method, response))
+        return response["error"]
+
+    def heard(self) -> None:
+        """Every signal that was due came, in order, and no other."""
+        got = [(rev, dict(event, topics=sorted(event["topics"]))) for rev, event in self.hear(len(self.told))]
+        self.assertEqual(got, self.told)
+
+    def put(self, *documents: dict) -> None:
+        for document in documents:
+            self.call("dev.put_article", {"document": document}, "shelf", "library", "article:" + document["id"])
+
+    def show(self, selection_id: str, documents: list, **more) -> None:
+        self.call("dev.put_selection", {"document": selection_of(selection_id, documents, **more), "as": "shown"},
+                  "shelf", "status", "library")
+
+    def listed(self, view: str = "all", query: str | None = None) -> dict:
+        return self.call("library.list", {"view": view, "query": query, "limit": 50})
+
+    def ids(self, view: str = "all") -> list:
+        return sorted(row["article_id"] for row in self.listed(view)["rows"])
+
+    def status(self) -> dict:
+        return self.call("shelf.get")["status"]
+
+    def documents(self) -> dict:
+        """What a client can read, each under the call that reads it."""
+        read = {"shelf": self.call("shelf.get"), "selection": self.call("selection.get", {"id": S1}),
+                "settings": self.call("settings.get"), "kept": self.listed("kept"), "all": self.listed(),
+                "search": self.listed(query="body text")}
+        for n in range(1, 6):
+            read[a(n)] = self.call("article.get", {"id": a(n)})
+        return read
+
+    def test_what_the_user_did_is_announced_and_a_restart_gives_it_back_the_same(self):
+        self.serve()
+        rows = [article(n) for n in (1, 2, 3)]
+        self.put(*rows, article(4), article(5))
+        self.show(S1, rows, new=True)
+        self.call("shelf.mark_seen", {"selection_id": S1}, "shelf")
+        self.call("article.set", {"id": a(1), "kept": True}, "article:" + a(1), "library", "shelf")
+        self.call("article.set", {"id": a(2), "hidden": True}, "article:" + a(2), "library", "shelf")
+        self.call("article.reading", {"id": a(3), "opened": True, "reached_end": True}, "article:" + a(3), "shelf")
+        note = self.call("feedback.add", {"article_id": a(3), "direction": "less", "scope": "source"})
+        self.call("settings.set", {"changes": {"level": {"notes": "detailed"}}}, "settings")
+        before = self.documents()
+        self.assertEqual([(row["article_id"], row["state"]["hidden"]) for row in before["shelf"]["selection"]["rows"]],
+                         [(a(1), False), (a(2), True), (a(3), False)], "a hidden row stays while its selection is shown")
+        self.assertEqual([row["article_id"] for row in before["kept"]["rows"]], [a(1)])
+        self.assertEqual(sorted(row["article_id"] for row in before["all"]["rows"]), [a(1), a(3), a(4), a(5)])
+        self.assertEqual(before["search"]["count"], 4)
+        self.assertEqual(before["search"]["rows"][0]["match"]["field"], "text")
+        self.assertEqual(before[a(3)]["state"]["read"], True)
+        self.assertEqual(before["shelf"]["different"]["saved_unread"], 2)
+        self.heard()
+
+        self.stop()
+        self.serve()
+        self.assertEqual(self.documents(), before)
+        # What was noted and what was hidden can still be undone.
+        self.assertEqual(self.call("feedback.undo", {"feedback_id": note["feedback_id"]}), {})
+        self.assertEqual(self.refused("feedback.undo", {"feedback_id": note["feedback_id"]})["code"], "not_found")
+        self.call("article.set", {"id": a(2), "hidden": False}, "article:" + a(2), "library", "shelf")
+        # Refresh shows the saved articles that were not seen.
+        shelf = self.call("shelf.different", {}, "shelf", "status")
+        self.assertEqual(sorted(row["article_id"] for row in shelf["selection"]["rows"]), [a(4), a(5)])
+        self.heard()
+
+    def test_what_expired_while_sill_was_not_running_is_gone_at_the_start_and_a_running_service_says_so(self):
+        self.serve()
+        self.put(article(1), article(2), article(3), article(4))
+        self.call("article.set", {"id": a(3), "kept": True}, "article:" + a(3), "library", "shelf")
+        self.show(S1, [article(4)])
+        self.stop()
+
+        self.serve(later(days=13, hours=23))            # an hour short of fourteen days: nothing is due
+        self.assertEqual(self.ids(), [a(1), a(2), a(3), a(4)])
+        self.assertEqual(self.call("dev.sweep"), {"expired": 0})
+        # While it runs, what comes due is removed and announced.
+        self.assertEqual(self.call("dev.set_clock", {"now": later(days=14)}), {})
+        self.assertEqual(
+            self.call("dev.sweep", None, "article:" + a(1), "article:" + a(2), "library", "shelf"), {"expired": 2})
+        self.assertEqual(self.call("dev.sweep"), {"expired": 0})
+        self.assertEqual(self.ids(), [a(3), a(4)])
+        for n in (1, 2):
+            self.assertEqual(self.refused("article.get", {"id": a(n)})["code"], "not_found")
+        self.put(article(5, fetched_at=later(days=14)), article(6, fetched_at=later(days=14)))
+        self.heard()
+        self.stop()
+
+        # Fourteen days on, with nothing running in between. Nobody could be told before the name was
+        # taken, so the revision has moved and no signal says why: a client reads again when it appears.
+        self.rev += 1
+        self.serve(later(days=28))
+        self.assertEqual(self.ids(), [a(3), a(4)], "the kept article and the one on the shelf stay")
+        for n in (5, 6):
+            self.assertEqual(self.refused("article.get", {"id": a(n)})["code"], "not_found")
+        self.assertEqual(self.call("dev.sweep"), {"expired": 0})
+        self.heard()
+        self.stop()
+        self.serve(later(days=28))                      # and a start with nothing due moves nothing
+        self.heard()
+
+    def test_clear_the_export_and_both_resets(self):
+        out = self.root / "out"
+        out.mkdir()
+        link = self.root / "link"
+        link.symlink_to(out, target_is_directory=True)
+        self.serve()
+        self.put(article(1), article(2), article(3), article(4))
+        self.show(S1, [article(1)])
+        self.call("article.set", {"id": a(2), "kept": True}, "article:" + a(2), "library", "shelf")
+        self.call("article.reading", {"id": a(1), "reached_end": True}, "article:" + a(1), "shelf")
+        note = self.call("feedback.add", {"article_id": a(1), "direction": "less", "scope": "source"})
+        self.call("settings.set", {"changes": {"level": {"notes": "detailed"}, "advanced": {"call_limit": 12}}},
+                  "settings", "status")
+        self.assertEqual(self.call("dev.count_call", {"provider": "claude", "input_bytes": 10}, "status"), {"used": 1})
+
+        # The export: one new private file in the directory the link leads to, and nothing announced.
+        first = Path(self.call("data.export", {"directory": str(link)})["path"])
+        self.assertEqual(first, out.resolve() / "sill-export-20261115T120000Z.zip")
+        self.assertEqual(stat.S_IMODE(first.stat().st_mode), 0o600)
+        with zipfile.ZipFile(first) as held:
+            self.assertEqual(sorted(held.namelist()), sorted([
+                "manifest.json", "settings.json", "feedback.jsonl", "hidden.jsonl", "reading.jsonl", "calls.jsonl",
+                "kept/" + a(2) + ".json"]))
+            self.assertEqual(json.loads(held.read("settings.json")), self.call("settings.get"))
+            self.assertEqual(json.loads(held.read("kept/" + a(2) + ".json")), self.call("article.get", {"id": a(2)}))
+            self.assertEqual(json.loads(held.read("feedback.jsonl"))["id"], note["feedback_id"])
+        written = first.read_bytes()
+        second = Path(self.call("data.export", {"directory": str(out)})["path"])
+        self.assertEqual(second.name, "sill-export-20261115T120000Z-2.zip")
+        self.assertEqual(first.read_bytes(), written, "an export is never written over")
+        for directory in (str(self.data), "out", str(out / "missing"), str(first)):
+            self.assertEqual(self.refused("data.export", {"directory": directory})["code"], "invalid_params", directory)
+        self.assertEqual(sorted(path.name for path in out.iterdir()), sorted([first.name, second.name]))
+
+        # Clear: the two articles nothing holds go; the one on the shelf and the kept one stay.
+        self.assertEqual(
+            self.call("data.clear", {}, "article:" + a(3), "article:" + a(4), "library", "shelf"),
+            {"removed": 2, "remaining": 2})
+        self.assertEqual(self.call("data.clear", {}), {"removed": 0, "remaining": 2})
+        self.assertEqual(self.ids(), [a(1), a(2)])
+
+        # Reset learning: asked for by name twice, and it leaves the articles, the call count and the limit.
+        for params in ({"scope": "learning"}, {"scope": "learning", "confirm": "everything"},
+                       {"scope": "learning", "confirm": "learning", "directory": str(out)},
+                       {"scope": "everything", "confirm": "everything"},
+                       {"scope": "everything", "confirm": "everything", "directory": str(self.data)}):
+            self.assertEqual(self.refused("data.reset", params)["code"], "invalid_params", params)
+        self.assertEqual(
+            self.call("data.reset", {"scope": "learning", "confirm": "learning"},
+                      "settings", "shelf", "library", "article:" + a(1)),
+            {"export": None})
+        self.assertEqual(self.refused("feedback.undo", {"feedback_id": note["feedback_id"]})["code"], "not_found")
+        self.assertEqual(self.call("article.get", {"id": a(1)})["state"]["read"], False)
+        now = self.call("settings.get")
+        self.assertEqual((now["level"], now["interests"]), (settings.defaults()["level"], settings.defaults()["interests"]))
+        self.assertEqual(now["advanced"]["call_limit"], 12)
+        self.assertEqual(self.status()["calls"]["used"], 1)
+        self.assertEqual(self.ids(), [a(1), a(2)])
+
+        # Reset everything: the export first, then nothing is left but the revision.
+        third = Path(self.call(
+            "data.reset", {"scope": "everything", "confirm": "everything", "directory": str(out)},
+            "shelf", "status", "settings", "library", "article:" + a(1), "article:" + a(2))["export"])
+        self.assertEqual(third.name, "sill-export-20261115T120000Z-3.zip")
+        with zipfile.ZipFile(third) as held:
+            self.assertIn("kept/" + a(2) + ".json", held.namelist())
+        self.heard()
+        for restarted in (False, True):
+            if restarted:
+                self.stop()
+                self.serve()
+            shelf = self.call("shelf.get")
+            self.assertEqual((shelf["status"]["state"], shelf["selection"], shelf["status"]["calls"]["used"]),
+                             ("first_launch", None, 0))
+            self.assertEqual(self.call("settings.get"), settings.defaults())
+            self.assertEqual(self.ids(), [])
+            self.assertEqual(self.refused("article.get", {"id": a(2)})["code"], "not_found")
+        self.assertEqual(sorted(path.name for path in out.iterdir()), sorted([first.name, second.name, third.name]))
+        self.assertEqual(first.read_bytes(), written)
+        self.heard()
+
+    def test_model_calls_are_counted_for_the_local_day_and_the_count_is_kept(self):
+        zone = {"TZ": "Pacific/Auckland"}                # thirteen hours ahead on this date
+        self.serve("2026-11-15T10:30:00Z", **zone)       # half an hour before the local midnight
+        held = article(1, fetched_at="2026-11-15T10:00:00Z")
+        self.put(held)
+        self.show(S1, [held], created_at="2026-11-15T10:00:00Z")     # before one is shown the state is first launch
+        self.call("settings.set", {"changes": {"advanced": {"call_limit": 2}}}, "settings", "status")
+        self.assertEqual(self.call("dev.count_call", {"provider": "claude", "input_bytes": 100}, "status"), {"used": 1})
+        self.assertEqual(self.call("dev.count_call", {"provider": "codex"}, "status"), {"used": 2})
+        self.assertEqual(self.refused("dev.count_call", {"provider": "claude"})["code"], "limit_reached")
+        full = self.status()
+        self.assertEqual(full["state"], "processing_limit")
+        self.assertEqual({key: full["calls"][key] for key in ("day", "used", "limit", "by_provider")},
+                         {"day": "2026-11-15", "used": 2, "limit": 2, "by_provider": {"claude": 1, "codex": 1}})
+        self.heard()
+        self.stop()
+
+        self.serve("2026-11-15T10:59:59Z", **zone)       # the same local day
+        self.assertEqual(self.status(), dict(full))
+        self.assertEqual(self.refused("dev.count_call", {"provider": "codex"})["code"], "limit_reached")
+        self.call("settings.set", {"changes": {"advanced": {"call_limit": 3}}}, "settings", "status")
+        self.assertNotEqual(self.status()["state"], "processing_limit")
+        self.assertEqual(self.call("dev.count_call", {"provider": "codex"}, "status"), {"used": 3})
+        self.assertEqual(self.status()["state"], "processing_limit")
+        self.heard()
+        self.stop()
+
+        self.serve("2026-11-15T11:00:00Z", **zone)       # the next local day
+        fresh = self.status()
+        self.assertNotEqual(fresh["state"], "processing_limit")
+        self.assertEqual({key: fresh["calls"][key] for key in ("day", "used", "limit", "by_provider")},
+                         {"day": "2026-11-16", "used": 0, "limit": 3, "by_provider": {"claude": 0, "codex": 0}})
+        self.assertEqual(self.call("dev.count_call", {"provider": "claude"}, "status"), {"used": 1})
+        self.heard()
 
 
 class WhatIsAnswered(BusCase):
@@ -628,10 +902,46 @@ class Callers(StoreCase):
                 for _ in range(2):
                     endpoint.handle(None, ":1.9", PATH, IFACE, "Call", Untouchable(), Invocation(log))
                 self.assertEqual(log, [("error", ACCESS_DENIED, "This service answers its own user only.")] * 2)
-                self.assertEqual(self.asked, [":1.9"])
+                # An answer is remembered. A question that failed is asked again on the next call.
+                self.assertEqual(self.asked, [":1.9"] * (2 if isinstance(says, Exception) else 1))
                 del self.service.call
         self.assertEqual(self.store.rev(), 0)
         self.assertIsNone(self.store.db.execute("select 1 from settings").fetchone())
+
+    def test_a_question_the_daemon_failed_to_answer_refuses_that_call_only(self):
+        # Found by Agent B: the failure used to be kept as a refusal for the life of the connection.
+        says = [TimeoutError(), GLib.Error("no reply"), os.getuid()]
+        asked = []
+
+        def ask(sender):
+            asked.append(sender)
+            answer = says[min(len(asked), len(says)) - 1]
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        log = []
+        endpoint = Endpoint(Connection(log), self.service, Gate(ask, os.getuid()))
+        for _ in range(4):
+            endpoint.handle(None, ":1.5", PATH, IFACE, "Call", GLib.Variant("(s)", (self.CHANGE,)), Invocation(log))
+        self.assertEqual([entry[0] for entry in log], ["error", "error", "reply", "signal", "reply"])
+        self.assertEqual(asked, [":1.5"] * 3, "once the daemon has answered it is not asked again")
+        self.assertEqual(self.store.rev(), 1)
+
+    def test_a_refusal_the_daemon_gave_is_kept(self):
+        says = [os.getuid() + 1, os.getuid()]
+        asked = []
+
+        def ask(sender):
+            asked.append(sender)
+            return says[min(len(asked), len(says)) - 1]
+
+        log = []
+        endpoint = Endpoint(Connection(log), self.service, Gate(ask, os.getuid()))
+        for _ in range(3):
+            endpoint.handle(None, ":1.9", PATH, IFACE, "Call", Untouchable(), Invocation(log))
+        self.assertEqual([entry[0] for entry in log], ["error"] * 3)
+        self.assertEqual(asked, [":1.9"])
 
     def test_a_call_with_no_sender_is_refused_without_asking(self):
         for sender in (None, ""):
@@ -676,6 +986,47 @@ class Callers(StoreCase):
                         GLib.Variant("(s)", ("x" * (core.MAX_REQUEST_BYTES + 17),)), Invocation(log))
         self.assertEqual(log, [("reply", {"v": 1, "id": None, "ok": False, "error": {
             "code": "too_large", "message": "A request is at most 64 kB."}})])
+
+
+class TheHourlyLook(StoreCase):
+    """What the timer of a running service calls: `Endpoint.sweep`, with the connection replaced."""
+
+    dev = True
+
+    def setUp(self):
+        super().setUp()
+        self.log = []
+        self.endpoint = Endpoint(Connection(self.log), self.service, Gate(lambda sender: os.getuid(), os.getuid()))
+        for n in (1, 2):
+            self.result("dev.put_article", {"document": article(n)})
+
+    def test_what_came_due_is_removed_and_announced_once(self):
+        self.assertEqual(self.endpoint.sweep(), GLib.SOURCE_CONTINUE)
+        self.assertEqual(self.log, [], "nothing is due")
+        self.clock.set(later(days=14))
+        before = self.store.rev()
+        self.assertEqual(self.endpoint.sweep(), GLib.SOURCE_CONTINUE)
+        self.assertEqual(len(self.log), 1)
+        kind, destination, path, interface, name, rev, event = self.log[0]
+        self.assertEqual((kind, destination, path, interface, name, rev), ("signal", None, PATH, IFACE, "Changed", before + 1))
+        self.assertEqual(problems(event, "envelope.json#/$defs/event"), [])
+        self.assertEqual((event["rev"], sorted(event["topics"])),
+                         (before + 1, ["article:a_test0001", "article:a_test0002", "library", "shelf"]))
+        self.assertEqual(self.endpoint.sweep(), GLib.SOURCE_CONTINUE)
+        self.assertEqual(len(self.log), 1)
+        self.assertEqual(self.store.rev(), before + 1)
+
+    def test_a_look_that_fails_is_logged_without_its_text_and_the_timer_goes_on(self):
+        def fails():
+            raise sqlite3.OperationalError("disk I/O error in /home/reader/secret")
+
+        self.service.sweep = fails
+        logged = io.StringIO()
+        with contextlib.redirect_stderr(logged):
+            self.assertEqual(self.endpoint.sweep(), GLib.SOURCE_CONTINUE)
+        self.assertEqual(self.log, [])
+        self.assertIn("defect: OperationalError", logged.getvalue())
+        self.assertNotIn("secret", logged.getvalue())
 
 
 if __name__ == "__main__":

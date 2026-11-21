@@ -160,6 +160,146 @@
      13
     ]
    ]
+  },
+  {
+   "name": "a span that ends between a Thai consonant and its vowel sign",
+   "text": "กำลัง",
+   "spans": [
+    [
+     0,
+     1
+    ],
+    [
+     2,
+     4
+    ]
+   ],
+   "keep": [
+    [
+     2,
+     4
+    ]
+   ]
+  },
+  {
+   "name": "a span that ends before the non-joiner of a Persian letter",
+   "text": "می‌خواهم",
+   "spans": [
+    [
+     0,
+     2
+    ],
+    [
+     3,
+     5
+    ]
+   ],
+   "keep": [
+    [
+     3,
+     5
+    ]
+   ]
+  },
+  {
+   "name": "a span that ends inside a Devanagari conjunct",
+   "text": "क्षत्रिय",
+   "spans": [
+    [
+     0,
+     2
+    ],
+    [
+     3,
+     7
+    ]
+   ],
+   "keep": [
+    [
+     3,
+     7
+    ]
+   ]
+  },
+  {
+   "name": "a span that ends inside a Bengali conjunct",
+   "text": "ক্ষমা",
+   "spans": [
+    [
+     0,
+     1
+    ],
+    [
+     3,
+     5
+    ]
+   ],
+   "keep": [
+    [
+     3,
+     5
+    ]
+   ]
+  },
+  {
+   "name": "a span that ends inside an old Hangul syllable written in jamo",
+   "text": "ᅀᅡᇫ ᅀᅡ",
+   "spans": [
+    [
+     0,
+     2
+    ],
+    [
+     4,
+     6
+    ]
+   ],
+   "keep": [
+    [
+     4,
+     6
+    ]
+   ]
+  },
+  {
+   "name": "a span that starts after an Arabic number sign, inside what it binds to",
+   "text": "No ؀١٢٣",
+   "spans": [
+    [
+     4,
+     5
+    ],
+    [
+     5,
+     7
+    ]
+   ],
+   "keep": [
+    [
+     5,
+     7
+    ]
+   ]
+  },
+  {
+   "name": "a span that ends between a Tamil consonant and its vowel sign",
+   "text": "நிலம்",
+   "spans": [
+    [
+     0,
+     1
+    ],
+    [
+     2,
+     3
+    ]
+   ],
+   "keep": [
+    [
+     2,
+     3
+    ]
+   ]
   }
  ],
  "offsets": [
@@ -381,6 +521,146 @@
    "utf8_span": [
     14,
     21
+   ]
+  },
+  {
+   "name": "a Thai consonant with the vowel sign that follows it",
+   "text": "กำลัง",
+   "span": [
+    0,
+    2
+   ],
+   "expect": "กำ",
+   "code_points": 5,
+   "utf16_units": 5,
+   "utf8_bytes": 15,
+   "utf16_span": [
+    0,
+    2
+   ],
+   "utf8_span": [
+    0,
+    6
+   ]
+  },
+  {
+   "name": "a Persian letter with the non-joiner after it",
+   "text": "می‌خواهم",
+   "span": [
+    1,
+    3
+   ],
+   "expect": "ی‌",
+   "code_points": 8,
+   "utf16_units": 8,
+   "utf8_bytes": 17,
+   "utf16_span": [
+    1,
+    3
+   ],
+   "utf8_span": [
+    2,
+    7
+   ]
+  },
+  {
+   "name": "a Devanagari conjunct",
+   "text": "क्षत्रिय",
+   "span": [
+    3,
+    7
+   ],
+   "expect": "त्रि",
+   "code_points": 8,
+   "utf16_units": 8,
+   "utf8_bytes": 24,
+   "utf16_span": [
+    3,
+    7
+   ],
+   "utf8_span": [
+    9,
+    21
+   ]
+  },
+  {
+   "name": "a Bengali conjunct",
+   "text": "ক্ষমা",
+   "span": [
+    0,
+    3
+   ],
+   "expect": "ক্ষ",
+   "code_points": 5,
+   "utf16_units": 5,
+   "utf8_bytes": 15,
+   "utf16_span": [
+    0,
+    3
+   ],
+   "utf8_span": [
+    0,
+    9
+   ]
+  },
+  {
+   "name": "an old Hangul syllable written in jamo",
+   "text": "ᅀᅡᇫ ᅀᅡ",
+   "span": [
+    0,
+    3
+   ],
+   "expect": "ᅀᅡᇫ",
+   "code_points": 6,
+   "utf16_units": 6,
+   "utf8_bytes": 16,
+   "utf16_span": [
+    0,
+    3
+   ],
+   "utf8_span": [
+    0,
+    9
+   ]
+  },
+  {
+   "name": "an Arabic number sign with the digit it binds to",
+   "text": "No ؀١٢٣",
+   "span": [
+    3,
+    5
+   ],
+   "expect": "؀١",
+   "code_points": 7,
+   "utf16_units": 7,
+   "utf8_bytes": 11,
+   "utf16_span": [
+    3,
+    5
+   ],
+   "utf8_span": [
+    3,
+    7
+   ]
+  },
+  {
+   "name": "a Tamil consonant with its vowel sign",
+   "text": "நிலம்",
+   "span": [
+    0,
+    2
+   ],
+   "expect": "நி",
+   "code_points": 5,
+   "utf16_units": 5,
+   "utf8_bytes": 15,
+   "utf16_span": [
+    0,
+    2
+   ],
+   "utf8_span": [
+    0,
+    6
    ]
   }
  ]

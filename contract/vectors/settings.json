@@ -12,15 +12,15 @@
     "v": 1,
     "id": 1,
     "ok": true,
-    "rev": 1,
+    "rev": 0,
     "result": {
      "interests": {
       "topics": {
-       "Macro": "normal",
-       "Finance": "normal",
-       "Quant finance": "normal",
-       "AI": "normal",
-       "Technology": "normal"
+       "Economics": "normal",
+       "Finance and markets": "normal",
+       "AI": "more",
+       "Technology": "normal",
+       "Quantitative finance": "more"
       },
       "neighbouring": "some",
       "primers": "often",
@@ -28,22 +28,22 @@
      },
      "level": {
       "areas": {
-       "Macro": "new",
-       "Finance": "new",
-       "Quant finance": "new",
-       "AI": "comfortable",
-       "Technology": "comfortable"
+       "Quantitative finance": "new",
+       "Economics and finance": "new",
+       "AI and technology": "confident"
       },
       "math": [
        "algebra",
-       "statistics"
+       "statistics",
+       "calculus",
+       "linear_algebra"
       ],
       "stretch": true,
       "notes": "key_terms"
      },
      "updates": {
       "interval_hours": 4,
-      "articles": 5,
+      "articles": 8,
       "catch_up": true,
       "swap": "away",
       "paused": false
@@ -54,7 +54,7 @@
       "shortcut": "<Super><Shift>r"
      },
      "advanced": {
-      "call_limit": 16,
+      "call_limit": 40,
       "full_text_retrieval": true,
       "prefer_free": true
      },
@@ -84,15 +84,15 @@
     "v": 1,
     "id": 2,
     "ok": true,
-    "rev": 2,
+    "rev": 1,
     "result": {
      "interests": {
       "topics": {
-       "Macro": "normal",
-       "Finance": "normal",
-       "Quant finance": "normal",
-       "AI": "normal",
-       "Technology": "normal"
+       "Economics": "normal",
+       "Finance and markets": "normal",
+       "AI": "more",
+       "Technology": "normal",
+       "Quantitative finance": "more"
       },
       "neighbouring": "some",
       "primers": "often",
@@ -100,22 +100,22 @@
      },
      "level": {
       "areas": {
-       "Macro": "new",
-       "Finance": "new",
-       "Quant finance": "new",
-       "AI": "comfortable",
-       "Technology": "comfortable"
+       "Quantitative finance": "new",
+       "Economics and finance": "new",
+       "AI and technology": "confident"
       },
       "math": [
        "algebra",
-       "statistics"
+       "statistics",
+       "calculus",
+       "linear_algebra"
       ],
       "stretch": true,
       "notes": "key_terms"
      },
      "updates": {
       "interval_hours": 4,
-      "articles": 5,
+      "articles": 8,
       "catch_up": true,
       "swap": "away",
       "paused": false
@@ -126,7 +126,7 @@
       "shortcut": "<Super><Shift>r"
      },
      "advanced": {
-      "call_limit": 16,
+      "call_limit": 40,
       "full_text_retrieval": true,
       "prefer_free": true
      },
@@ -178,11 +178,11 @@
    "value": {
     "interests": {
      "topics": {
-      "Macro": "normal",
-      "Finance": "normal",
-      "Quant finance": "normal",
-      "AI": "normal",
-      "Technology": "normal"
+      "Economics": "normal",
+      "Finance and markets": "normal",
+      "AI": "more",
+      "Technology": "normal",
+      "Quantitative finance": "more"
      },
      "neighbouring": "some",
      "primers": "always",
@@ -190,22 +190,22 @@
     },
     "level": {
      "areas": {
-      "Macro": "new",
-      "Finance": "new",
-      "Quant finance": "new",
-      "AI": "comfortable",
-      "Technology": "comfortable"
+      "Quantitative finance": "new",
+      "Economics and finance": "new",
+      "AI and technology": "confident"
      },
      "math": [
       "algebra",
-      "statistics"
+      "statistics",
+      "calculus",
+      "linear_algebra"
      ],
      "stretch": true,
      "notes": "key_terms"
     },
     "updates": {
      "interval_hours": 4,
-     "articles": 5,
+     "articles": 8,
      "catch_up": true,
      "swap": "away",
      "paused": false
@@ -216,7 +216,7 @@
      "shortcut": "<Super><Shift>r"
     },
     "advanced": {
-     "call_limit": 16,
+     "call_limit": 40,
      "full_text_retrieval": true,
      "prefer_free": true
     },
@@ -233,11 +233,11 @@
    "value": {
     "interests": {
      "topics": {
-      "Macro": "normal",
-      "Finance": "normal",
-      "Quant finance": "normal",
-      "AI": "normal",
-      "Technology": "normal"
+      "Economics": "normal",
+      "Finance and markets": "normal",
+      "AI": "more",
+      "Technology": "normal",
+      "Quantitative finance": "more"
      },
      "neighbouring": "some",
      "primers": "often",
@@ -245,22 +245,22 @@
     },
     "level": {
      "areas": {
-      "Macro": "new",
-      "Finance": "new",
-      "Quant finance": "new",
-      "AI": "comfortable",
-      "Technology": "comfortable"
+      "Quantitative finance": "new",
+      "Economics and finance": "new",
+      "AI and technology": "confident"
      },
      "math": [
       "algebra",
-      "statistics"
+      "statistics",
+      "calculus",
+      "linear_algebra"
      ],
      "stretch": true,
      "notes": "key_terms"
     },
     "updates": {
      "interval_hours": 4,
-     "articles": 5,
+     "articles": 8,
      "catch_up": true,
      "swap": "away",
      "paused": false

@@ -1,4 +1,5 @@
 {
+ "note": "An event holds at most 16 topics. One that holds 16 may have left articles out, and a client reads it as naming every article.",
  "events": [
   {
    "v": 1,
@@ -25,6 +26,38 @@
    "rev": 60,
    "topics": [
     "settings"
+   ]
+  },
+  {
+   "v": 1,
+   "event": "changed",
+   "rev": 61,
+   "topics": [
+    "settings",
+    "shelf"
+   ]
+  },
+  {
+   "v": 1,
+   "event": "changed",
+   "rev": 62,
+   "topics": [
+    "library",
+    "shelf",
+    "article:a_fixture0040",
+    "article:a_fixture0041",
+    "article:a_fixture0042",
+    "article:a_fixture0043",
+    "article:a_fixture0044",
+    "article:a_fixture0045",
+    "article:a_fixture0046",
+    "article:a_fixture0047",
+    "article:a_fixture0048",
+    "article:a_fixture0049",
+    "article:a_fixture0050",
+    "article:a_fixture0051",
+    "article:a_fixture0052",
+    "article:a_fixture0053"
    ]
   }
  ],
