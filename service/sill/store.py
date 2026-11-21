@@ -30,7 +30,9 @@ class Store:
         try:
             self.db.row_factory = sqlite3.Row
             self.db.execute("pragma journal_mode = wal")
-            self.db.execute("pragma synchronous = normal")
+            # The log is synced at each commit, so that what was answered, and a model call counted
+            # before its launch, is still there after a power cut and not only after a kill.
+            self.db.execute("pragma synchronous = full")
             self.db.execute("pragma foreign_keys = on")
             # What is removed is overwritten in the file, not left in a free page.
             self.db.execute("pragma secure_delete = on")

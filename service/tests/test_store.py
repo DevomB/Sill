@@ -92,6 +92,13 @@ class Transactions(StoreCase):
         self.assertEqual(event, {"v": 1, "event": "changed", "rev": 1, "topics": ["settings", "status", "shelf"]})
         self.assertEqual(problems(event, "envelope.json#/$defs/event"), [])
 
+    def test_each_change_is_synced_to_the_disk_as_it_is_stored(self):
+        """Only the setting can be held here: no test of this kind can cut the power."""
+        self.assertEqual(self.store.db.execute("pragma journal_mode").fetchone()[0], "wal")
+        self.assertEqual(self.store.db.execute("pragma synchronous").fetchone()[0], 2)     # full
+        self.open()
+        self.assertEqual(self.store.db.execute("pragma synchronous").fetchone()[0], 2)
+
     def test_work_that_fails_stores_nothing(self):
         def work():
             self.store.db.execute("update meta set value = 'changed' where key = 'created_at'")

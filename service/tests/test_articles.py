@@ -17,7 +17,7 @@ class Seeded(StoreCase):
     dev = True
 
     def remove(self, article_id: str) -> None:
-        """What expiry does to an article, without waiting a week."""
+        """What expiry does to an article, without waiting fourteen days."""
         self.store.run(lambda: articles.remove(self.store, articles.find(self.store, article_id)["n"]))
 
     def save_again(self, document: dict) -> None:
