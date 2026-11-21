@@ -1,0 +1,19 @@
+# The shared Rust client, driven one typed call at a time by ../harness.py.
+# A workspace of its own: it builds into ./target and leaves app/target alone.
+[workspace]
+
+[package]
+name = "sill-qa-probe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# `scan` runs the client's span rule over every scalar value, which an unoptimized build takes a minute for.
+[profile.dev]
+opt-level = 2
+
+[dependencies]
+sill-client = { path = "../../../app/client" }
+gio = "0.22"
+serde = "1"
+serde_json = "1"
