@@ -40,7 +40,13 @@ class Store:
             migrations.migrate(self.db, now)
             # A service that was killed left its write-ahead log, and in it the pages as they were
             # before what it last removed. A clean stop ends that, and so does `tidy`; this does at a start.
-            self.db.execute("pragma wal_checkpoint(truncate)").fetchall()
+            # With no room for that on the disk the store is read as it stands, and the tidying
+            # after the next call tries again.
+            owed = None
+            try:
+                self.db.execute("pragma wal_checkpoint(truncate)").fetchall()
+            except sqlite3.Error:
+                owed = "truncate"
         except migrations.StoreTooNew:
             self.close()
             raise StartupError(EXIT_STORE, "refused: the store was written by a later version of Sill.")
@@ -48,7 +54,7 @@ class Store:
             self.close()
             raise StartupError(EXIT_STORE, "refused: the store cannot be read.")
         self._topics: list[str] | None = None
-        self._tidy: str | None = None
+        self._tidy: str | None = owed
 
     def close(self) -> None:
         if self.db is not None:

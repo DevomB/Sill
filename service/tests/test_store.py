@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import os
+import resource
+import shutil
+import signal
 import sqlite3
 import tempfile
 import unittest
@@ -60,6 +63,32 @@ class Opening(StoreCase):
         with self.assertRaises(StartupError) as caught:
             Store(self.directory, NOW)
         self.assertEqual(caught.exception.status, EXIT_STORE)
+
+    def test_a_start_with_no_room_to_tidy_the_log_reads_the_store_and_tidies_later(self):
+        """A full disk after a kill: the log cannot be carried into the store. Here no file may grow."""
+        for n in range(40):
+            self.store.run(lambda n=n: self.store.db.execute(
+                "insert into meta (key, value) values (?, ?)", (f"filler{n}", "x" * 4000)))
+        left = tempfile.TemporaryDirectory()
+        self.addCleanup(left.cleanup)
+        for path in self.directory.iterdir():           # what a kill leaves: the store with its log
+            shutil.copy2(path, left.name)
+        self.store.close()
+        self.store, self.directory = None, Path(left.name)
+        log = self.directory / (FILE + "-wal")
+        soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+        was = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        resource.setrlimit(resource.RLIMIT_FSIZE, ((self.directory / FILE).stat().st_size, hard))
+        try:
+            self.open()
+        finally:
+            resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
+            signal.signal(signal.SIGXFSZ, was)
+        self.assertGreater(log.stat().st_size, 0, "the start had room after all, so this shows nothing")
+        held = self.store.db.execute("select count(*) from meta where key like 'filler%'").fetchone()[0]
+        self.assertEqual(held, 40)
+        self.result("settings.get", {})                 # with room again, the next call tidies
+        self.assertEqual(log.stat().st_size, 0)
 
     def test_a_step_that_fails_leaves_the_store_as_it_was(self):
         def broken(db, now):
