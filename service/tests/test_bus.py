@@ -124,7 +124,8 @@ class BusCase(unittest.TestCase):
     # Services
 
     def start(self, *, dev: bool = True, profile: str = "dev-a", data: Path | None = None,
-              address: str | None = None, args: tuple = (), **extra) -> subprocess.Popen:
+              address: str | None = None, args: tuple = (), launch: tuple = ("-m", "sill"),
+              **extra) -> subprocess.Popen:
         env = {
             "PATH": os.environ.get("PATH", "/usr/bin"),
             "PYTHONPATH": str(REPO / "service"),
@@ -135,7 +136,7 @@ class BusCase(unittest.TestCase):
             "SILL_DATA_DIR": str(data or self.data),
         }
         env.update(extra)
-        command = [sys.executable, "-m", "sill"] + (["--dev"] if dev else []) + list(args)
+        command = [sys.executable, *launch] + (["--dev"] if dev else []) + list(args)
         # A lax umask, to show that the service does not rely on the one it is given.
         child = subprocess.Popen(command, env=env, cwd=self.root, umask=0o022, text=True,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -389,6 +390,9 @@ def later(days: int = 0, hours: int = 0) -> str:
 
 
 S1 = "s_test000001"
+# What `python3 -m sill` runs, with one number changed before it starts.
+A_LOOK_EACH_SECOND = ("import sys; from sill import __main__, dbus_transport; "
+                      "dbus_transport.SWEEP_SECONDS = 1; sys.exit(__main__.main(sys.argv[1:]))")
 
 
 class Filled(BusCase):
@@ -418,10 +422,14 @@ class Filled(BusCase):
             self.assertEqual(check.errors(response["result"], schema), [])
             self.assertEqual(check.check_spans(response["result"]), [])
         if topics:
-            self.rev += 1
-            self.told.append((self.rev, {"v": 1, "event": "changed", "rev": self.rev, "topics": sorted(topics)}))
+            self.expect(*topics)
         self.assertEqual(response["rev"], self.rev, method)
         return response["result"]
+
+    def expect(self, *topics: str) -> None:
+        """One more change is due, with a signal that names these topics."""
+        self.rev += 1
+        self.told.append((self.rev, {"v": 1, "event": "changed", "rev": self.rev, "topics": sorted(topics)}))
 
     def refused(self, method: str, params: dict | None = None) -> dict:
         response = self.ask(method, params)
@@ -527,6 +535,24 @@ class Filled(BusCase):
         self.stop()
         self.serve(later(days=28))                      # and a start with nothing due moves nothing
         self.heard()
+
+    def test_a_running_service_looks_again_by_itself(self):
+        """The service as it is started, but for the time between two looks: a second, not an hour."""
+        self.child = self.ready(self.start(SILL_DEV_NOW=NOW, launch=("-c", A_LOOK_EACH_SECOND)))
+        self.call("service.hello", {"client": "app", "contract": 1})
+        self.put(article(1), article(2))
+        time.sleep(1.5)                                 # a look that finds nothing due says nothing
+        self.heard()
+        self.assertEqual(self.call("dev.set_clock", {"now": later(days=14)}), {})
+        # No call asks for it. Until the signal is heard no call is made either, since its `rev` could be either.
+        self.expect("article:" + a(1), "article:" + a(2), "library", "shelf")
+        self.heard()
+        self.assertEqual(self.ids(), [])
+        self.put(article(3))                            # and the look after that one finds this
+        self.expect("article:" + a(3), "library", "shelf")
+        self.heard()
+        self.assertEqual(self.refused("article.get", {"id": a(3)})["code"], "not_found")
+        self.stop()
 
     def test_clear_the_export_and_both_resets(self):
         out = self.root / "out"
