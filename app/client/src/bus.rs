@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use gio::glib;
 use gio::glib::prelude::*;
+use gio::prelude::CancellableExt;
 
 use crate::client::{Client, Heard, Transport};
 use crate::envelope::{Code, Failure};
@@ -15,6 +16,8 @@ pub const APP_ID: &str = "invalid.sill.Sill";
 
 /// How long a call waits for its answer.
 const TIMEOUT_MS: i32 = 5000;
+/// What GDBus takes for "as long as the answer takes".
+const NO_TIMEOUT_MS: i32 = i32::MAX;
 
 /// Which program is calling. The contract lets only the application the user
 /// launches start the service; the shelf watches for it instead.
@@ -75,6 +78,11 @@ fn interface() -> String {
 }
 
 /// Connects to the session bus and gives the client for the service of `profile`.
+///
+/// The connection is the one the whole process shares, and GLib ends a process
+/// (it raises SIGTERM) when the bus closes that connection, unless the program
+/// has called `set_exit_on_close(false)` on it. A program that is to outlive
+/// its bus opens a connection of its own and uses [`on`].
 pub async fn connect(caller: Caller, profile: &str) -> Result<Client<Session>, Failure> {
     let connection = gio::bus_get_future(gio::BusType::Session)
         .await
@@ -149,6 +157,12 @@ impl Transport for Session {
                 }
             },
         );
+        // The bus itself answers this, so the question waits as long as the
+        // answer takes. Given up after a while, it would leave a listener told
+        // "no service" beside a service that stays, with nothing to correct it
+        // and no event heard. It ends unanswered only when the connection
+        // closes or the watch is dropped.
+        let asking = gio::Cancellable::new();
         let asked = Rc::downgrade(&watching);
         self.connection.call(
             Some(BUS),
@@ -158,8 +172,8 @@ impl Transport for Session {
             Some(&(self.name.as_str(),).to_variant()),
             Some(glib::VariantTy::new("(s)").expect("a valid type string")),
             gio::DBusCallFlags::NONE,
-            TIMEOUT_MS,
-            gio::Cancellable::NONE,
+            NO_TIMEOUT_MS,
+            Some(&asking),
             move |answer| {
                 let Some(watching) = asked.upgrade() else { return };
                 let owner = owner_in(answer, &watching.owner.borrow());
@@ -184,7 +198,7 @@ impl Transport for Session {
                 }
             });
         });
-        Watch { id, watching, names: Some(names), closed: Some(closed) }
+        Watch { id, watching, names: Some(names), closed: Some(closed), asking }
     }
 }
 
@@ -214,10 +228,11 @@ fn owner_in(answer: Result<glib::Variant, glib::Error>, known: &Owner) -> Option
         Ok(answer) => Some(answer.get::<(String,)>().map(|(owner,)| owner).filter(|owner| !owner.is_empty())),
         // The bus says so when nobody owns the name.
         Err(error) if error.matches(gio::DBusError::NameHasNoOwner) => Some(None),
-        // No answer, from a slow bus or one that is gone, says nothing about
-        // the name. What a change of owner has told since stands. A listener
-        // that has heard nothing yet is told there is no service, so that it
-        // is told something; the next change of owner corrects it.
+        // Any other error is no answer (the connection closed, or the bus
+        // would not take the question) and says nothing about the name. What
+        // a change of owner has told since stands. A listener that has heard
+        // nothing yet is told there is no service, so that it is told
+        // something; the next change of owner corrects it.
         Err(_) => matches!(known, Owner::Unknown).then_some(None),
     }
 }
@@ -287,11 +302,14 @@ pub struct Watch {
     watching: Rc<Watching>,
     names: Option<gio::SignalSubscription>,
     closed: Option<glib::SignalHandlerId>,
+    /// Ends the question of who owns the name, if the bus has not answered it.
+    asking: gio::Cancellable,
 }
 
 impl Drop for Watch {
     fn drop(&mut self) {
         self.watching.ended.set(true);
+        self.asking.cancel();
         self.watching.events.replace(None);
         self.names.take();
         if let Some(closed) = self.closed.take() {

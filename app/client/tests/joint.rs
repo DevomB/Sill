@@ -132,6 +132,21 @@ impl Bus {
         connection.set_exit_on_close(false);
         connection
     }
+
+    /// Holds the bus daemon still without ending it: connections stay open and nothing is answered.
+    fn hold(&self) {
+        self.signal("-STOP");
+    }
+
+    /// Lets a held bus daemon go on with what was sent to it meanwhile.
+    fn release(&self) {
+        self.signal("-CONT");
+    }
+
+    fn signal(&self, signal: &str) {
+        let asked = Command::new("kill").args([signal, &self.daemon.id().to_string()]).status();
+        assert!(asked.is_ok_and(|status| status.success()), "the bus daemon could not be signalled");
+    }
 }
 
 impl Drop for Bus {
@@ -1726,6 +1741,46 @@ fn the_fullest_shelf_the_contract_allows_is_answered_and_read() {
                 row.article_id.as_str()
             );
         }
+        assert_eq!(service.stop().await, Some(0));
+    });
+}
+
+#[test]
+fn a_watch_begun_while_the_bus_is_slow_to_answer_hears_the_service_once_it_does() {
+    run(async {
+        let bus = Bus::start();
+        let connection = bus.connect();
+        let mut service = Service::start(&bus);
+        service.ready(&connection).await;
+        let application = bus::on(connection.clone(), Caller::Application, PROFILE).expect("a client");
+        let shelf = bus::on(connection.clone(), Caller::Shelf, PROFILE).expect("a client");
+
+        // The bus is held still for longer than a call waits for its answer. A call is given up in
+        // its own time. The watch has asked who owns the name and says nothing meanwhile: "no
+        // service" would be wrong, and nothing would correct it while the owner stays.
+        bus.hold();
+        let heard = Told::default();
+        let _watch = shelf.watch(listener(&heard));
+        let dropped = Told::default();
+        drop(shelf.watch(listener(&dropped)));
+        let waiting = bus::on(connection.clone(), Caller::Shelf, PROFILE).expect("a client");
+        let began = Instant::now();
+        let lost = glib::MainContext::ref_thread_default()
+            .spawn_local(async move { waiting.shelf().await.map(|shelf| shelf.rev) });
+        assert_eq!(lost.await.expect("the call").expect_err("no answer in time").code, Code::Transport);
+        assert!(began.elapsed() >= Duration::from_secs(5), "the call was given up after {:?}", began.elapsed());
+        glib::timeout_future(Duration::from_millis(500)).await;
+        assert!(heard.borrow().is_empty(), "{:?}", heard.borrow());
+
+        // The bus goes on, and the watch hears the service and then what it announces.
+        bus.release();
+        until("the watch to hear the service", || !heard.borrow().is_empty()).await;
+        let moved = application.set(&[Change::ShelfEdge(Edge::Left)]).await.expect("settings.set");
+        until("the change to be announced", || heard.borrow().len() >= 2).await;
+        assert_eq!(*heard.borrow(), ["up".to_owned(), format!("changed at {}: settings", moved.rev)]);
+        assert_eq!(shelf.shelf().await.expect("shelf.get").rev, moved.rev);
+        // A watch that was dropped before the bus answered it hears nothing.
+        assert!(dropped.borrow().is_empty(), "{:?}", dropped.borrow());
         assert_eq!(service.stop().await, Some(0));
     });
 }
