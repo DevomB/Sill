@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import stat
 import tempfile
 import time
@@ -90,6 +91,20 @@ class Seeded(StoreCase):
     def files(self) -> bytes:
         """Every byte the data directory holds."""
         return b"".join(path.read_bytes() for path in sorted(self.directory.iterdir()) if path.is_file())
+
+    def killed_before_tidying(self, work):
+        """Do `work` in a service that is killed once the change is stored and before its files are
+        tidied, and go on in the service that starts next on what it left. Returns what `work` gave."""
+        self.store.tidy = lambda: None                  # the kill falls here
+        result = work()
+        left = tempfile.TemporaryDirectory()
+        self.addCleanup(left.cleanup)
+        for path in self.directory.iterdir():           # the store with its log, since nothing was closed
+            shutil.copy2(path, left.name)
+        self.directory = Path(left.name)
+        self.assertIn(MARK.encode(), self.files(), "the kill left nothing to tidy, so this shows nothing")
+        self.open()
+        return result
 
     def assert_mark_gone(self) -> None:
         held = self.files()
@@ -378,6 +393,13 @@ class Expiry(Seeded):
         found = self.quiet("library.list", {"view": "all", "query": "article 2", "limit": 5})
         self.assertEqual([row["article_id"] for row in found["rows"]], [a(2)], "the search still works")
 
+    def test_the_text_leaves_the_files_of_a_service_killed_as_it_expired(self):
+        self.put(marked(1), article(2, fetched_at=at(days=1)))
+        self.clock_at(at(days=14))
+        self.assertEqual(self.killed_before_tidying(self.sweep), 1)
+        self.assert_mark_gone()
+        self.assertEqual(self.listed(), [a(2)])
+
     def test_an_expired_article_is_gone_after_a_restart_too(self):
         self.put(article(1), article(2, state={"kept": True}))
         self.clock_at(at(days=14))
@@ -452,6 +474,12 @@ class Clear(Seeded):
     def test_the_cleared_text_leaves_the_files(self):
         self.put(marked(1), article(2, state={"kept": True}))
         self.result("data.clear", {})
+        self.assert_mark_gone()
+        self.assertEqual(self.listed(), [a(2)])
+
+    def test_the_cleared_text_leaves_the_files_of_a_service_killed_as_it_cleared(self):
+        self.put(marked(1), article(2, state={"kept": True}))
+        self.killed_before_tidying(lambda: self.result("data.clear", {}))
         self.assert_mark_gone()
         self.assertEqual(self.listed(), [a(2)])
 
@@ -845,6 +873,16 @@ class ResetEverything(Filled):
         self.assertNotIn(b"Quillwort farming", self.files())
         for entry in self.directory.iterdir():
             self.assertTrue(entry.name == "lock" or entry.name.startswith("sill.db"), entry.name)
+
+    def test_what_was_stored_leaves_the_files_of_a_service_killed_as_it_reset(self):
+        self.put(marked(1, state={"kept": True}))
+        self.result("settings.set", {"changes": {"interests": {"topics": {"Quillwort farming": "more"}}}})
+        folder = self.outside()
+        self.killed_before_tidying(lambda: self.result("data.reset", self.everything(folder)))
+        self.assert_mark_gone()
+        self.assertNotIn(b"Quillwort farming", self.files())
+        self.assertEqual(self.listed(), [])
+        self.assertEqual(self.quiet("settings.get", {}), settings.defaults())
 
     def test_a_directory_that_is_refused_removes_nothing(self):
         note = self.fill()

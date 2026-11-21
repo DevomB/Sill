@@ -36,6 +36,9 @@ class Store:
             self.db.execute("pragma secure_delete = on")
             self.db.execute("pragma cache_size = -2000")
             migrations.migrate(self.db, now)
+            # A service that was killed left its write-ahead log, and in it the pages as they were
+            # before what it last removed. A clean stop ends that, and so does `tidy`; this does at a start.
+            self.db.execute("pragma wal_checkpoint(truncate)").fetchall()
         except migrations.StoreTooNew:
             self.close()
             raise StartupError(EXIT_STORE, "refused: the store was written by a later version of Sill.")
