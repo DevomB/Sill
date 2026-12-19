@@ -223,6 +223,68 @@ pub fn carries_terms(block: &Block) -> bool {
     matches!(block, Block::Paragraph(_) | Block::Quote(_))
 }
 
+/// A reader key action, independent of widgets so host and standalone
+/// keyboard wiring can be checked deterministically.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReaderKeyAction {
+    Previous,
+    Next,
+    ToggleNotes,
+    ToggleKeep,
+    OpenOriginal,
+    CloseOrDismiss,
+    OpenSearch,
+    ScaleUp,
+    ScaleDown,
+    Ignore,
+}
+
+/// Map a key press to its reader action. Ctrl+/- changes text size; plain
+/// keys are matched case-insensitively. Modifier combinations other than
+/// control are left to the host.
+pub fn key_action(key: &str, control: bool, alt: bool) -> ReaderKeyAction {
+    if alt {
+        return ReaderKeyAction::Ignore;
+    }
+    let key = key.to_ascii_lowercase();
+    if control {
+        return match key.as_str() {
+            "plus" | "equal" | "kp_add" | "+" | "=" => ReaderKeyAction::ScaleUp,
+            "minus" | "underscore" | "kp_subtract" | "-" | "_" => ReaderKeyAction::ScaleDown,
+            _ => ReaderKeyAction::Ignore,
+        };
+    }
+    match key.as_str() {
+        "j" => ReaderKeyAction::Next,
+        "k" => ReaderKeyAction::Previous,
+        "n" => ReaderKeyAction::ToggleNotes,
+        "b" => ReaderKeyAction::ToggleKeep,
+        "o" => ReaderKeyAction::OpenOriginal,
+        "escape" => ReaderKeyAction::CloseOrDismiss,
+        "slash" | "kp_divide" | "/" => ReaderKeyAction::OpenSearch,
+        _ => ReaderKeyAction::Ignore,
+    }
+}
+
+/// Keep keyboard behavior independent of whether the current article has AI
+/// text: N and B only act when the reader can honestly perform them.
+pub fn key_action_for_article(
+    key: &str,
+    control: bool,
+    alt: bool,
+    has_ai: bool,
+    has_article: bool,
+) -> ReaderKeyAction {
+    let action = key_action(key, control, alt);
+    match action {
+        ReaderKeyAction::ToggleNotes if !has_ai => ReaderKeyAction::Ignore,
+        ReaderKeyAction::ToggleKeep | ReaderKeyAction::OpenOriginal if !has_article => {
+            ReaderKeyAction::Ignore
+        }
+        _ => action,
+    }
+}
+
 /// The keys of notes that should sit beside block `index`: each note once,
 /// in the order its keys first occur anywhere in the article.
 pub fn notes_beside(article: &Article, index: usize) -> Vec<String> {
@@ -551,5 +613,26 @@ mod tests {
         assert_eq!(figure_text(Media::Image), "Image not shown.");
         assert_eq!(omitted_inline_text(Some(OmittedInline::Math)), "[formula not shown]");
         assert_eq!(omitted_inline_text(None), "[not shown]");
+    }
+
+    #[test]
+    fn r13_keyboard_actions_follow_the_design_and_ai_boundaries() {
+        use ReaderKeyAction::*;
+        assert_eq!(key_action("j", false, false), Next);
+        assert_eq!(key_action("K", false, false), Previous);
+        assert_eq!(key_action("n", false, false), ToggleNotes);
+        assert_eq!(key_action("b", false, false), ToggleKeep);
+        assert_eq!(key_action("O", false, false), OpenOriginal);
+        assert_eq!(key_action("slash", false, false), OpenSearch);
+        assert_eq!(key_action("Escape", false, false), CloseOrDismiss);
+        assert_eq!(key_action("equal", true, false), ScaleUp);
+        assert_eq!(key_action("plus", true, false), ScaleUp);
+        assert_eq!(key_action("minus", true, false), ScaleDown);
+        assert_eq!(key_action("j", true, false), Ignore);
+        assert_eq!(key_action("j", false, true), Ignore);
+        assert_eq!(key_action_for_article("n", false, false, false, true), Ignore);
+        assert_eq!(key_action_for_article("n", false, false, true, true), ToggleNotes);
+        assert_eq!(key_action_for_article("b", false, false, true, false), Ignore);
+        assert_eq!(key_action_for_article("o", false, false, true, false), Ignore);
     }
 }

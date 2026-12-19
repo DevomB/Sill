@@ -1432,60 +1432,51 @@ impl Inner {
     }
 
     fn on_key(&self, keyval: gdk::Key, state: gdk::ModifierType) -> glib::Propagation {
-        use gdk::Key;
-        if state.contains(gdk::ModifierType::ALT_MASK) {
-            return glib::Propagation::Proceed;
-        }
+        let alt = state.contains(gdk::ModifierType::ALT_MASK);
         let control = state.contains(gdk::ModifierType::CONTROL_MASK);
-        if control {
-            match keyval {
-                Key::plus | Key::equal | Key::KP_Add => {
-                    self.scale_by(0.1);
-                    return glib::Propagation::Stop;
-                }
-                Key::minus | Key::underscore | Key::KP_Subtract => {
-                    self.scale_by(-0.1);
-                    return glib::Propagation::Stop;
-                }
-                _ => return glib::Propagation::Proceed,
+        let has_article = self.article.borrow().is_some();
+        let has_ai = self.article.borrow().as_ref().is_some_and(|a| a.ai.is_some());
+        let key_name = keyval.name().map(|name| name.to_ascii_lowercase()).unwrap_or_default();
+        let key_name = match key_name.as_str() {
+            "plus" | "equal" | "kp_add" => "plus",
+            "minus" | "underscore" | "kp_subtract" => "minus",
+            "escape" => "escape",
+            "slash" | "kp_divide" => "slash",
+            other => other,
+        };
+        let action = model::key_action_for_article(key_name, control, alt, has_ai, has_article);
+        match action {
+            model::ReaderKeyAction::ScaleUp => {
+                self.scale_by(0.1);
+                glib::Propagation::Stop
             }
-        }
-        match keyval {
-            Key::j | Key::J => {
+            model::ReaderKeyAction::ScaleDown => {
+                self.scale_by(-0.1);
+                glib::Propagation::Stop
+            }
+            model::ReaderKeyAction::Next => {
                 self.step(1);
                 glib::Propagation::Stop
             }
-            Key::k | Key::K => {
+            model::ReaderKeyAction::Previous => {
                 self.step(-1);
                 glib::Propagation::Stop
             }
-            Key::n | Key::N => {
-                if self.article.borrow().as_ref().is_some_and(|a| a.ai.is_some()) {
-                    self.set_notes_shown(!self.notes_on.get(), true);
-                    glib::Propagation::Stop
-                } else {
-                    glib::Propagation::Proceed
-                }
+            model::ReaderKeyAction::ToggleNotes => {
+                self.set_notes_shown(!self.notes_on.get(), true);
+                glib::Propagation::Stop
             }
-            Key::b | Key::B => {
-                if self.article.borrow().is_some() {
-                    let kept = self.article.borrow().as_ref().is_some_and(|a| a.state.kept);
-                    self.sync_keep_button(!kept);
-                    self.set_keep(!kept);
-                    glib::Propagation::Stop
-                } else {
-                    glib::Propagation::Proceed
-                }
+            model::ReaderKeyAction::ToggleKeep => {
+                let kept = self.article.borrow().as_ref().is_some_and(|a| a.state.kept);
+                self.sync_keep_button(!kept);
+                self.set_keep(!kept);
+                glib::Propagation::Stop
             }
-            Key::o | Key::O => {
-                if self.article.borrow().is_some() {
-                    self.open_original();
-                    glib::Propagation::Stop
-                } else {
-                    glib::Propagation::Proceed
-                }
+            model::ReaderKeyAction::OpenOriginal => {
+                self.open_original();
+                glib::Propagation::Stop
             }
-            Key::Escape => {
+            model::ReaderKeyAction::CloseOrDismiss => {
                 if self.popover.borrow().is_some() {
                     self.close_popover();
                 } else {
@@ -1493,11 +1484,11 @@ impl Inner {
                 }
                 glib::Propagation::Stop
             }
-            Key::slash | Key::KP_Divide => {
+            model::ReaderKeyAction::OpenSearch => {
                 (self.callbacks.on_search)();
                 glib::Propagation::Stop
             }
-            _ => glib::Propagation::Proceed,
+            model::ReaderKeyAction::Ignore => glib::Propagation::Proceed,
         }
     }
 
