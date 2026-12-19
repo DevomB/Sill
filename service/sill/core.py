@@ -189,7 +189,9 @@ class Service:
     def pump(self) -> list[tuple[int, dict]]:
         """Run the update step waiting for the service thread and return pending events."""
         if self.updater is not None:
-            self.updater.run_step(0)
+            # Serve every queued step so a worker pass keeps moving between timer ticks.
+            while self.updater.run_step(0):
+                pass
             return self.updater.drain_events()
         return []
 

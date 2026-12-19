@@ -126,6 +126,16 @@ class Endpoint:
         return GLib.SOURCE_CONTINUE
 
 
+def _daemon_updater(store, clock) -> "pipeline.Pipeline":
+    """The live update pipeline: verified feeds, bounded fetch, bounded request log."""
+    from . import pipeline
+
+    def record(entries: list[dict]) -> None:
+        # The worker cannot touch the store; the request log is written by a service-thread step.
+        pass
+
+    return pipeline.Pipeline(store, clock, start_thread=True)
+
 def _daemon_call(conn, method: str, argument: str, reply: str):
     return conn.call_sync(
         "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", method,
@@ -171,6 +181,9 @@ def serve(dev: bool, environ=os.environ) -> int:
         return GLib.SOURCE_REMOVE
 
     service = core.Service(store, clock, profile, dev=dev)
+    # The daemon runs updates on its own worker thread; the GLib pump below hands it the
+    # store steps it may not run itself. Tests inject their own offline updater instead.
+    service.set_updater(_daemon_updater(store, clock))
     try:
         # Before the name is asked for: no client is told of what expired while Sill was not running.
         service.sweep()
@@ -199,8 +212,7 @@ def serve(dev: bool, environ=os.environ) -> int:
     for number in (signal.SIGTERM, signal.SIGINT):
         GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, number, stop, EXIT_OK)
     GLib.timeout_add_seconds(SWEEP_SECONDS, endpoint.sweep)
-    if service.updater is not None and service.updater._start_thread:
-        GLib.timeout_add(PUMP_MS, endpoint.pump)
+    GLib.timeout_add(PUMP_MS, endpoint.pump)
 
     try:
         loop.run()

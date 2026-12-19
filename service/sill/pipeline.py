@@ -262,9 +262,10 @@ class Pipeline:
         self._call(lambda: self.store.keep("checked_at", now))
         current = self._call(lambda: settings_module.read(self.store))
         ingester = ingest.Ingester(self.store, self.fetcher, self.retriever, settings=current,
-                                   sources=self.sources)
+                                   sources=self.sources,
+                                   store_call=lambda func: self._step(func) if self._start_thread else func())
         try:
-            report = self._call(lambda: self._run_transaction(lambda: ingester.run(now)))
+            report = ingester.run(now)
         except ingest.Offline as error:
             raise _Offline() from error
         outcome.fetched = list(report.fetched)

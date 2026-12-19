@@ -160,24 +160,42 @@ def source_for(url: str) -> Source | None:
     return None
 
 class Ingester:
-    """Fetch sources and store retrieved articles as `fetched` state."""
+    """Fetch sources and store retrieved articles as `fetched` state.
+
+    Network work runs on the calling thread. Every store read or write goes through
+    `store_call`: the service thread runs it in a transaction (the worker thread never opens
+    the SQLite connection, and no network wait runs inside a transaction).
+    """
 
     def __init__(self, store, fetcher: Fetcher | None = None, retriever: Retriever | None = None,
-                 settings: dict | None = None, sources=None) -> None:
+                 settings: dict | None = None, sources=None, store_call=None) -> None:
         self.store = store
         self.sources = sources
         self.fetcher = fetcher or Fetcher()
         self.retriever = retriever or Retriever(self.fetcher)
         self.settings = settings if settings is not None else settings_module.read(store)
+        self._store_call = store_call
 
     @property
     def full_text_enabled(self) -> bool:
         advanced = self.settings.get("advanced", {})
         return bool(advanced.get("full_text_retrieval", True))
 
+    def _store(self, func):
+        if self._store_call is not None:
+            return self._store_call(func)
+        return func()
+
     def is_stored(self, aid: str) -> bool:
         """True when the article is stored in the article table."""
         return self.store.db.execute("select 1 from article where id = ?", (aid,)).fetchone() is not None
+
+    def _stored(self, aid: str) -> bool:
+        return self._store(lambda: articles.find(self.store, aid) is not None or self.is_stored(aid)
+                           or articles.is_hidden(self.store, aid))
+
+    def _put(self, doc: dict, now: str) -> None:
+        self._store(lambda: articles.put(self.store, doc, now))
 
     def run(self, now: str, source_ids: list[str] | None = None, *, limit: int | None = None) -> IngestReport:
         """One ingest pass. Only new items are fetched; stored articles are left alone."""
@@ -206,16 +224,12 @@ class Ingester:
                 if age is not None and age > MAX_ITEM_AGE_DAYS:
                     continue
                 if age is not None and age < -FUTURE_DAYS:
-                    continue  # dated in the future by more than FUTURE_DAYS: a broken clock or feed
+                    continue # dated in the future by more than FUTURE_DAYS: a broken clock or feed
                 if item.id in candidates:
-                    continue  # the same address in another feed: the first source keeps it
+                    continue # the same address in another feed: the first source keeps it
                 candidates[item.id] = item
         for aid, candidate in candidates.items():
-            row = articles.find(self.store, aid)
-            if row is not None or self.is_stored(aid):
-                continue
-            # A hidden record outlives its article: a hidden article is not fetched again.
-            if articles.is_hidden(self.store, aid):
+            if self._stored(aid):
                 continue
             report.items_new += 1
             if limit is not None and len(report.fetched) + len(report.partial) + len(report.unavailable) >= limit:
@@ -226,7 +240,7 @@ class Ingester:
                 report.unavailable.append((aid, outcome.reason))
                 continue
             doc = build_article(candidate.source, candidate, outcome, now)
-            articles.put(self.store, doc, now)
+            self._put(doc, now)
             if outcome.access == "full":
                 report.fetched.append(aid)
             else:

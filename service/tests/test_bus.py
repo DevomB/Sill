@@ -290,6 +290,21 @@ class FirstPath(BusCase):
         Store(self.data, NOW).close()
 
 
+class LiveUpdate(BusCase):
+    def test_update_request_is_answered_by_the_daemon_and_offline_is_refused(self):
+        # The daemon registers `update.request` and runs the pipeline on a worker thread fed by
+        # the GLib pump; the offline probe refuses before any work. This test makes no network
+        # request: it only asks while the probe is offline.
+        self.ready(self.start(SILL_DEV_NOW=NOW))
+        self.assertEqual(self.result("dev.update_states", {"offline": True})["offline"], True)
+        status = self.result("shelf.get")["status"]
+        self.assertTrue(status["offline"])
+        refused = self.ask("update.request", {})
+        self.assertFalse(refused["ok"])
+        self.assertEqual(refused["error"]["code"], "offline")
+        self.assertEqual(self.result("shelf.get")["status"]["updating"], False)
+        self.assertEqual(self.result("dev.update_states", {"offline": False})["offline"], False)
+
 class Starting(BusCase):
     def test_a_second_service_for_the_profile_is_refused_before_it_touches_a_store(self):
         self.ready(self.start())

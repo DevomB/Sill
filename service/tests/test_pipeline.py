@@ -11,7 +11,7 @@ import unittest
 
 from support import NOW, StoreCase, problems
 
-from sill import addresses, articles, http, ingest, pipeline, retrieval, settings, source_registry as registry
+from sill import addresses, articles, core, http, ingest, pipeline, retrieval, settings, source_registry as registry
 from test_sources import FakeTransport, PARA, page, response, rss
 
 FEED = "https://example.com/feed.xml"
@@ -271,6 +271,50 @@ class PipelineBehaviourTests(PipelineCase):
         self.run_update()
         self.assertEqual(len(pipe.last_outcome.fetched), 1)
         self.assertIsNone(pipe.last_outcome.selection)
+
+class PumpLoopTests(unittest.TestCase):
+    def test_threaded_pipeline_progresses_under_a_pumping_loop(self):
+        # The daemon's GLib loop calls service.pump() on a timer. Here a timer plays that role:
+        # the worker's store steps are served from the loop thread and the pass completes.
+        import tempfile
+        from pathlib import Path
+        import gi
+        gi.require_version("GLib", "2.0")
+        from gi.repository import GLib
+        from sill.clock import Clock
+        from sill.store import Store
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Store(Path(tmp), NOW)
+            try:
+                clock = Clock(fixed=NOW)
+                feed = registry.Source(id="fixture", name="Fixture", type="news", kind="news", label="News",
+                                       areas=(), url=FEED, role="feed")
+                fetcher = http.Fetcher(FakeTransport(fixture_tables()), clock=lambda: NOW)
+                retriever = retrieval.Retriever(fetcher, provider=None)
+                pipe = pipeline.Pipeline(store, clock, fetcher=fetcher, retriever=retriever,
+                                         sources=lambda: (feed,), start_thread=True)
+                service = core.Service(store, clock, "dev-a", dev=True, updater=pipe)
+                service.set_updater(pipe)
+                loop = GLib.MainLoop()
+                state = {"seen": []}
+
+                def tick():
+                    state["seen"].extend(service.take_events())
+                    if not pipe.running and state["seen"]:
+                        state["seen"].extend(service.take_events())
+                        loop.quit()
+                        return False
+                    return True
+
+                GLib.timeout_add(5, tick)
+                self.assertTrue(service.call(json.dumps({"v": 1, "id": 1, "method": "update.request", "params": {}}))[0])
+                GLib.timeout_add(5000, loop.quit)
+                loop.run()
+                self.assertTrue(state["seen"])
+                self.assertFalse(pipe.running)
+                self.assertEqual(pipe.last_outcome.fetched, [STORY_ID])
+            finally:
+                store.close()
 
 if __name__ == "__main__":
     unittest.main()
