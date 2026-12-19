@@ -184,7 +184,16 @@ impl SettingsView {
 
         root_box.append(&tab_bar);
         root_box.append(&scroller);
-        let root: gtk::Widget = root_box.upcast();
+        root_box.set_hexpand(true);
+        root_box.set_vexpand(true);
+        let panel = adw::Clamp::builder()
+            .maximum_size(720)
+            .tightening_threshold(720)
+            .hexpand(true)
+            .vexpand(true)
+            .child(&root_box)
+            .build();
+        let root: gtk::Widget = panel.upcast();
 
         let ui = Rc::new(Ui {
             service,
@@ -643,7 +652,7 @@ impl Ui {
             push_row(&self.body, &mut first, area.as_str(), None, &control);
         }
 
-        let math_box = GtkBox::new(Orientation::Horizontal, 12);
+        let math_box = GtkBox::new(Orientation::Horizontal, 8);
         math_box.set_halign(Align::End);
         for (skill, label) in [
             (MathSkill::Algebra, "Algebra"),
@@ -1129,7 +1138,7 @@ fn push_row(
         text.add_css_class("sill-st-help");
         text.set_xalign(0.0);
         text.set_wrap(true);
-        text.set_max_width_chars(48);
+        text.set_max_width_chars(44);
         left.append(&text);
     }
     row.append(&left);

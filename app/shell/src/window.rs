@@ -54,8 +54,15 @@ impl Shell {
         stack.set_vexpand(true);
 
         let reader_page = GtkBox::new(Orientation::Vertical, 0);
+        reader_page.set_hexpand(true);
+        reader_page.set_vexpand(true);
         if let Some(host) = &reader {
-            reader_page.append(host.widget());
+            let widget = host.widget();
+            widget.set_hexpand(true);
+            widget.set_vexpand(true);
+            // The reader's BreakpointBin needs a minimum size of its own.
+            widget.set_size_request(360, 400);
+            reader_page.append(widget);
         }
         stack.add_named(&reader_page, Some("reader"));
 
@@ -64,8 +71,8 @@ impl Shell {
         let window = adw::ApplicationWindow::builder()
             .application(app)
             .title("Sill")
-            .default_width(960)
-            .default_height(720)
+            .default_width(1040)
+            .default_height(760)
             .build();
         window.set_content(Some(&stack));
         window.add_css_class("sill-window");
