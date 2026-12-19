@@ -286,6 +286,29 @@ def _parse_json_content(content: str):
             text = "\n".join(lines[1:-1]).strip()
     return json.loads(text, parse_constant=lambda name: (_ for _ in ()).throw(ValueError(name)))
 
+def request_body(model: str, system: str, user: str, schema: object) -> bytes | None:
+    """The exact bounded chat-completions body for one request, or None if unencodable."""
+    if not isinstance(model, str) or not model:
+        return None
+    system_text = system.rstrip() + "\n\n" + _schema_instruction(schema)
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system_text},
+            {"role": "user", "content": user},
+        ],
+        "response_format": {"type": "json_object"},
+        "stream": False,
+    }
+    try:
+        return json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    except (TypeError, ValueError):
+        return None
+
+def request_size(model: str, system: str, user: str, schema: object) -> int | None:
+    body = request_body(model, system, user, schema)
+    return None if body is None else len(body)
+
 
 class Inference:
     """A bounded client for the Cheaper Inference chat-completions endpoint."""
@@ -386,19 +409,8 @@ class Inference:
         started = time.monotonic()
         if not isinstance(model, str) or not model:
             return Result(ERROR, model="", detail="no model was named")
-        system_text = system.rstrip() + "\n\n" + _schema_instruction(schema)
-        payload = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": system_text},
-                {"role": "user", "content": user},
-            ],
-            "response_format": {"type": "json_object"},
-            "stream": False,
-        }
-        try:
-            body = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
-        except (TypeError, ValueError):
+        body = request_body(model, system, user, schema)
+        if body is None:
             return Result(ERROR, model=model, detail="the request could not be encoded")
         input_bytes = len(body)
         if input_bytes > self.max_input_bytes:

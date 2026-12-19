@@ -154,11 +154,12 @@ def _row_document(store, position: int, row, code: str, text: str) -> dict:
     }
 
 
-def choose(store, now: str, candidates: list[str], current: dict) -> dict | None:
+def choose(store, now: str, candidates: list[str], current: dict,
+           exclude: set[str] | None = None) -> dict | None:
     """Rank eligible candidates and return one selection document, without writing the selection."""
     notes = _feedback(store)
     rows = []
-    seen = set()
+    seen = set(exclude or ())
     for article_id in candidates:
         if article_id in seen:
             continue

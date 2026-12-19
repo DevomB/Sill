@@ -9,10 +9,11 @@ from __future__ import annotations
 import json
 import unittest
 
-from support import NOW, StoreCase, problems
+from support import NOW, StoreCase, article, problems
 
-from sill import addresses, articles, core, http, ingest, pipeline, retrieval, settings, source_registry as registry
+from sill import addresses, articles, core, http, inference, ingest, pipeline, retrieval, settings, source_registry as registry
 from test_sources import FakeTransport, PARA, page, response, rss
+from test_writer import FakeClient, output
 
 FEED = "https://example.com/feed.xml"
 STORY = "https://example.com/story"
@@ -45,7 +46,7 @@ class StubRanker(pipeline.Ranker):
 
 class PipelineCase(StoreCase):
     def make(self, table: dict, *, offline: bool = False, ranker=None, provider=None, start_thread: bool = True,
-             sources=None):
+             sources=None, client=None):
         # The fixture feed stands in for the verified source list: only this one feed is chosen.
         feed_source = registry.Source(id="fixture", name="Fixture News", type="news", kind="news",
                                       label="News", areas=("macro",), url=FEED, role="feed")
@@ -55,7 +56,8 @@ class PipelineCase(StoreCase):
         ranker = ranker if ranker is not None else StubRanker()
         pipe = pipeline.Pipeline(self.store, self.clock, fetcher=fetcher, retriever=retriever,
                                  ranker=ranker, offline_probe=pipeline.OfflineProbe(offline),
-                                 start_thread=start_thread, sources=lambda: (feed_source,))
+                                 start_thread=start_thread, sources=lambda: (feed_source,),
+                                 client=client)
         self.service.set_updater(pipe)
         self._feed = feed_source
         self._transport = transport
@@ -291,6 +293,95 @@ class PipelineBehaviourTests(PipelineCase):
         self.run_update()
         self.assertEqual(len(pipe.last_outcome.fetched), 1)
         self.assertIsNone(pipe.last_outcome.selection)
+
+class ModelWritingPipelineTests(PipelineCase):
+    def test_selection_is_offered_only_after_selected_rows_are_written(self):
+        client = FakeClient(lambda model, n: output(notes=[], terms=[]))
+        pipe, ranker, transport = self.make(
+            fixture_tables(), ranker=pipeline.LocalRanker(), client=client, start_thread=True)
+        self.run_update()
+        self.assertEqual(len(client.calls), 1)
+        self.assertEqual(client.calls[0][0], "beam-contributor")
+        aid = pipe.last_outcome.fetched[0]
+        row = articles.find(self.store, aid)
+        self.assertEqual(row["prepared"], "ready")
+        ai = json.loads(row["ai"])
+        self.assertEqual(ai["written_by"]["model"], "beam-contributor")
+        self.assertEqual(ai["summary_basis"], "full")
+        held = self.store.db.execute("select * from selection").fetchall()
+        self.assertEqual(len(held), 1)
+        self.assertEqual(self.store.note("pending"), held[0]["id"])
+        self.assertIsNone(self.store.note("shown"))
+        self.assertEqual(pipe.last_outcome.selection, held[0]["id"])
+        log = json.loads(self.store.note("requests"))
+        self.assertIn(FEED, [entry["url"] for entry in log])
+        # a selection is never persisted with an unprepared row
+        self.assertTrue(all(r["prepared"] == "ready" for r in self.store.db.execute(
+            "select article.prepared from selection_item join article on article.n = selection_item.article_n")))
+
+    def test_failed_primary_does_not_offer_a_selection_and_next_update_retries(self):
+        def fail(model, n):
+            return inference.Result(inference.ERROR, model=model)
+        client = FakeClient(fail)
+        pipe, ranker, transport = self.make(
+            fixture_tables(), ranker=pipeline.LocalRanker(), client=client, start_thread=True)
+        self.run_update()
+        self.assertEqual(len(client.calls), 1)
+        self.assertIsNone(self.store.note("pending"))
+        aid = pipe.last_outcome.fetched[0]
+        row = articles.find(self.store, aid)
+        self.assertEqual(row["prepared"], "none")
+        self.assertIsNone(row["ai"])
+        # the next update has no new feed article, yet retries the saved-unread row locally
+        client.rule = lambda model, n: output(notes=[], terms=[])
+        client.calls.clear()
+        self.run_update()
+        self.assertEqual(len(client.calls), 1)
+        self.assertIsNotNone(self.store.note("pending"))
+        row = articles.find(self.store, aid)
+        self.assertEqual(row["prepared"], "ready")
+
+    def test_one_off_failure_is_replaced_by_another_article_in_the_same_update(self):
+        for n in range(1, 8):
+            doc = article(n, prepared="none", ai=None)
+            self.store.run(lambda d=doc: articles.put(
+                self.store, d, NOW, state={"seen": False, "read": False,
+                                           "kept": False, "kept_at": None, "hidden": False}))
+        def rule(model, call):
+            if call == 0:
+                return inference.Result(inference.ERROR, model=model)
+            return output(notes=[], terms=[])
+        client = FakeClient(rule)
+        pipe, ranker, transport = self.make(
+            fixture_tables(), ranker=pipeline.LocalRanker(), client=client, start_thread=True)
+        self.run_update()
+        pending = self.store.note("pending")
+        self.assertIsNotNone(pending)
+        rows = self.store.db.execute(
+            "select article.prepared, article.ai from selection_item"
+            " join article on article.n = selection_item.article_n"
+            " where selection_id = ?", (pending,)).fetchall()
+        self.assertEqual(len(rows), 5)
+        self.assertTrue(all(row["prepared"] == "ready" and row["ai"] is not None for row in rows))
+        self.assertGreaterEqual(len(client.calls), 6)
+        self.assertIsNone(self.store.note("shown"))
+
+    def test_offline_limit_failure_leaves_no_pending_selection(self):
+        client = FakeClient(lambda model, n: output(notes=[], terms=[]))
+        pipe, ranker, transport = self.make(
+            fixture_tables(), ranker=pipeline.LocalRanker(), client=client, start_thread=True)
+        current = settings.read(self.store)
+        limit = current["advanced"]["call_limit"]
+        self.store.run(lambda: [
+            self.store.db.execute(
+                "insert into call_ledger (local_day, started_at, role, purpose, input_bytes)"
+                " values (?, ?, 'primary', 'write', 1)", (self.clock.local_day(), NOW))
+            for _ in range(limit)])
+        # At the limit update.request itself is refused; there is no selection.
+        refusal = self.ask("update.request", {})
+        self.assertEqual(refusal["error"]["code"], "limit_reached")
+        self.assertEqual(client.calls, [])
+        self.assertIsNone(self.store.note("pending"))
 
 class PumpLoopTests(unittest.TestCase):
     def test_threaded_pipeline_progresses_under_a_pumping_loop(self):

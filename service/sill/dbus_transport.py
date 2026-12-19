@@ -137,14 +137,11 @@ class Endpoint:
 
 
 def _daemon_updater(store, clock) -> "pipeline.Pipeline":
-    """The live update pipeline: verified feeds, bounded fetch, bounded request log."""
-    from . import pipeline
+    """The live update pipeline: verified feeds, bounded fetch, bounded request log, model writing."""
+    from . import inference, pipeline
 
-    def record(entries: list[dict]) -> None:
-        # The worker cannot touch the store; the request log is written by a service-thread step.
-        pass
-
-    return pipeline.Pipeline(store, clock, start_thread=True)
+    return pipeline.Pipeline(store, clock, ranker=pipeline.LocalRanker(),
+                             client=inference.Inference(), start_thread=True)
 
 def _daemon_call(conn, method: str, argument: str, reply: str):
     return conn.call_sync(

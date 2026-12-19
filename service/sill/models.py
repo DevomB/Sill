@@ -143,6 +143,30 @@ def revert_waiting(store) -> list[str]:
         [row["n"] for row in rows])
     return [row["id"] for row in rows]
 
+def record_state(store, role: str, state: str, checked_at: str) -> tuple[bool, list[str]]:
+    """Persist one attempt-observed model state and keep summaries/waiting rows consistent.
+
+    Returns (model list or summaries changed, article ids whose prepared state changed).
+    """
+    if not _valid_state(state):
+        return False, []
+    old_models = read(store)
+    old_summaries = summaries_for(old_models)
+    saved = {
+        item["role"]: {"state": item["state"], "checked_at": item["checked_at"]}
+        for item in old_models
+    }
+    if role not in saved:
+        return False, []
+    saved[role] = {"state": state, "checked_at": checked_at}
+    store.keep(META_KEY, json.dumps(saved, ensure_ascii=False, separators=(",", ":")))
+    new_models = read(store)
+    new_summaries = summaries_for(new_models)
+    changed_rows: list[str] = []
+    if old_summaries != "off" and new_summaries == "off":
+        changed_rows = revert_waiting(store)
+    return old_models != new_models or old_summaries != new_summaries, changed_rows
+
 def check(store, clock, probe) -> dict:
     """`models.check`: probe without a model call, persist states, queue prepared work."""
     old_models = read(store)

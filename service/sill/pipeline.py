@@ -26,7 +26,7 @@ import queue
 import threading
 from dataclasses import dataclass, field
 
-from . import ingest, ledger, ranker, selections, settings as settings_module
+from . import articles, ingest, ledger, ranker, selections, settings as settings_module, writer
 from .errors import ContractError
 from .http import Fetcher, HttpResponse
 
@@ -56,6 +56,31 @@ class Ranker:
     def select(self, store, now: str, candidates: list[str], current: dict):
         return None
 
+class LocalRanker(Ranker):
+    """The production boundary: local ranking over new and saved-unread full articles."""
+
+    needs_model_calls = True
+
+    def select(self, store, now: str, candidates: list[str], current: dict,
+               exclude: set[str] | None = None):
+        ids = list(candidates)
+        seen = set(ids) | set(exclude or ())
+        shown_id = selections.shown(store)
+        pending_id = selections.pending(store)
+        rows = store.db.execute(
+            "select article.id from article where seen_at is null and access = 'full'"
+            " and kind in ('news', 'primer')"
+            " and not exists (select 1 from hidden where hidden.article_id = article.id)"
+            " and not exists (select 1 from selection_item"
+            " where selection_item.article_n = article.n"
+            " and selection_item.selection_id in (?, ?))",
+            (shown_id, pending_id)).fetchall()
+        for row in rows:
+            if row["id"] not in seen:
+                ids.append(row["id"])
+                seen.add(row["id"])
+        return ranker.choose(store, now, ids, current, exclude=exclude)
+
 @dataclass
 class UpdateOutcome:
     fetched: list[str] = field(default_factory=list)
@@ -80,13 +105,14 @@ class Pipeline:
     def __init__(self, store, clock, *, fetcher: Fetcher | None = None,
                  retriever=None, ranker: Ranker | None = None,
                  offline_probe: OfflineProbe | None = None, start_thread: bool = True,
-                 sources=None, recorder=None) -> None:
+                 sources=None, recorder=None, client=None) -> None:
         self.store = store
         self.clock = clock
         self.sources = sources
         self.fetcher = fetcher or Fetcher()
         self.retriever = retriever
         self.ranker = ranker or Ranker()
+        self.client = client
         self.offline_probe = offline_probe or OfflineProbe()
         self.recorder = recorder
         self._start_thread = start_thread
@@ -288,13 +314,97 @@ class Pipeline:
                 self._offline_seen = True
         elif report.feeds_failed and not report.fetched and not report.partial:
             outcome.failed, outcome.reason = True, "sources_unavailable"
-        if report.fetched and not outcome.failed:
+        if not outcome.failed and (report.fetched or isinstance(self.ranker, LocalRanker)):
             def pick():
                 return self.ranker.select(self.store, now, list(report.fetched), current)
             picked = self._call(pick)
             if picked is not None:
-                outcome.selection = picked.get("id")
+                if picked.get("rows") is not None:
+                    outcome.selection = self._offer_selection(picked, now, current)
+                else:
+                    outcome.selection = picked.get("id")
+        if not outcome.failed and isinstance(self.ranker, LocalRanker) and self.client is not None:
+            self._prepare_shown(now, current)
         return outcome
+
+    def _store_call(self):
+        return lambda func: self._step(func) if self._start_thread else func()
+
+    def _write(self, article_id: str, now: str, current: dict) -> dict:
+        limit = current["advanced"]["call_limit"]
+        return writer.write_article(
+            self.store, self.clock, self.client, article_id, now,
+            settings_doc=current, limit=limit, store_call=self._store_call(),
+            purpose="write")
+
+    def _offer_selection(self, picked: dict, now: str, current: dict) -> str | None:
+        """Write every selected row, then offer the pending selection only when all are ready."""
+        if self.client is None:
+            return None
+        chosen = []
+        selected_ids = []
+        failed = 0
+        limit_reached = False
+        for row in picked.get("rows", []):
+            if row.get("access") != "full":
+                continue
+            selected_ids.append(row["article_id"])
+            result = self._write(row["article_id"], now, current)
+            if result.get("status") == "ready":
+                chosen.append(row)
+            else:
+                failed += 1
+                if result.get("status") in ("limit_reached", "too_large"):
+                    limit_reached = True
+        if failed and not limit_reached and isinstance(self.ranker, LocalRanker):
+            excluded = set(selected_ids)
+            def replace():
+                return self.ranker.select(self.store, now, [], current, exclude=excluded)
+            replacement = self._call(replace)
+            if replacement and replacement.get("rows"):
+                for row in replacement["rows"]:
+                    if failed <= 0:
+                        break
+                    selected_ids.append(row["article_id"])
+                    result = self._write(row["article_id"], now, current)
+                    if result.get("status") == "ready":
+                        chosen.append(row)
+                        failed -= 1
+                    elif result.get("status") in ("limit_reached", "too_large"):
+                        break
+        chosen.sort(key=lambda row: row.get("kind") != "primer")
+        def publish():
+            rows = []
+            for position, row in enumerate(chosen):
+                stored = articles.find(self.store, row["article_id"])
+                if (stored is None or stored["prepared"] != "ready" or stored["ai"] is None
+                        or stored["access"] != "full"):
+                    return None
+                rows.append({"position": position, "article_n": stored["n"],
+                             "why_code": row["why"]["code"], "why_text": row["why"]["text"],
+                             "new": 0})
+            if not rows:
+                return None
+            selections.create(self.store, picked["id"], picked.get("origin", "scheduled"),
+                              picked.get("created_at", now), rows)
+            selections.keep_pending(self.store, picked["id"])
+            self.store.touch("status", "shelf", "library")
+            return picked["id"]
+        return self._step(publish)
+
+    def _prepare_shown(self, now: str, current: dict) -> None:
+        def waiting_ids():
+            shown_id = selections.shown(self.store)
+            if shown_id is None:
+                return []
+            return [row["id"] for row in self.store.db.execute(
+                "select article.id from selection_item"
+                " join article on article.n = selection_item.article_n"
+                " where selection_item.selection_id = ? and article.prepared = 'waiting'"
+                " and article.ai is null and article.access = 'full'"
+                " order by selection_item.position", (shown_id,)).fetchall()]
+        for article_id in self._call(waiting_ids):
+            self._write(article_id, now, current)
 
 def _record_requests(store, entries: list[dict]) -> None:
     existing = store.note("requests")
