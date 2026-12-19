@@ -6,22 +6,24 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::glib;
 use sill_client::bus;
-use sill_client::doc::Id;
+use sill_reader::cli;
 use sill_reader::{Callbacks, Open, ReaderPage};
 
 fn main() -> glib::ExitCode {
-    let app = adw::Application::builder().application_id("org.sill.Reader.Dev").build();
-    app.connect_activate(|app| {
-        let mut args = std::env::args().skip(1);
-        let Some(raw) = args.next() else {
-            eprintln!("usage: sill-reader <article-id> [profile]");
-            std::process::exit(2);
-        };
-        let Some(id) = Id::parse(&raw) else {
-            eprintln!("not an article id: {raw}");
-            std::process::exit(2);
-        };
-        let profile = args.next().unwrap_or_default();
+    let parsed = match cli::parse(std::env::args().skip(1)) {
+        Ok(parsed) => parsed,
+        Err(error) => {
+            eprintln!("{}", error.message());
+            return glib::ExitCode::from(2);
+        }
+    };
+    let app = adw::Application::builder()
+        .application_id("org.sill.Reader.Dev")
+        .flags(cli::application_flags())
+        .build();
+    app.connect_activate(move |app| {
+        let id = parsed.article.clone();
+        let profile = parsed.profile.clone();
         let app = app.clone();
         glib::spawn_future_local(async move {
             let client = match bus::connect(bus::Caller::Application, &profile).await {
