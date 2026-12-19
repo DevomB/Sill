@@ -118,7 +118,7 @@ enable-animations=${SILL_NESTED_ANIMATIONS:-true}
 enable-hot-corners=false
 color-scheme='${SILL_NESTED_COLOR_SCHEME:-prefer-dark}'
 KEYFILE
-    rm -f "${RT}/bus-address" "${RT}/system-bus"
+    rm -f "${RT}/bus-address" "${RT}/system-bus" "${RT}/testwin.log"
     mkdir -p "${RT}/dbus-services"
     for service in ${ALLOWED_SERVICES[@]+"${ALLOWED_SERVICES[@]}"}; do
         ln -sfn "/usr/share/dbus-1/services/${service}" "${RT}/dbus-services/${service}"
