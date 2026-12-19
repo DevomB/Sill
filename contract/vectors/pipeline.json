@@ -86,13 +86,13 @@
     "result": {
      "models": [
       {
-       "model": "ci/deepseek-v4.1-flash-1214",
+       "model": "beam-contributor",
        "role": "primary",
        "state": "ready",
        "checked_at": "2026-11-15T18:10:00Z"
       },
       {
-       "model": "ci/gemini-3.8-flash",
+       "model": "glyph-cluster",
        "role": "fallback",
        "state": "signed_out",
        "checked_at": "2026-11-15T18:10:00Z"
@@ -141,7 +141,7 @@
    "value": {
     "models": [
      {
-      "model": "ci/deepseek-v4.1-flash-1214",
+      "model": "beam-contributor",
       "role": "primary",
       "state": "ready",
       "checked_at": "2026-11-15T18:10:00Z"
@@ -153,7 +153,7 @@
    "name": "a model with a state the contract does not name",
    "schema": "shelf.json#/$defs/model",
    "value": {
-    "model": "ci/deepseek-v4.1-flash-1214",
+    "model": "beam-contributor",
     "role": "primary",
     "state": "expired",
     "checked_at": "2026-11-15T18:10:00Z"

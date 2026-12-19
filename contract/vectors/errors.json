@@ -131,7 +131,7 @@
    "schema": "article.json#/$defs/ai",
    "value": {
     "written_by": {
-     "model": "DeepSeek V4.1 Flash (ci)"
+     "model": "Beam Contributor"
     },
     "written_at": "2026-11-15T14:10:00Z",
     "headline_rewritten": "Fixture rewritten headline 0",
@@ -186,7 +186,7 @@
    "schema": "article.json#/$defs/ai",
    "value": {
     "written_by": {
-     "model": "ci/gemini-3.8-flash"
+     "model": "glyph-cluster"
     },
     "written_at": "2026-11-15T14:10:00Z",
     "headline_rewritten": "Fixture rewritten headline 0",
@@ -440,7 +440,7 @@
     "prepared": "ready",
     "ai": {
      "written_by": {
-      "model": "ci/gemini-3.8-flash"
+      "model": "glyph-cluster"
      },
      "written_at": "2026-11-15T14:10:00Z",
      "headline_rewritten": "Fixture rewritten headline 0",

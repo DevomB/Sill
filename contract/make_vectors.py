@@ -37,8 +37,8 @@ def row(pos: int, **kw):
 
 
 MODELS_OK = [
-    {"model": "ci/deepseek-v4.1-flash-1214", "role": "primary", "state": "ready", "checked_at": T1},
-    {"model": "ci/gemini-3.8-flash", "role": "fallback", "state": "ready", "checked_at": T1}]
+ {"model": "beam-contributor", "role": "primary", "state": "ready", "checked_at": T1},
+ {"model": "glyph-cluster", "role": "fallback", "state": "ready", "checked_at": T1}]
 
 
 def status(state_name: str = "up_to_date", **kw):
@@ -112,8 +112,8 @@ shelf = {"exchanges": [
                         "different": {"shown": False, "enabled": False, "hint": "none", "saved_unread": 0}}, rev=1)},
     {"name": "summaries off: only the source's words", "request": req(3, "shelf.get"),
      "response": ok(3, {"status": status("summaries_off", summaries="off", models=[
-         {"model": "ci/deepseek-v4.1-flash-1214", "role": "primary", "state": "signed_out", "checked_at": T1},
-         {"model": "ci/gemini-3.8-flash", "role": "fallback", "state": "missing", "checked_at": T1}]),
+ {"model": "beam-contributor", "role": "primary", "state": "signed_out", "checked_at": T1},
+ {"model": "glyph-cluster", "role": "fallback", "state": "missing", "checked_at": T1}]),
          "selection": selection(rows_plain), "pending": None, "first_launch": None, "different": DIFF})},
     {"name": "some rows still preparing", "request": req(4, "shelf.get"),
      "response": ok(4, {"status": status("preparing", preparing={"ready": 2, "total": 5}),
@@ -193,7 +193,7 @@ body = [
     {"type": "omitted", "what": "interactive"},
     {"type": "correction", "text": "Fixture correction: an earlier version gave the wrong quarter.", "dated": T2},
 ]
-ai = {"written_by": {"model": "ci/gemini-3.8-flash"}, "written_at": T1,
+ai = {"written_by": {"model": "glyph-cluster"}, "written_at": T1,
       "headline_rewritten": "Fixture rewritten headline 0", "summary": "Fixture summary 0.", "summary_basis": "full",
       "context": ["Fixture context point one.", "Fixture context point two."],
       "notes": [{"key": "basis-point", "term": "Basis point", "text": "One hundredth of a percentage point."},
@@ -448,8 +448,8 @@ errors_doc = {"exchanges": [
     {"name": "model named inside a row", "schema": "shelf.json#/$defs/row", "value": dict(row(0), written_by="sonnet")},
     {"name": "display wording where a source type code belongs", "schema": "common.json#/$defs/source",
      "value": {"name": "Fixture Source", "type": "Primary source"}},
-    {"name": "display wording where the reported model identifier belongs", "schema": "article.json#/$defs/ai",
-     "value": dict(ai, written_by={"model": "DeepSeek V4.1 Flash (ci)"})},
+ {"name": "display wording where the reported model identifier belongs", "schema": "article.json#/$defs/ai",
+ "value": dict(ai, written_by={"model": "Beam Contributor"})},
     {"name": "three context points", "schema": "article.json#/$defs/ai", "value": dict(ai, context=["a", "b", "c"])},
     {"name": "an id that is a fraction", "schema": "envelope.json#/$defs/id", "value": 1.5},
     {"name": "an id that is true or false", "schema": "envelope.json#/$defs/id", "value": True},
@@ -492,8 +492,8 @@ service = {"exchanges": [
 ]}
 
 MODELS_CHECKED = [
-    {"model": "ci/deepseek-v4.1-flash-1214", "role": "primary", "state": "ready", "checked_at": T2},
-    {"model": "ci/gemini-3.8-flash", "role": "fallback", "state": "signed_out", "checked_at": T2}]
+ {"model": "beam-contributor", "role": "primary", "state": "ready", "checked_at": T2},
+ {"model": "glyph-cluster", "role": "fallback", "state": "signed_out", "checked_at": T2}]
 pipeline = {"exchanges": [
     {"name": "Try now starts an update", "request": req(1, "update.request"), "response": ok(1, {}, rev=42)},
     {"name": "Try now while an update is already running", "request": req(2, "update.request"),

@@ -37,13 +37,13 @@
       },
       "models": [
        {
-        "model": "ci/deepseek-v4.1-flash-1214",
+        "model": "beam-contributor",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "model": "ci/gemini-3.8-flash",
+        "model": "glyph-cluster",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -266,13 +266,13 @@
       },
       "models": [
        {
-        "model": "ci/deepseek-v4.1-flash-1214",
+        "model": "beam-contributor",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "model": "ci/gemini-3.8-flash",
+        "model": "glyph-cluster",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -337,13 +337,13 @@
       },
       "models": [
        {
-        "model": "ci/deepseek-v4.1-flash-1214",
+        "model": "beam-contributor",
         "role": "primary",
         "state": "signed_out",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "model": "ci/gemini-3.8-flash",
+        "model": "glyph-cluster",
         "role": "fallback",
         "state": "missing",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -569,13 +569,13 @@
       },
       "models": [
        {
-        "model": "ci/deepseek-v4.1-flash-1214",
+        "model": "beam-contributor",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "model": "ci/gemini-3.8-flash",
+        "model": "glyph-cluster",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -798,13 +798,13 @@
       },
       "models": [
        {
-        "model": "ci/deepseek-v4.1-flash-1214",
+        "model": "beam-contributor",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "model": "ci/gemini-3.8-flash",
+        "model": "glyph-cluster",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -1032,13 +1032,13 @@
       },
       "models": [
        {
-        "model": "ci/deepseek-v4.1-flash-1214",
+        "model": "beam-contributor",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "model": "ci/gemini-3.8-flash",
+        "model": "glyph-cluster",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -1281,13 +1281,13 @@
       },
       "models": [
        {
-        "model": "ci/deepseek-v4.1-flash-1214",
+        "model": "beam-contributor",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "model": "ci/gemini-3.8-flash",
+        "model": "glyph-cluster",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -1510,13 +1510,13 @@
       },
       "models": [
        {
-        "model": "ci/deepseek-v4.1-flash-1214",
+        "model": "beam-contributor",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "model": "ci/gemini-3.8-flash",
+        "model": "glyph-cluster",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -1739,13 +1739,13 @@
       },
       "models": [
        {
-        "model": "ci/deepseek-v4.1-flash-1214",
+        "model": "beam-contributor",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "model": "ci/gemini-3.8-flash",
+        "model": "glyph-cluster",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -1968,13 +1968,13 @@
       },
       "models": [
        {
-        "model": "ci/deepseek-v4.1-flash-1214",
+        "model": "beam-contributor",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "model": "ci/gemini-3.8-flash",
+        "model": "glyph-cluster",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -2098,13 +2098,13 @@
       },
       "models": [
        {
-        "model": "ci/deepseek-v4.1-flash-1214",
+        "model": "beam-contributor",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "model": "ci/gemini-3.8-flash",
+        "model": "glyph-cluster",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -2327,13 +2327,13 @@
       },
       "models": [
        {
-        "model": "ci/deepseek-v4.1-flash-1214",
+        "model": "beam-contributor",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "model": "ci/gemini-3.8-flash",
+        "model": "glyph-cluster",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -2492,13 +2492,13 @@
       },
       "models": [
        {
-        "model": "ci/deepseek-v4.1-flash-1214",
+        "model": "beam-contributor",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "model": "ci/gemini-3.8-flash",
+        "model": "glyph-cluster",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
