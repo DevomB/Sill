@@ -201,6 +201,12 @@ class Ingester:
 
     def _index_links(self, source: Source) -> list:
         """Fetch one explainer index page and parse its explainer links (bounded, robots)."""
+        robots = getattr(self.retriever, "robots", None)
+        if robots is None:
+            from .robots import Robots
+            robots = Robots(self.fetcher)
+        if not robots.allowed(source.url):
+            raise FetchError("robots", "explainer index disallowed by robots.txt")
         response = self.fetcher.get(source.url, purpose="explainer_index",
                                     accept="text/html,application/xhtml+xml;q=0.9,*/*;q=0.1")
         if response.status != 200:

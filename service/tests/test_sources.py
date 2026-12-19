@@ -489,6 +489,23 @@ class ExplainerTests(StoreCase):
         self.assertEqual(row["why_code"], "primer")
         self.assertEqual(row["source_type"], "primary")
 
+    def test_index_page_is_not_fetched_when_robots_disallows_it(self):
+        index_url = "https://example.org/explainers"
+        table = {
+            "https://example.org/robots.txt": response("https://example.org/robots.txt", "User-agent: *\nDisallow: /explainers",
+                                                       headers={"content-type": "text/plain"}),
+            index_url: response(index_url, "<html><a href='/explainers/x'>X</a></html>"),
+        }
+        transport = FakeTransport(table)
+        fetcher = http.Fetcher(transport, clock=lambda: NOW)
+        retriever = retrieval.Retriever(fetcher, provider=None)
+        source = registry.Source(id="ex-disallowed", name="Example", type="primary", kind="primary",
+                                 label="Primary source", areas=("macro",), url=index_url, role="explainer")
+        report = ingest.Ingester(self.store, fetcher, retriever, sources=lambda: (source,),
+                                 settings={"advanced": {"full_text_retrieval": False}}).run(NOW)
+        self.assertEqual(report.fetched, [])
+        self.assertNotIn("https://example.org/explainers", transport.calls)
+
     def test_index_links_off_host_are_ignored(self):
         from sill import explainers
         markup = '<a href="https://other.example/explainers/x">X</a><a href="/explainers/good">Good</a><a href="/other">No</a>'
@@ -540,6 +557,46 @@ class FeedDedupTests(StoreCase):
         second = ingest.Ingester(self.store, fetcher, retriever, sources=lambda: (source_a,), settings=settings_doc).run(NOW)
         self.assertEqual(second.fetched, [])
         self.assertNotIn(story_a, transport.calls)
+
+class RefreshIngestTests(StoreCase):
+    def test_ingest_pass_preserves_saved_articles_and_does_not_refetch(self):
+        feed = "https://example.com/feed.xml"
+        story = "https://example.com/story"
+        source = registry.Source(id="fixture", name="Fixture News", type="news", kind="news", label="News",
+                                 areas=("macro",), url=feed, role="feed")
+        table = {
+            "https://example.com/robots.txt": response("https://example.com/robots.txt", "", headers={"content-type": "text/plain"}),
+            feed: response(feed, rss([("Rates cut", story, "Wed, 18 Nov 2026 10:00:00 GMT")])),
+            story: response(story, page("Rates cut", ["A " * 200] * 5)),
+        }
+        transport = FakeTransport(table)
+        fetcher = http.Fetcher(transport, clock=lambda: NOW)
+        retriever = retrieval.Retriever(fetcher, provider=None)
+        settings_doc = {"advanced": {"full_text_retrieval": False}}
+        first = ingest.Ingester(self.store, fetcher, retriever, sources=lambda: (source,), settings=settings_doc).run(NOW)
+        aid = addresses.article_id(story)
+        self.assertEqual(first.fetched, [aid])
+        # The user keeps the article; a later update pass leaves it and its text as stored.
+        articles.set_state(self.store, aid, kept=True, hidden=None, now=NOW)
+        before = articles.find(self.store, aid)["body"]
+        transport.calls.clear()
+        second = ingest.Ingester(self.store, fetcher, retriever, sources=lambda: (source,), settings=settings_doc).run(NOW)
+        self.assertEqual(second.fetched, [])
+        self.assertNotIn(story, transport.calls)
+        self.assertEqual(articles.find(self.store, aid)["body"], before)
+        self.assertIsNotNone(articles.find(self.store, aid)["kept_at"])
+
+    def test_explainer_index_offline_is_reported_not_fetched(self):
+        index_url = "https://example.org/explainers"
+        source = registry.Source(id="ex-offline", name="Example", type="primary", kind="primary",
+                                 label="Primary source", areas=("macro",), url=index_url, role="explainer")
+        transport = FakeTransport({}) # no table entry: connection failure to robots/index
+        fetcher = http.Fetcher(transport, clock=lambda: NOW)
+        retriever = retrieval.Retriever(fetcher, provider=None)
+        report = ingest.Ingester(self.store, fetcher, retriever, sources=lambda: (source,),
+                                 settings={"advanced": {"full_text_retrieval": False}}).run(NOW)
+        self.assertEqual(report.fetched, [])
+        self.assertNotIn(index_url, transport.calls)
 
 class CoverageTests(StoreCase):
     def test_same_story_from_stored_article_and_candidates(self):
