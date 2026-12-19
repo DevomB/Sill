@@ -31,11 +31,16 @@ def fixture_tables(pages: dict | None = None, items: list | None = None) -> dict
 class StubRanker(pipeline.Ranker):
     needs_model_calls = True
 
-    def __init__(self) -> None:
+    def __init__(self, spend: int = 0) -> None:
         self.calls: list[list[str]] = []
+        self.spend = spend
 
     def select(self, store, now, candidates, current):
         self.calls.append(list(candidates))
+        for _ in range(self.spend):
+            store.db.execute(
+                "insert into call_ledger (local_day, started_at, role, purpose, input_bytes)"
+                " values (?, ?, 'primary', 'write', 1)", (now[:10], now))
         return {"id": "s_test0001", "candidates": list(candidates)}
 
 class PipelineCase(StoreCase):
@@ -113,9 +118,10 @@ class UpdateRequestTests(PipelineCase):
             (self.clock.local_day(), NOW))) for _ in range(limit)])
         refusal = self.ask("update.request", {})
         self.assertEqual(refusal["error"]["code"], "limit_reached")
-        pipe.ranker.needs_model_calls = False  # a pass with no calls is not refused
-        self.assertTrue(self.ask("update.request", {})["ok"])
-        pipe.join(5)
+        pipe.ranker.needs_model_calls = False # a ranker that spends no calls is still refused at the limit
+        refusal = self.ask("update.request", {})
+        self.assertEqual(refusal["error"]["code"], "limit_reached")
+        self.assertFalse(pipe.running)
 
     def test_background_thread_serves_steps_from_the_service_thread(self):
         pipe, ranker, transport = self.make(fixture_tables(), start_thread=True)
@@ -232,7 +238,21 @@ class PipelineBehaviourTests(PipelineCase):
         self.assertEqual(pipe.last_outcome.reason, "sources_unavailable")
         status = self.shelf()["status"]
         self.assertEqual(status["failed_update_at"], NOW)
-        self.assertEqual(status["state"], "update_failed")
+        self.assertEqual(status["state"], "first_launch", "first launch comes before a failed update in the state order")
+
+    def test_a_successful_update_records_its_calls_and_clears_a_failed_update(self):
+        table = fixture_tables()
+        table[FEED] = response(FEED, "upstream error", status=500)
+        pipe, ranker, transport = self.make(table, ranker=StubRanker(spend=2))
+        self.run_update()
+        self.assertIsNotNone(self.shelf()["status"]["failed_update_at"])
+        table[FEED] = response(FEED, rss([("Rates cut", STORY, DATE)]))
+        self.clock.set("2026-11-15T16:00:00Z")
+        self.run_update()
+        status = self.shelf()["status"]
+        self.assertIsNone(status["failed_update_at"])
+        self.assertEqual(status["calls"]["used"], 2)
+        self.assertEqual(status["calls"]["recent_per_update"], 2)
 
     def test_user_records_survive_an_update_pass(self):
         pipe, ranker, transport = self.make(fixture_tables())

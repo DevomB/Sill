@@ -14,8 +14,8 @@ import sys
 import traceback
 
 from . import (
-    CONTRACT, VERSION, articles, export, feedback, ledger, library, pipeline, reset, retention, seed,
-    selections, settings, shelf,
+    CONTRACT, VERSION, articles, export, feedback, inference, ledger, library, models, pipeline, reset,
+    retention, scheduler, seed, selections, settings, shelf,
 )
 from .errors import ContractError
 
@@ -97,10 +97,12 @@ def encode(document: dict) -> str:
 
 
 class Service:
-    def __init__(self, store, clock, profile: str, dev: bool = False, updater=None):
+    def __init__(self, store, clock, profile: str, dev: bool = False, updater=None,
+                 model_probe=None):
         self.store = store
         self.clock = clock
         self.profile = profile
+        self.model_probe = model_probe
         # Phase 3: `update.request` runs through `pipeline.Pipeline`. Tests inject an updater
         # (a `pipeline.Pipeline`) whose fetcher/retriever/ranker answer offline; the daemon
         # worker wires the real one (see `set_updater`).
@@ -109,6 +111,7 @@ class Service:
             "service.hello": self.hello,
             "settings.get": self.settings_get,
             "settings.set": self.settings_set,
+            "models.check": self.models_check,
             "shelf.get": self.shelf_get,
             "shelf.commit": self.shelf_commit,
             "shelf.mark_seen": self.shelf_mark_seen,
@@ -185,6 +188,30 @@ class Service:
             # No worker thread for this service (tests, embedded use): run the pass in place.
             self.updater.run_blocking()
         return result
+
+    def _probe_models(self):
+        """Check the configured model endpoint/key without a model call."""
+        if self.model_probe is not None:
+            return self.model_probe()
+        return inference.Inference().check()
+
+    def models_check(self, params: dict) -> dict:
+        only(params)
+        return models.check(self.store, self.clock, self._probe_models)
+
+    def scheduler_run(self) -> tuple[str, dict | None]:
+        """One scheduler tick in a transaction. Returns (action, event or None)."""
+        result, _rev, event = self._run(
+            lambda: scheduler.tick(self.store, self.clock, self.updater))
+        if result == "started" and self.updater is not None and not self.updater._start_thread:
+            # No worker thread for this service (tests, embedded use): run the pass in place.
+            self.updater.run_blocking()
+        return result, event
+
+    def scheduler_tick(self) -> str:
+        """One scheduler tick; the change event, if any, is raised by the daemon pump."""
+        action, _event = self.scheduler_run()
+        return action
 
     def pump(self) -> list[tuple[int, dict]]:
         """Run the update step waiting for the service thread and return pending events."""

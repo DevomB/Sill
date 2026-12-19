@@ -1,14 +1,14 @@
 """The shelf document: status, the selection shown, the one waiting, first launch and Refresh.
 
-Phase 2 holds no updater, so the status says only what the store can: nothing has been shown yet,
-today's model calls are used, a selection is waiting, or one is shown. Phase 3 adds the states an
-update can be in. When several apply the first in that order is given, which is the design's order.
+The status is computed from the store and the pipeline's live flags. When several states
+apply, the design's order gives the first: first launch, offline, summaries off, the daily
+limit, an update that did not finish, preparing, a waiting selection, no new articles, and
+up to date.
 """
 
 from __future__ import annotations
 
-from . import config, ledger, selections, settings
-
+from . import ledger, models, scheduler, selections, settings
 
 def document(store, clock, current: dict, updater=None) -> dict:
     """What `shelf.get` answers."""
@@ -34,56 +34,76 @@ def document(store, clock, current: dict, updater=None) -> dict:
         },
     }
 
-
 def status(store, clock, current: dict, updater=None) -> dict:
     day = clock.local_day()
     used = ledger.used(store, day)
     limit = current["advanced"]["call_limit"]
+    has_shown = selections.shown(store) is not None
     waiting = selections.pending(store) is not None
     updating = bool(getattr(updater, "running", False))
     offline = bool(getattr(updater, "offline", False))
     checked = store.note("checked_at")
     failed_at = store.note("failed_update_at")
-    if selections.shown(store) is None:
-        # The first selection waits only until the client shows it, which it does at once.
+    updated = selections.updated_at(store)
+    model_list = models.read(store)
+    summaries = models.summaries_for(model_list)
+    preparing = models.preparing(store)
+
+    if not has_shown:
         if waiting:
             state = "new_selection_ready"
         elif offline:
             state = "first_launch_offline"
         else:
             state = "first_launch"
+    elif offline:
+        state = "offline"
+    elif summaries == "off":
+        state = "summaries_off"
     elif used >= limit:
         state = "processing_limit"
+    elif failed_at is not None and (checked is None or failed_at >= checked):
+        state = "update_failed"
+    elif updating:
+        state = "up_to_date"
+    elif preparing is not None:
+        state = "preparing"
     elif waiting:
         state = "new_selection_ready"
+    elif checked is not None and (updated is None or checked > updated):
+        shown_selection = selections.find(store, selections.shown(store) or "")
+        origin = None if shown_selection is None else shown_selection["origin"]
+        state = "up_to_date" if origin == "different" else "no_new_articles"
     else:
         state = "up_to_date"
-    updated = store.db.execute(
-        "select max(created_at) from selection where origin in ('first', 'scheduled')").fetchone()[0]
-    if updating:
-        state = "updating"
-    elif failed_at is not None and checked is not None and failed_at >= checked:
-        state = "update_failed"
+
     return {
         "state": state,
         "updating": updating,
         "offline": offline,
         "paused": current["updates"]["paused"],
-        "summaries": "on",
+        "summaries": summaries,
         "updated_at": updated,
         "checked_at": checked,
-        "next_update_at": None,
+        "next_update_at": scheduler.next_update_at(
+            store, clock, current, updater, updated_at=updated),
         "failed_update_at": failed_at,
-        "preparing": None,
+        "preparing": preparing,
         "calls": {
             "day": day,
             "used": used,
             "limit": limit,
             "by_role": ledger.by_role(store, day),
-            "recent_per_update": None, # measured over updates, which phase 3 brings
+            "recent_per_update": _recent_per_update(store),
         },
-        "models": [
-            {"model": model, "role": role, "state": "unknown", "checked_at": None}
-            for model, role in config.MODELS
-        ],
+        "models": model_list,
     }
+
+def _recent_per_update(store) -> int | None:
+    raw = store.note("recent_per_update")
+    if raw is None:
+        return None
+    try:
+        return max(0, int(raw))
+    except (TypeError, ValueError):
+        return None

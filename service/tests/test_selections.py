@@ -312,7 +312,7 @@ class MarkSeen(Seeded):
 class Refresh(Seeded):
     def setUp(self):
         super().setUp()
-        self.hold(S1, [1, 2], new=True, created_at=EARLIER)
+        self.hold(S1, [1, 2], new=True, created_at=EARLIER, committed_at=EARLIER)
 
     def different(self) -> dict:
         return self.shelf()["different"]

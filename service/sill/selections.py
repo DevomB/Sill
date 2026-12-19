@@ -32,6 +32,12 @@ _UNREAD = (
 def shown(store) -> str | None:
     return store.note("shown")
 
+def updated_at(store) -> str | None:
+    """When the last first/scheduled selection shown on the shelf was committed."""
+    return store.db.execute(
+        "select max(coalesce(committed_at, created_at)) from selection"
+        " where origin in ('first', 'scheduled') and ordinal is not null").fetchone()[0]
+
 
 def pending(store) -> str | None:
     return store.note("pending")

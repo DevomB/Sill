@@ -118,8 +118,8 @@ class Envelope(StoreCase):
                       if ex["response"]["error"]["code"] == "unknown_method")
         response = self.send(json.dumps(vector["request"]))
         self.assertEqual(response, vector["response"])
-        # The two methods that wait for sources and model CLIs are refused the same way until they exist.
-        for method in ("update.request", "models.check", "a" * 31 + "." + "b" * 32):
+        # The update method that waits for sources is refused the same way until it exists.
+        for method in ("update.request", "a" * 31 + "." + "b" * 32):
             error = self.refused(json.dumps({"v": 1, "id": "q", "method": method}), "unknown_method", rid="q")
             self.assertLessEqual(len(error["message"]), 300)
 

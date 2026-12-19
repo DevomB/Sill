@@ -65,6 +65,7 @@ class UpdateOutcome:
     reason: str | None = None
     requests: list[dict] = field(default_factory=list)
     selection: str | None = None
+    calls_before: int | None = None
 
 @dataclass
 class _State:
@@ -131,7 +132,7 @@ class Pipeline:
                 raise ContractError("offline", "Sill is offline.")
             current = settings_module.read(self.store)
             used = ledger.used(self.store, self.clock.local_day())
-            if self.ranker.needs_model_calls and used >= current["advanced"]["call_limit"]:
+            if used >= current["advanced"]["call_limit"]:
                 raise ContractError("limit_reached", "Today's call limit is reached.")
             self._state.running = True
             self._checking = True
@@ -243,8 +244,14 @@ class Pipeline:
         def write():
             with self._lock:
                 self._checking = False
-            if outcome.failed and outcome.reason != "offline":
-                self.store.keep("failed_update_at", now)
+            if outcome.failed:
+                if outcome.reason != "offline":
+                    self.store.keep("failed_update_at", now)
+            else:
+                self.store.keep("failed_update_at", None)
+            if outcome.calls_before is not None:
+                used = ledger.used(self.store, self.clock.local_day())
+                self.store.keep("recent_per_update", str(max(0, used - outcome.calls_before)))
             _record_requests(self.store, outcome.requests)
             self.store.touch("status")
         self._run_transaction(write)
@@ -255,7 +262,10 @@ class Pipeline:
         if self.offline:
             outcome.failed, outcome.reason = True, "offline"
             return outcome
-        self._call(lambda: self.store.keep("checked_at", now))
+        def begin():
+            self.store.keep("checked_at", now)
+            return ledger.used(self.store, self.clock.local_day())
+        outcome.calls_before = self._call(begin)
         current = self._call(lambda: settings_module.read(self.store))
         ingester = ingest.Ingester(self.store, self.fetcher, self.retriever, settings=current,
                                    sources=self.sources,

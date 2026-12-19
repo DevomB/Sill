@@ -31,7 +31,8 @@ _FRAMING_BYTES = 16
 _BUS_TIMEOUT_MS = 1000
 _KNOWN_CALLERS = 64
 PUMP_MS = 10
-SWEEP_SECONDS = 3600    # how often a running service looks for articles that have expired
+SWEEP_SECONDS = 3600 # how often a running service looks for articles that have expired
+SCHEDULER_MS = 60_000 # how often the service checks whether a scheduled update is due
 
 
 def introspection() -> str:
@@ -125,6 +126,15 @@ class Endpoint:
             core.Service._log_defect(error)
         return GLib.SOURCE_CONTINUE
 
+    def schedule(self) -> bool:
+        """Start a scheduled update when one is due. A failure is logged and the timer goes on."""
+        try:
+            _action, event = self.service.scheduler_run()
+            self.announce(event)
+        except Exception as error:
+            core.Service._log_defect(error)
+        return GLib.SOURCE_CONTINUE
+
 
 def _daemon_updater(store, clock) -> "pipeline.Pipeline":
     """The live update pipeline: verified feeds, bounded fetch, bounded request log."""
@@ -213,6 +223,7 @@ def serve(dev: bool, environ=os.environ) -> int:
         GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, number, stop, EXIT_OK)
     GLib.timeout_add_seconds(SWEEP_SECONDS, endpoint.sweep)
     GLib.timeout_add(PUMP_MS, endpoint.pump)
+    GLib.timeout_add(SCHEDULER_MS, endpoint.schedule)
 
     try:
         loop.run()
