@@ -74,3 +74,14 @@ Working-tree caveat at the same time: `service/sill/models.py` and `service/sill
 - `test_selections.Refresh.test_it_does_not_move_the_time_of_the_last_update`: `updated_at` changed from `2026-11-15T08:00:00Z` to `2026-11-15T12:00:00Z`.
 
 These belong to the uncommitted model work, not HEAD; rerun the gate after model commits.
+
+## Final phase-4 gate at `c68cf8f` (2026-12-19 11:55)
+
+Clean working tree (only harness `.sill-cohort/` untracked).
+
+- Service suite: `Ran 441 tests in 10.023s — OK` (441 pass, 0 fail).
+- Contract check: 11 vector files (158 cases) + 4 small-method bounds — exit 0.
+- Workspace `cargo check --manifest-path app/Cargo.toml`: exit 0, no warnings.
+- Covered: reader `b99c977`, `f8f740e`, `e7c853e`, `1af0087`; shell `b5d8f36`; model `c68cf8f` (models.check, scheduler, truthful r13 status); reports `416ff84`, `d87ad1e`, `053ef28`, `0fb5e32`, `86fcaa4`.
+
+Phase 4 code and gate complete. Remaining phase-4 items are user-side live checks (shell/settings/library on real desktop; live model sample read if authorized) and final user acceptance.
