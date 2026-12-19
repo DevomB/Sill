@@ -85,3 +85,8 @@ Clean working tree (only harness `.sill-cohort/` untracked).
 - Covered: reader `b99c977`, `f8f740e`, `e7c853e`, `1af0087`; shell `b5d8f36`; model `c68cf8f` (models.check, scheduler, truthful r13 status); reports `416ff84`, `d87ad1e`, `053ef28`, `0fb5e32`, `86fcaa4`.
 
 Phase 4 code and gate complete. Remaining phase-4 items are user-side live checks (shell/settings/library on real desktop; live model sample read if authorized) and final user acceptance.
+## r13 client decode defect fixed in `4070675859` (2026-12-19 12:04)
+
+Shell's isolated Broadway harness found `article.get` refused with `missing field provider`. `app/client/src/doc.rs` still carried r12 WrittenBy/Model provider fields and `calls.by_provider`. Fixed to r13: `WrittenBy` and `Model` carry only `model`, `Calls` reads `by_role` (`ByRole { primary, fallback }`), and `ModelsCheck` reads `models.check`. Updated client vectors/joint tests and the reader test fixture; added explicit decode tests against the r13 `article.json` and `shelf.json` vectors.
+
+Checks after the fix: `cargo test -p sill-client` — 38 lib + 13 joint OK; `cargo test -p sill-reader --lib model::tests` — 18 OK; `cargo check --workspace` — clean. Shell was asked to rerun the isolated Broadway integrated check at `4070675859`; phase-4 completion still awaits that rerun and user acceptance.
