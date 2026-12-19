@@ -115,8 +115,8 @@ class InferenceTests(unittest.TestCase):
 
     def test_chain_and_fallback_triggers(self):
         roles = dict(inference.MODELS)
-        self.assertEqual(roles["primary"], "ci/deepseek-v4.1-flash-1214")
-        self.assertEqual(roles["fallback"], "ci/gemini-3.8-flash")
+        self.assertEqual(roles["primary"], "beam-contributor")
+        self.assertEqual(roles["fallback"], "glyph-cluster")
         self.assertEqual(set(roles), {"primary", "fallback"})
         self.assertFalse(hasattr(inference.Result("ok"), "provider"))
         self.assertEqual(inference.FALLBACK_TRIGGERS, {"missing", "signed_out", "plan_limit"})
@@ -126,7 +126,7 @@ class InferenceTests(unittest.TestCase):
     def test_missing_key_file_makes_no_request(self):
         server = self._serve(_ok_reply('{"ok":true,"answer":"yes"}'))
         client = inference.Inference(server.base_url, key_path=self.dir / "absent")
-        result = client.complete("ci/deepseek-v4.1-flash-1214", "sys", "user", SCHEMA)
+        result = client.complete("beam-contributor", "sys", "user", SCHEMA)
         self.assertEqual(result.outcome, inference.MISSING)
         self.assertEqual(server.requests, [])
         self.assertEqual(client.check(), (inference.MISSING, result.detail))
@@ -135,21 +135,21 @@ class InferenceTests(unittest.TestCase):
         self._write_key(self.key, 0o644)
         server = self._serve(_ok_reply('{"ok":true,"answer":"yes"}'))
         client = inference.Inference(server.base_url, key_path=self.key_path)
-        result = client.complete("ci/deepseek-v4.1-flash-1214", "sys", "user", SCHEMA)
+        result = client.complete("beam-contributor", "sys", "user", SCHEMA)
         self.assertEqual(result.outcome, inference.MISSING)
         self.assertEqual(server.requests, [])
 
     def test_empty_or_whitespace_key_is_missing(self):
         self._write_key(" \n\t", 0o600)
         client = inference.Inference("http://127.0.0.1:9/v1", key_path=self.key_path)
-        result = client.complete("ci/deepseek-v4.1-flash-1214", "sys", "user", SCHEMA)
+        result = client.complete("beam-contributor", "sys", "user", SCHEMA)
         self.assertEqual(result.outcome, inference.MISSING)
 
     def test_key_is_read_once_and_never_shown(self):
         server = self._serve(_ok_reply('{"ok":true,"answer":"yes"}'))
         client = inference.Inference(server.base_url, key_path=self.key_path)
         self._write_key("sk-replaced-after-startup", 0o600)
-        result = client.complete("ci/deepseek-v4.1-flash-1214", "sys", "user", SCHEMA)
+        result = client.complete("beam-contributor", "sys", "user", SCHEMA)
         self.assertEqual(result.outcome, inference.OK)
         self.assertEqual(server.requests[0][2]["Authorization"], "Bearer " + self.key)
         self.assertNotIn(self.key, repr(client))
@@ -159,12 +159,12 @@ class InferenceTests(unittest.TestCase):
     # --- chat-completions wire and validation --------------------------------
 
     def test_successful_completion_and_schema_request(self):
-        server = self._serve(_ok_reply('{"ok":true,"answer":"done"}', reported="deepseek-reported"))
+        server = self._serve(_ok_reply('{"ok":true,"answer":"done"}', reported="beam-reported"))
         client = self._client(server)
-        result = client.complete("ci/deepseek-v4.1-flash-1214", "system prompt", "source text", SCHEMA)
+        result = client.complete("beam-contributor", "system prompt", "source text", SCHEMA)
         self.assertEqual(result.outcome, inference.OK)
         self.assertEqual(result.data, {"ok": True, "answer": "done"})
-        self.assertEqual(result.reported_model, "deepseek-reported")
+        self.assertEqual(result.reported_model, "beam-reported")
         self.assertEqual(result.http_status, 200)
         self.assertGreater(result.input_bytes, 0)
         self.assertGreaterEqual(result.seconds, 0)
@@ -174,7 +174,7 @@ class InferenceTests(unittest.TestCase):
         self.assertEqual(headers["Authorization"], "Bearer " + self.key)
         self.assertIn("application/json", headers["Content-Type"])
         sent = json.loads(body)
-        self.assertEqual(sent["model"], "ci/deepseek-v4.1-flash-1214")
+        self.assertEqual(sent["model"], "beam-contributor")
         self.assertEqual(sent["response_format"], {"type": "json_object"})
         self.assertFalse(sent["stream"])
         self.assertEqual(sent["messages"][0]["role"], "system")
@@ -186,30 +186,30 @@ class InferenceTests(unittest.TestCase):
             "choices": [{"message": {"role": "assistant", "content": '{"ok":true,"answer":"x"}'}}],
         }
         server = self._serve(lambda method, path, body: (200, response))
-        result = self._client(server).complete("ci/gemini-3.8-flash", "s", "u", SCHEMA)
+        result = self._client(server).complete("glyph-cluster", "s", "u", SCHEMA)
         self.assertEqual(result.outcome, inference.OK)
-        self.assertEqual(result.reported_model, "ci/gemini-3.8-flash")
+        self.assertEqual(result.reported_model, "glyph-cluster")
 
     def test_fenced_json_is_accepted(self):
         content = "```json\n{\"ok\":true,\"answer\":\"x\"}\n```"
         server = self._serve(_ok_reply(content))
-        result = self._client(server).complete("ci/deepseek-v4.1-flash-1214", "s", "u", SCHEMA)
+        result = self._client(server).complete("beam-contributor", "s", "u", SCHEMA)
         self.assertEqual(result.outcome, inference.OK)
 
     def test_schema_violation_is_invalid_output_not_fallback(self):
         server = self._serve(_ok_reply('{"ok":true,"answer":"way too long for the schema","extra":1}'))
-        result = self._client(server).complete("ci/deepseek-v4.1-flash-1214", "s", "u", SCHEMA)
+        result = self._client(server).complete("beam-contributor", "s", "u", SCHEMA)
         self.assertEqual(result.outcome, inference.INVALID)
         self.assertIsNone(result.data)
 
     def test_non_json_content_is_invalid_output(self):
         server = self._serve(_ok_reply("not json at all"))
-        result = self._client(server).complete("ci/deepseek-v4.1-flash-1214", "s", "u", SCHEMA)
+        result = self._client(server).complete("beam-contributor", "s", "u", SCHEMA)
         self.assertEqual(result.outcome, inference.INVALID)
 
     def test_missing_message_content_is_invalid_output(self):
         server = self._serve(lambda method, path, body: (200, {"choices": []}))
-        result = self._client(server).complete("ci/deepseek-v4.1-flash-1214", "s", "u", SCHEMA)
+        result = self._client(server).complete("beam-contributor", "s", "u", SCHEMA)
         self.assertEqual(result.outcome, inference.INVALID)
 
     # --- failure classification and bounds -----------------------------------
@@ -227,7 +227,7 @@ class InferenceTests(unittest.TestCase):
         for status, payload, expected in cases:
             with self.subTest(status=status, payload=payload):
                 server = self._serve(lambda method, path, body, s=status, p=payload: (s, p))
-                result = self._client(server).complete("ci/deepseek-v4.1-flash-1214", "s", "u", SCHEMA)
+                result = self._client(server).complete("beam-contributor", "s", "u", SCHEMA)
                 self.assertEqual(result.outcome, expected)
                 self.assertEqual(result.http_status, status)
                 self.assertIsNone(result.data)
@@ -239,14 +239,14 @@ class InferenceTests(unittest.TestCase):
 
         server = self._serve(slow)
         client = self._client(server, timeout=0.05)
-        result = client.complete("ci/deepseek-v4.1-flash-1214", "s", "u", SCHEMA)
+        result = client.complete("beam-contributor", "s", "u", SCHEMA)
         self.assertEqual(result.outcome, inference.TIMEOUT)
         self.assertNotIn(result.outcome, inference.FALLBACK_TRIGGERS)
 
     def test_oversize_input_is_refused_before_launch(self):
         server = self._serve(_ok_reply('{"ok":true,"answer":"x"}'))
         client = self._client(server, max_input_bytes=50)
-        result = client.complete("ci/deepseek-v4.1-flash-1214", "s", "u" * 200, SCHEMA)
+        result = client.complete("beam-contributor", "s", "u" * 200, SCHEMA)
         self.assertEqual(result.outcome, inference.ERROR)
         self.assertEqual(server.requests, [])
 
@@ -254,12 +254,12 @@ class InferenceTests(unittest.TestCase):
         huge = ("{" + "\"x\":\"" + "a" * 5000 + "\"}").encode("utf-8")
         server = self._serve(lambda method, path, body: (200, huge))
         client = self._client(server, max_output_bytes=1000)
-        result = client.complete("ci/deepseek-v4.1-flash-1214", "s", "u", SCHEMA)
+        result = client.complete("beam-contributor", "s", "u", SCHEMA)
         self.assertEqual(result.outcome, inference.ERROR)
 
     def test_unreachable_endpoint_is_error(self):
         client = inference.Inference("http://127.0.0.1:9/v1", key_path=self.key_path, timeout=0.2)
-        result = client.complete("ci/deepseek-v4.1-flash-1214", "s", "u", SCHEMA)
+        result = client.complete("beam-contributor", "s", "u", SCHEMA)
         self.assertIn(result.outcome, (inference.ERROR, inference.TIMEOUT))
 
     # --- check and URL safety ------------------------------------------------
@@ -299,7 +299,7 @@ class InferenceTests(unittest.TestCase):
     def test_trailing_slash_base_url(self):
         server = self._serve(lambda method, path, body: (200, {"choices": [{"message": {"content": '{"ok":true,"answer":"x"}'}}]}))
         client = inference.Inference(server.base_url + "/", key_path=self.key_path)
-        result = client.complete("ci/deepseek-v4.1-flash-1214", "s", "u", SCHEMA)
+        result = client.complete("beam-contributor", "s", "u", SCHEMA)
         self.assertEqual(result.outcome, inference.OK)
         self.assertEqual(server.requests[0][1], "/v1/chat/completions")
 
@@ -341,7 +341,7 @@ class InferenceTests(unittest.TestCase):
         result = self._client(server).ping()
         self.assertEqual(result.outcome, inference.OK)
         self.assertEqual(result.data, {"ok": True})
-        self.assertEqual(result.model, "ci/deepseek-v4.1-flash-1214")
+        self.assertEqual(result.model, "beam-contributor")
 
 
 if __name__ == "__main__":

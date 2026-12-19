@@ -26,8 +26,8 @@ PROVIDER = "cheaper"
 # The model chain for phase 3: a cheap capable primary, then a distinct family as
 # fallback when the primary is unavailable, signed out, or at its plan limit.
 MODELS = (
-    ("primary", "ci/deepseek-v4.1-flash-1214"),
-    ("fallback", "ci/gemini-3.8-flash"),
+    ("primary", "beam-contributor"),
+    ("fallback", "glyph-cluster"),
 )
 
 # Outcomes. Only MISSING, SIGNED_OUT and PLAN_LIMIT move work to the next model.
@@ -232,6 +232,12 @@ def _errors(value: object, schema: object, root: object) -> list[str]:
     _check(value, schema, "$", root, found)
     return found
 
+
+_REPORTED = re.compile(r"^[A-Za-z0-9._:/-]{1,80}$")
+
+def _reported_model(reported: str, asked: str) -> str:
+    """Only a contract-shaped model identifier may be recorded as the writer."""
+    return reported if _REPORTED.fullmatch(reported) else asked
 
 def validate(value: object, schema: object) -> list[str]:
     """Schema paths (never values) where `value` does not match `schema`."""
@@ -455,6 +461,7 @@ class Inference:
         reported = response.get("model") if isinstance(response, dict) else None
         if not isinstance(reported, str) or not reported:
             reported = model
+        reported = _reported_model(reported, model)
         return Result(
             OK, model=model, data=data, seconds=seconds, input_bytes=input_bytes,
             reported_model=reported, http_status=status,

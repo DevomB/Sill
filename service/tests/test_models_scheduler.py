@@ -23,9 +23,9 @@ class ModelsCheck(StoreCase):
         before = len(self.events)
         result = self.result("models.check", {})
         self.assertEqual(result["models"], [
-            {"model": "ci/deepseek-v4.1-flash-1214", "role": "primary",
+            {"model": "beam-contributor", "role": "primary",
              "state": "ready", "checked_at": NOW},
-            {"model": "ci/gemini-3.8-flash", "role": "fallback",
+            {"model": "glyph-cluster", "role": "fallback",
              "state": "signed_out", "checked_at": NOW},
         ])
         self.assertEqual(self.shelf()["status"]["models"], result["models"])

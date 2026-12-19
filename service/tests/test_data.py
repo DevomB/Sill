@@ -558,7 +558,7 @@ class Export(Filled):
         kept = parts[f"kept/{a(1)}.json"]
         self.assertEqual(problems(kept, "article.json"), [])
         self.assertEqual(kept, self.quiet("article.get", {"id": a(1)}))
-        self.assertEqual(kept["ai"]["written_by"], {"model": "ci/deepseek-v4.1-flash-1214"})
+        self.assertEqual(kept["ai"]["written_by"], {"model": "beam-contributor"})
         self.assertEqual(kept["ai"]["summary"], "Summary of article 1.")
         self.assertEqual(kept["body"], [{"type": "paragraph", "text": "Body text of article 1."}])
 

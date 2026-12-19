@@ -16,8 +16,8 @@ PROFILE = re.compile(r"([a-z][a-z0-9]{0,15}(-[a-z0-9]{1,15}){0,3})?")
 
 # The model chain, in order: the model identifier and its role.
 MODELS = (
-    ("ci/deepseek-v4.1-flash-1214", "primary"),
-    ("ci/gemini-3.8-flash", "fallback"),
+    ("beam-contributor", "primary"),
+    ("glyph-cluster", "fallback"),
 )
 
 
