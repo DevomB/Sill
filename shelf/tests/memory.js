@@ -54,6 +54,39 @@ if (ROUTE === 'inshell') {
     observations.shelfShareOfShellPss = stats(deltas);
     observe('in-shell shelf: share of gnome-shell PSS, kB (median of paired differences)',
         observations.shelfShareOfShellPss.median, 'placeholder rows only; the real shelf adds text, state and a service client');
+} else if (ROUTE === 'sill') {
+    // The product shelf is its own Rust process, started and stopped by the
+    // extension. Measure its PSS and what its window adds to gnome-shell.
+    const shellDeltas = [], processPss = [], processAnon = [], processRss = [];
+    const stopShelf = async () => {
+        try {
+            await waitFor(() => !findWindow('Sill shelf'), 'the product shelf to stop', 5000);
+        } catch (e) { /* reported by the next wait if it never comes back */ }
+        await sleep(500);
+    };
+    for (let i = 0; i < PAIRS; i++) {
+        manager.disableExtension(uuid);
+        await stopShelf();
+        const off = await settledShellMemory();
+        manager.enableExtension(uuid);
+        const w = await waitFor(() => findWindow('Sill shelf'), 'the product shelf window', 6000);
+        await sleep(1500);
+        const on = await settledShellMemory();
+        const proc = processMemory(w.get_pid());
+        shellDeltas.push(on.pssKb - off.pssKb);
+        processPss.push(proc.pssKb);
+        processAnon.push(proc.pssAnonKb);
+        processRss.push(proc.rssKb);
+    }
+    observations.shelfProcessPss = stats(processPss);
+    observations.shelfProcessPssAnon = stats(processAnon);
+    observations.shelfProcessRss = stats(processRss);
+    observations.shellPssDeltaForWindow = stats(shellDeltas);
+    observations.note = 'The product shelf is the Rust app/shelf binary; shell delta includes the extension and its window.';
+    observe('product shelf: its own process PSS, kB (median)', observations.shelfProcessPss.median,
+        'Rust app/shelf under GTK4 with no service connection');
+    observe('product shelf: extra gnome-shell PSS while the extension and window exist, kB (median)',
+        observations.shellPssDeltaForWindow.median, 'extension plus the shelf window actor and surface');
 } else {
     // Three states: (a) no shelf process, (b) shelf process running and pinned.
     // The shelf's cost is its own process plus what the shell holds for its window.
