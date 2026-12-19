@@ -623,5 +623,106 @@ class CoverageTests(StoreCase):
         self.assertTrue(any(a["url"] == "https://a.example/story" for a in alts))
 
 
+class SourceDefectTests(StoreCase):
+    def _fetcher(self, table):
+        transport = FakeTransport(table)
+        fetcher = http.Fetcher(transport, clock=lambda: NOW)
+        return transport, fetcher, retrieval.Retriever(fetcher, provider=None)
+
+    def test_cross_feed_duplicate_full_story_across_passes_is_not_stored_again(self):
+        feed_a, feed_b = "https://a.example/feed.xml", "https://b.example/feed.xml"
+        story_a, story_b = "https://a.example/rates-cut-story", "https://b.example/rates-cut-story"
+        source_a = registry.Source(id="a", name="Wire A", type="news", kind="news", label="News", areas=("macro",), url=feed_a, role="feed")
+        source_b = registry.Source(id="b", name="Wire B", type="news", kind="news", label="News", areas=("macro",), url=feed_b, role="feed")
+        settings_doc = {"advanced": {"full_text_retrieval": False}}
+        table = {
+            "https://a.example/robots.txt": response("https://a.example/robots.txt", "", headers={"content-type": "text/plain"}),
+            "https://b.example/robots.txt": response("https://b.example/robots.txt", "", headers={"content-type": "text/plain"}),
+            feed_a: response(feed_a, rss([("Fed cuts rates by a quarter point", story_a, "Wed, 18 Nov 2026 10:00:00 GMT")])),
+            feed_b: response(feed_b, rss([("Fed cuts rates by a quarter point", story_b, "Wed, 18 Nov 2026 10:00:00 GMT")])),
+            story_a: response(story_a, page("Fed cuts rates", [PARA] * 6)),
+            story_b: response(story_b, page("Fed cuts rates", [PARA] * 6)),
+        }
+        transport, fetcher, retriever = self._fetcher(table)
+        first = ingest.Ingester(self.store, fetcher, retriever, sources=lambda: (source_a,), settings=settings_doc).run(NOW)
+        self.assertEqual(first.fetched, [addresses.article_id(story_a)])
+        # Feed A has rolled its item off; feed B still carries the same story under another address.
+        second = ingest.Ingester(self.store, fetcher, retriever, sources=lambda: (source_b,), settings=settings_doc).run(NOW)
+        self.assertEqual(second.fetched, [])
+        self.assertEqual(second.duplicates, [addresses.article_id(story_b)])
+        rows = self.store.db.execute("select id, access from article").fetchall()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["id"], addresses.article_id(story_a))
+
+    def test_stale_coverage_is_refreshed_when_readable_coverage_is_stored_later(self):
+        feed = "https://example.com/feed.xml"
+        story = "https://example.com/story"
+        other = "https://other.example/same-story"
+        source = registry.Source(id="fixture", name="Fixture News", type="news", kind="news", label="News",
+                                 areas=("macro",), url=feed, role="feed")
+        other_source = registry.Source(id="other", name="Other Wire", type="news", kind="news", label="News",
+                                       areas=("macro",), url="https://other.example/feed.xml", role="feed")
+        settings_doc = {"advanced": {"full_text_retrieval": False}}
+        table = {
+            "https://example.com/robots.txt": response("https://example.com/robots.txt", "", headers={"content-type": "text/plain"}),
+            "https://other.example/robots.txt": response("https://other.example/robots.txt", "", headers={"content-type": "text/plain"}),
+            "https://other.example/feed.xml": response("https://other.example/feed.xml", rss([
+                ("Rates cut at the bank again", other, "Wed, 18 Nov 2026 10:00:00 GMT")])),
+            feed: response(feed, rss([("Rates cut at the bank", story, "Wed, 18 Nov 2026 10:00:00 GMT")])),
+            story: response(story, page("Rates cut at the bank", [PARA] * 6, ld_free=False)),
+            other: response(other, page("Rates cut at the bank again", [PARA] * 6)),
+        }
+        transport, fetcher, retriever = self._fetcher(table)
+        story_id, other_id = addresses.article_id(story), addresses.article_id(other)
+        # Pass 1: the partial article is stored with no readable coverage yet.
+        first = ingest.Ingester(self.store, fetcher, retriever, sources=lambda: (source,), settings=settings_doc).run(NOW)
+        self.assertEqual(first.partial, [story_id])
+        alts = json.loads(self.store.db.execute("select alternatives from article where id = ?", (story_id,)).fetchone()[0])
+        self.assertEqual(alts, [])
+        # Pass 2: another source's full same-story article is stored, and the partial article's
+        # stored alternatives are refreshed to point at it.
+        second = ingest.Ingester(self.store, fetcher, retriever, sources=lambda: (other_source,), settings=settings_doc).run(NOW)
+        self.assertEqual(second.fetched, [other_id])
+        alts = json.loads(self.store.db.execute("select alternatives from article where id = ?", (story_id,)).fetchone()[0])
+        self.assertEqual([(alt["url"], alt["article_id"]) for alt in alts], [(other, other_id)])
+        # When that coverage article is removed, the next pass clears the stale article_id.
+        articles.remove(self.store, articles.find(self.store, other_id)["n"])
+        ingest.Ingester(self.store, fetcher, retriever, sources=lambda: (), settings=settings_doc).run(NOW)
+        alts = json.loads(self.store.db.execute("select alternatives from article where id = ?", (story_id,)).fetchone()[0])
+        self.assertEqual([(alt["url"], alt["article_id"]) for alt in alts], [(other, None)])
+
+    def test_provider_partial_after_direct_block_is_kept(self):
+        url = "https://example.com/story"
+        table = {"https://example.com/robots.txt": response("https://example.com/robots.txt", "", headers={"content-type": "text/plain"}),
+                 url: response(url, "<html><title>Access denied</title></html>", status=200)}
+        transport, fetcher, _ = self._fetcher(table)
+        provider = ProviderTests.FakeProvider(response("https://wallhop.io/raw/x", page("Short", [PARA] * 2)))
+        retriever = retrieval.Retriever(fetcher, provider=provider)
+        outcome = retriever.fetch_article(url, full_text_retrieval=True, try_provider=True)
+        self.assertEqual(outcome.access, "partial")
+        self.assertEqual(outcome.route, "fake")
+        self.assertNotEqual(outcome.reason, "block_page")
+        self.assertEqual(outcome.attempts[0]["reason"], "block_page")
+        self.assertEqual(outcome.attempts[-1]["outcome"], "partial")
+
+    def test_block_status_with_non_html_body_is_block_page_not_unsupported(self):
+        url = "https://example.com/story.pdf"
+        table = {"https://example.com/robots.txt": response("https://example.com/robots.txt", "", headers={"content-type": "text/plain"}),
+                 url: response(url, b"%PDF-1.4 denied", status=403, headers={"content-type": "application/pdf"})}
+        transport, fetcher, retriever = self._fetcher(table)
+        outcome = retriever.fetch_article(url, full_text_retrieval=False)
+        self.assertEqual(outcome.access, "none")
+        self.assertEqual(outcome.reason, "block_page")
+        self.assertEqual(outcome.attempts[0]["reason"], "block_page")
+
+    def test_full_outcomes_record_their_attempts(self):
+        url = "https://example.com/story"
+        table = {"https://example.com/robots.txt": response("https://example.com/robots.txt", "", headers={"content-type": "text/plain"}),
+                 url: response(url, page("Story", [PARA] * 6))}
+        transport, fetcher, retriever = self._fetcher(table)
+        outcome = retriever.fetch_article(url, full_text_retrieval=False)
+        self.assertEqual(outcome.access, "full")
+        self.assertEqual([item["outcome"] for item in outcome.attempts], ["ok"])
+
 if __name__ == "__main__":
     unittest.main()

@@ -59,7 +59,8 @@ class IngestReport:
     items_new: int = 0
     fetched: list = field(default_factory=list)  # ids stored with access full
     partial: list = field(default_factory=list)  # ids stored with access partial
-    unavailable: list = field(default_factory=list)  # (id, reason) not stored as article
+    unavailable: list = field(default_factory=list) # (id, reason) not stored as article
+    duplicates: list = field(default_factory=list) # ids skipped: story already stored from another source
     requests: list = field(default_factory=list)
 
 def _parse_time(stamp: str) -> float | None:
@@ -199,6 +200,19 @@ class Ingester:
     def _put(self, doc: dict, now: str) -> None:
         self._store(lambda: articles.put(self.store, doc, now))
 
+    def _duplicate_story(self, candidate: Candidate) -> bool:
+        """True when a full article of another source with the same story is already stored."""
+        def check() -> bool:
+            rows = self.store.db.execute(
+                "select id, source_name, headline_original from article where access = 'full'").fetchall()
+            for row in rows:
+                if row["id"] == candidate.id or row["source_name"] == candidate.source.name:
+                    continue
+                if coverage.same_story(row["headline_original"], candidate.headline):
+                    return True
+            return False
+        return self._store(check)
+
     def _index_links(self, source: Source) -> list:
         """Fetch one explainer index page and parse its explainer links (bounded, robots)."""
         robots = getattr(self.retriever, "robots", None)
@@ -307,11 +321,15 @@ class Ingester:
             if outcome.access == "none":
                 report.unavailable.append((aid, outcome.reason))
                 continue
+            if outcome.access == "full" and self._duplicate_story(candidate):
+                report.duplicates.append(aid)
+                continue # another source's full article of the same story is already saved
             doc = build_article(candidate.source, candidate, outcome, now, alternatives)
             self._put(doc, now)
             if outcome.access == "full":
                 report.fetched.append(aid)
             else:
                 report.partial.append(aid)
+        self._store(lambda: coverage.refresh_stored(self.store))
         report.requests = list(getattr(self.fetcher, "record", []))
         return report

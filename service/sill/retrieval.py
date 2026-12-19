@@ -110,14 +110,18 @@ class Retriever:
         attempts: list[dict] = []
         direct = self._direct(address, attempts)
         if direct is not None and direct.access == "full":
+            direct.attempts = attempts
             return direct
         try_wallhop = try_provider and full_text_retrieval and (
             direct is None or direct.access == "partial" or direct.blocked)
         if try_wallhop and self.provider is not None:
             provided = self._provider(address, attempts)
             if provided is not None and provided.access == "full":
+                provided.attempts = attempts
                 return provided
-            if direct is None and provided is not None:
+            # A blocked or failed direct route leaves the provider's readable partial page as the
+            # honest result; a direct partial page stays preferred when the provider is not better.
+            if provided is not None and (direct is None or direct.blocked):
                 direct = provided
         if direct is not None:
             direct.attempts = attempts
@@ -142,13 +146,14 @@ class Retriever:
             return None
         html_text, is_html = _body_html(response.body, response.headers)
         ok, reason = _classify(response.status, html_text if is_html else "", content_type=response.headers.get("content-type", ""))
-        if not is_html:
-            attempts.append({"route": "direct", "outcome": "unsupported", "reason": "not_html"})
-            return None
         if not ok:
+            # A block status (403, 429, ...) is a refusal whatever the body's type.
             attempts.append({"route": "direct", "outcome": "failed", "reason": reason, "status": response.status})
             return Outcome(access="none", route="none", url=address, reason=reason,
                            blocked=reason == "block_page")
+        if not is_html:
+            attempts.append({"route": "direct", "outcome": "unsupported", "reason": "not_html"})
+            return None
         page = extract.extract(html_text, url=response.url)
         access, why = self._quality(page)
         attempts.append({"route": "direct", "outcome": "ok" if access == "full" else "partial" if access == "partial" else "failed",

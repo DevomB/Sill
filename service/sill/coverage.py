@@ -8,10 +8,11 @@ article when it has been stored, else None.
 
 from __future__ import annotations
 
+import json
 import re
 
 from . import articles
-from .addresses import canonical, AddressError
+from .addresses import article_id, canonical, AddressError
 from .source_registry import Source
 from .textnorm import clean_inline, words
 
@@ -93,3 +94,75 @@ def readable_alternatives(store, source: Source, headline: str, *, exclude_id: s
                               "url": candidate.address[:2000], "access": "full", "article_id": aid}))
     found.sort(key=lambda pair: (pair[1]["article_id"] is None, -pair[0], pair[1]["source"], pair[1]["url"]))
     return [entry for _, entry in found[:MAX_ALTERNATIVES]]
+
+
+def stored_id(store, url: str) -> str | None:
+    """The id of the full article stored under `url`, or None when nothing readable is stored there."""
+    try:
+        key = article_id(canonical(url))
+    except AddressError:
+        return None
+    row = store.db.execute("select id, access from article where id = ?", (key,)).fetchone()
+    return row["id"] if row is not None and row["access"] == "full" else None
+
+
+def refresh_stored(store) -> list[str]:
+    """Bring stored partial articles' coverage alternatives up to date. Returns changed ids.
+
+    A partial article stored before readable coverage was harvested (or before the coverage
+    article itself was stored) gets the same-story full articles that are now stored, and every
+    alternative's `article_id` is resolved against the article table: present when a full article
+    is stored at its address, null when none is.
+    """
+    full = store.db.execute(
+        "select id, url, source_name, headline_original from article where access = 'full'").fetchall()
+    partial = store.db.execute(
+        "select id, url, source_name, headline_original, alternatives from article"
+        " where access = 'partial'").fetchall()
+    changed: list[str] = []
+    for row in partial:
+        old = json.loads(row["alternatives"] or "[]")
+        own_url = _key(row["url"])
+        merged: list[tuple[float, dict]] = []
+        seen: set[str] = set()
+        others = [entry for entry in old if _key(entry.get("url", "")) != own_url]
+        for entry in others:
+            key = _key(entry.get("url", ""))
+            if key is None or key in seen:
+                continue
+            seen.add(key)
+            merged.append((0.0, dict(entry)))
+        for cover in full:
+            if cover["id"] == row["id"] or cover["source_name"] == row["source_name"]:
+                continue
+            key = _key(cover["url"])
+            if key is None or key in seen:
+                continue
+            score = similarity(row["headline_original"], cover["headline_original"])
+            if score < MIN_OVERLAP:
+                continue
+            seen.add(key)
+            merged.append((score, {
+                "source": cover["source_name"][:80], "headline": cover["headline_original"][:300],
+                "url": cover["url"][:2000], "access": "full", "article_id": cover["id"]}))
+        # Stored full coverage scores highest first; harvested alternatives keep their order after.
+        stored = sorted((pair for pair in merged if pair[0] > 0), key=lambda pair: (-pair[0], pair[1]["source"], pair[1]["url"]))
+        rest = [pair for pair in merged if pair[0] == 0]
+        entries = [entry for _, entry in (stored + rest)[:MAX_ALTERNATIVES]]
+        for entry in entries:
+            entry["article_id"] = stored_id(store, entry["url"])
+        if entries != old:
+            store.db.execute("update article set alternatives = ? where id = ?", (_pack(entries), row["id"]))
+            changed.append(row["id"])
+    return changed
+
+
+def _key(url: str) -> str | None:
+    try:
+        return canonical(url)
+    except AddressError:
+        return None
+
+
+def _pack(value) -> str:
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
