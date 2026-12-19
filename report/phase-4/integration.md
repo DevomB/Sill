@@ -29,3 +29,12 @@ remaining items. The phase record lives at the end of
 - Contract check: 11 vector files (158 cases) + 4 small-method bounds — exit 0.
 - Workspace `cargo check`: exit 0, no warnings.
 - Check-ins: awaiting first reports from `reader`, `shell`, `model`, `source`, `shelf`.
+
+## Reader phase-4 review (2026-12-19 10:13)
+
+Commits reviewed: `b99c977` (standalone CLI parsing), `f8f740e` (keyboard action checks).
+
+- `b99c977`: adds `app/reader/src/cli.rs` parsing `<article-id> [profile]` before GTK startup, rejecting malformed values with exit 2; builds `adw::Application` with `NON_UNIQUE`; adds subprocess tests in `app/reader/tests/cli.rs`. `cargo test -p sill-reader`: 25 unit + 3 CLI tests pass.
+- `f8f740e`: adds `ReaderKeyAction` + `key_action`/`key_action_for_article` helpers in `app/reader/src/model.rs`; view key handler routes through them; N ignored without AI text, B/O ignored without article; tests cover j/k/n/b/o/slash/Escape/Ctrl+plus/minus and AI boundaries.
+- **Defect found on display verification:** a valid launch `./app/target/debug/sill-reader a_fixture0000 dev-a` still exits immediately with `GLib-GIO-CRITICAL: This application can not open files.` Root cause: `app/reader/src/main.rs:59` calls `app.run()`, which in gio-rs forwards the process argv (article id, profile) to `g_application_run`; GIO treats positional args as file operands and refuses. Fix belongs to reader: call `app.run_with_args(&["sill-reader"])` (args already parsed) or equivalent with only argv[0]. No-args and malformed-id CLI paths correctly exit 2 before GTK.
+- Verified on isolated private session bus + isolated headless mutter (`--headless --wayland-display=wayland-headless`) with `dev.put_article` fixture; no user GNOME session touched. Display window could not appear because of the CLI defect above; reader display verification remains blocked on reader fix.
