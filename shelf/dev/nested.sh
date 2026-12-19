@@ -134,6 +134,17 @@ KEYFILE
 Name=invalid.sill.Sill.DevB
 Exec=/usr/bin/env WAYLAND_DISPLAY=${DISPLAY_NAME} GDK_BACKEND=wayland ${a11y} SILL_PROFILE=${PROFILE} SILL_TESTWIN_LOG=${RT}/testwin.log ${application} --gapplication-service
 SERVICE
+    # The shelf window, started by the extension through D-Bus activation when
+    # SILL_SHELF_BIN names the built binary.
+    if [ -n "${SILL_SHELF_BIN:-}" ]; then
+        shelf_suffix="$(awk -F- '{for (i = 1; i <= NF; i++) printf "%s%s", toupper(substr($i, 1, 1)), substr($i, 2)}' <<<"${PROFILE}")"
+        shelf_name="invalid.sill.Sill.Shelf${shelf_suffix:+".${shelf_suffix}"}"
+        cat > "${RT}/dbus-services/${shelf_name}.service" <<SERVICE
+[D-BUS Service]
+Name=${shelf_name}
+Exec=/usr/bin/env WAYLAND_DISPLAY=${DISPLAY_NAME} GDK_BACKEND=wayland GTK_A11Y=none GSK_RENDERER=cairo SILL_PROFILE=${PROFILE} SILL_TESTWIN_LOG=${RT}/testwin.log ${SILL_SHELF_BIN}
+SERVICE
+    fi
     # A stand-in activation entry for the Sill service. It starts nothing; it
     # leaves a marker, so a test can tell whether any client call would have
     # started the service.

@@ -1,0 +1,7 @@
+{
+  "uuid": "sill-shelf@sill.invalid",
+  "name": "Sill shelf",
+  "description": "Pins the Sill shelf window above the wallpaper and below windows, starts and stops the shelf process, and confirms looks and focus before the shelf shows itself.",
+  "shell-version": ["50"],
+  "settings-schema": "org.gnome.shell.extensions.sill-shelf"
+}

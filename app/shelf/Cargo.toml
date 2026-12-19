@@ -1,0 +1,20 @@
+# The pinned shelf window: a small GTK 4 process on the shared client. It owns
+# its own D-Bus name; the GNOME Shell extension pins its window and confirms
+# looks and focus before the shelf shows itself.
+[package]
+name = "sill-shelf"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "sill-shelf"
+path = "src/main.rs"
+
+[dependencies]
+# GTK 4 only: the shelf does not use libadwaita.
+gtk = { package = "gtk4", version = "0.11", features = ["v4_22"] }
+# The contract's documents, envelope and D-Bus client.
+sill-client = { path = "../client" }
+# Test event log lines, and the few raw contract calls (update.request).
+serde_json = "1"
