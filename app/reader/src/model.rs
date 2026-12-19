@@ -84,11 +84,12 @@ pub fn datetime_label(time: &Time) -> String {
 }
 
 /// A model identifier as the design words it. The contract sends the endpoint's
-/// identifier; the reader shows a display name, never the identifier.
+/// identifier; the reader shows a display name for the models it knows and
+/// keeps an unknown identifier readable rather than inventing a name.
 pub fn model_display(model: &str) -> String {
     match model {
-        "ci/deepseek-v4.1-flash-1214" => "DeepSeek V4.1 Flash".to_owned(),
-        "ci/gemini-3.8-flash" => "Gemini 3.8 Flash".to_owned(),
+        "beam-contributor" => "Beam Contributor".to_owned(),
+        "glyph-cluster" => "Glyph Cluster".to_owned(),
         other => other.to_owned(),
     }
 }
@@ -388,7 +389,7 @@ mod tests {
 
     fn ai() -> Ai {
         Ai {
-            written_by: WrittenBy { model: "ci/gemini-3.8-flash".into() },
+            written_by: WrittenBy { model: "glyph-cluster".into() },
             written_at: time("2026-11-13T14:09:00Z"),
             headline_rewritten: "Rates stay put".into(),
             summary: "Summary.".into(),
@@ -423,8 +424,8 @@ mod tests {
         assert_eq!(h.text, "Rates stay put");
         assert!(h.rewritten);
         assert_eq!(original_line("Rates hold <steady>"), "Original headline: Rates hold <steady> · headline rewritten by AI");
-        assert_eq!(written_line(prepared.ai.as_ref().unwrap()), "Headline, summary and notes written by Gemini 3.8 Flash · 13 Nov 2026, 2:09 pm");
-        assert_eq!(model_display("ci/deepseek-v4.1-flash-1214"), "DeepSeek V4.1 Flash");
+        assert_eq!(written_line(prepared.ai.as_ref().unwrap()), "Headline, summary and notes written by Glyph Cluster · 13 Nov 2026, 2:09 pm");
+        assert_eq!(model_display("beam-contributor"), "Beam Contributor");
         assert_eq!(model_display("other/model"), "other/model");
     }
 
@@ -477,11 +478,11 @@ mod tests {
     fn provenance_line_names_the_model_and_never_provider() {
         let prepared = article(Some(ai()));
         let ai = prepared.ai.as_ref().unwrap();
-        assert_eq!(written_line(ai), "Headline, summary and notes written by Gemini 3.8 Flash · 13 Nov 2026, 2:09 pm");
+        assert_eq!(written_line(ai), "Headline, summary and notes written by Glyph Cluster · 13 Nov 2026, 2:09 pm");
         assert!(!written_line(ai).contains("Claude"));
         assert!(!written_line(ai).contains("Codex"));
-        assert_eq!(model_display("ci/deepseek-v4.1-flash-1214"), "DeepSeek V4.1 Flash");
-        assert_eq!(model_display("ci/gemini-3.8-flash"), "Gemini 3.8 Flash");
+        assert_eq!(model_display("beam-contributor"), "Beam Contributor");
+        assert_eq!(model_display("glyph-cluster"), "Glyph Cluster");
     }
 
     #[test]
@@ -573,11 +574,11 @@ mod tests {
     fn r13_provenance_tracks_the_model_identifier_not_the_provider() {
         let mut with_ai = article(Some(ai()));
         if let Some(ai) = with_ai.ai.as_mut() {
-            ai.written_by.model = "ci/deepseek-v4.1-flash-1214".into();
+            ai.written_by.model = "beam-contributor".into();
         }
         let line = written_line(with_ai.ai.as_ref().unwrap());
-        assert_eq!(line, "Headline, summary and notes written by DeepSeek V4.1 Flash · 13 Nov 2026, 2:09 pm");
-        assert!(!line.contains("ci/deepseek"));
+        assert_eq!(line, "Headline, summary and notes written by Beam Contributor · 13 Nov 2026, 2:09 pm");
+        assert!(!line.contains("beam-contributor"));
         assert!(!line.contains("Claude") && !line.contains("Codex"));
     }
 

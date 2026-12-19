@@ -160,7 +160,7 @@ fn the_r13_article_vector_names_only_the_model_that_wrote_it() {
     assert!(document["ai"]["written_by"].get("provider").is_none());
     let article: Article = read(document);
     let ai = article.ai.expect("AI text");
-    assert_eq!(ai.written_by, WrittenBy { model: "ci/gemini-3.8-flash".into() });
+    assert_eq!(ai.written_by, WrittenBy { model: "glyph-cluster".into() });
 }
 
 #[test]
@@ -168,7 +168,7 @@ fn the_r13_shelf_vector_counts_calls_by_role_and_names_models_without_a_provider
     let shelf: Shelf = read(shelf());
     assert_eq!(shelf.status.calls.by_role, ByRole { primary: 5, fallback: 0 });
     let models: Vec<(&str, Role)> = shelf.status.models.iter().map(|model| (model.model.as_str(), model.role)).collect();
-    assert_eq!(models, [("ci/deepseek-v4.1-flash-1214", Role::Primary), ("ci/gemini-3.8-flash", Role::Fallback)]);
+    assert_eq!(models, [("beam-contributor", Role::Primary), ("glyph-cluster", Role::Fallback)]);
 }
 
 fn type_of(block: &Block) -> &'static str {

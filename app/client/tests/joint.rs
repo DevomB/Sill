@@ -374,7 +374,7 @@ fn article(n: u32, now: &glib::DateTime) -> Value {
         "opening_lines": format!("Opening lines {n}."), "access": "full",
         "body": [{"type": "paragraph", "text": format!("Body text of article {n}.")}],
         "alternatives": [], "deeper": [], "prepared": "ready",
-        "ai": {"written_by": {"model": "ci/gemini-3.8-flash"}, "written_at": stamp(now, 0),
+        "ai": {"written_by": {"model": "glyph-cluster"}, "written_at": stamp(now, 0),
                "headline_rewritten": format!("Rewritten headline {n}"), "summary": format!("Summary of article {n}."),
                "summary_basis": "full", "context": [], "notes": [], "terms": []},
         "why": {"code": "follows_topic", "text": "You follow Test topic."},
@@ -1405,7 +1405,7 @@ fn an_export_is_one_new_file_and_each_reset_removes_what_it_names() {
         assert_eq!(settings, changed);
         let article: Article = document(&held, "kept/a_test0004.json");
         assert_eq!(article, client.article(&four).await.expect("article.get").result);
-        assert_eq!(article.ai.as_ref().map(|ai| ai.written_by.model.as_str()), Some("ci/gemini-3.8-flash"));
+        assert_eq!(article.ai.as_ref().map(|ai| ai.written_by.model.as_str()), Some("glyph-cluster"));
         let feedback = lines(&held, "feedback.jsonl");
         assert_eq!((feedback.len(), &feedback[0]["id"]), (1, &json!(note.as_str())));
         let hidden = lines(&held, "hidden.jsonl");
