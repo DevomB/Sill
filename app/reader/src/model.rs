@@ -3,7 +3,7 @@
 //! written-by line and the words the design owns. Wording that the design
 //! does not define stays conservative and says only what is true.
 use sill_client::doc::{
-    Access, Ai, Alternative, Article, Block, DeeperLabel, Media, OmittedBlock, OmittedInline, SourceType, Time,
+    Access, Ai, Alternative, Article, Block, DeeperLabel, Media, Notation, OmittedBlock, OmittedInline, SourceType, Time,
 };
 
 /// The headline the top of the article shows: the AI rewrite when there is
@@ -156,6 +156,16 @@ pub fn deeper_label(label: DeeperLabel) -> &'static str {
     }
 }
 
+/// What the reader shows for a formula block. The contract treats `text`
+/// as the source's displayable words; `tex` and `mathml` are representations
+/// the reader does not draw and are treated as an omitted formula.
+pub fn math_block_text(notation: Notation, source: &str) -> &str {
+    match notation {
+        Notation::Text => source,
+        Notation::Tex | Notation::Mathml => omitted_block_text(OmittedBlock::Math),
+    }
+}
+
 /// The wording for a block the extractor could not represent.
 pub fn omitted_block_text(what: OmittedBlock) -> &'static str {
     match what {
@@ -233,6 +243,38 @@ pub fn notes_beside(article: &Article, index: usize) -> Vec<String> {
         .collect()
 }
 
+
+/// What the Keep control should show after a reply or a failure. The
+/// optimistic toggle is only local; a failure restores the service-confirmed
+/// state, while a late reply never overwrites a newer article generation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KeepOutcome {
+    pub kept: bool,
+    pub from_reply: bool,
+}
+
+pub fn keep_from_reply(state: &sill_client::doc::ArticleState) -> KeepOutcome {
+    KeepOutcome { kept: state.kept, from_reply: true }
+}
+
+pub fn keep_after_failure(confirmed: bool) -> KeepOutcome {
+    KeepOutcome { kept: confirmed, from_reply: false }
+}
+
+/// The note cards drawn beside block `index`: one card per key, at the first
+/// block where that key occurs, in contract note order. Keys without a note
+/// never produce a card, and AI-less articles never produce notes.
+pub fn note_cards_beside<'a>(article: &'a Article, index: usize) -> Vec<(&'a str, &'a str, &'a str)> {
+    let Some(ai) = article.ai.as_ref() else { return Vec::new() };
+    notes_beside(article, index)
+        .into_iter()
+        .filter_map(|key| {
+            let note = ai.notes.iter().find(|n| n.key.as_str() == key)?;
+            Some((note.key.as_str(), note.term.as_str(), note.text.as_str()))
+        })
+        .collect()
+}
+
 /// The term spans to draw in block `index`, paired with their note text.
 pub fn terms_for_block<'a>(article: &'a Article, index: usize) -> Vec<(&'a str, (usize, usize), &'a str)> {
     let Some(ai) = article.ai.as_ref() else { return Vec::new() };
@@ -249,7 +291,9 @@ pub fn terms_for_block<'a>(article: &'a Article, index: usize) -> Vec<(&'a str, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sill_client::doc::{ArticleState, Id, Key, Kind, Prepared, Provider, Source, Term, WebAddress, Why, WhyCode, WrittenBy};
+    use sill_client::doc::{
+    Access, Alternative, ArticleState, DeeperLabel, Id, Key, Kind, Prepared, Provider, Source, Term, WebAddress, Why, WhyCode, WrittenBy,
+};
 
     fn time(text: &str) -> Time {
         Time::parse(text).unwrap()
@@ -365,6 +409,140 @@ mod tests {
         assert_eq!(terms[0].0, "policy-rate");
         assert_eq!(terms[0].2, "The rate a central bank pays.");
         assert!(terms_for_block(&article(None), 0).is_empty());
+    }
+
+    #[test]
+    fn provenance_line_names_the_model_and_never_provider() {
+        let prepared = article(Some(ai()));
+        let ai = prepared.ai.as_ref().unwrap();
+        assert_eq!(written_line(ai), "Headline, summary and notes written by Gemini 3.8 Flash · 13 Nov 2026, 2:09 pm");
+        assert!(!written_line(ai).contains("Claude"));
+        assert!(!written_line(ai).contains("Codex"));
+        assert_eq!(model_display("ci/deepseek-v4.1-flash-1214"), "DeepSeek V4.1 Flash");
+        assert_eq!(model_display("ci/gemini-3.8-flash"), "Gemini 3.8 Flash");
+    }
+
+    #[test]
+    fn keep_failure_and_reply_preserve_truthful_state() {
+        let plain = article(None);
+        let previous = plain.state.kept;
+        assert_eq!(keep_after_failure(previous), KeepOutcome { kept: previous, from_reply: false });
+        let mut state = plain.state.clone();
+        state.kept = true;
+        assert_eq!(keep_from_reply(&state), KeepOutcome { kept: true, from_reply: true });
+        state.kept = false;
+        assert_eq!(keep_from_reply(&state), KeepOutcome { kept: false, from_reply: true });
+    }
+
+    #[test]
+    fn r13_note_cards_have_term_text_once_at_first_block_only() {
+        let mut prepared = article(Some(ai()));
+        if let Some(ai) = prepared.ai.as_mut() {
+            ai.notes.push(sill_client::doc::Note {
+                key: Key::parse("growth").unwrap(),
+                term: "growth".into(),
+                text: "The change in output.".into(),
+            });
+            ai.terms.push(Term { key: Key::parse("growth").unwrap(), block: 1, span: (0, 6) });
+            // A term without a note must not produce a card.
+            ai.terms.push(Term { key: Key::parse("unknown-term").unwrap(), block: 0, span: (1, 2) });
+        }
+        assert_eq!(note_cards_beside(&prepared, 0), vec![("policy-rate", "policy rate", "The rate a central bank pays.")]);
+        assert_eq!(note_cards_beside(&prepared, 1), vec![("growth", "growth", "The change in output.")]);
+        assert_eq!(note_cards_beside(&article(Some(ai())), 1), vec![]);
+        assert_eq!(note_cards_beside(&article(None), 0), vec![]);
+    }
+
+    #[test]
+    fn r13_partial_boundary_is_explicit_and_full_has_none() {
+        let mut partial = article(Some(ai()));
+        partial.access = Access::Partial;
+        let end = text_end(partial.access, &partial.source.name).unwrap();
+        assert_eq!(end.title, "The retrieved text ends here");
+        assert!(end.body.contains(&format!("part of this article from {}", partial.source.name)));
+        assert!(text_end(Access::Full, &partial.source.name).is_none());
+        let mut none = partial.clone();
+        none.access = Access::None;
+        let end = text_end(none.access, &none.source.name).unwrap();
+        assert!(end.body.contains("could not retrieve") && end.body.contains(&none.source.name));
+    }
+
+    #[test]
+    fn r13_alternative_and_deeper_labels_follow_contract() {
+        let alt = Alternative {
+            source: "Other Daily".into(),
+            headline: "Other headline".into(),
+            url: WebAddress::parse("https://example.org/other").unwrap(),
+            access: Access::Partial,
+            article_id: Some(Id::parse("a_other123").unwrap()),
+        };
+        assert_eq!(alternative_meta(&alt), "Other Daily · partial text · opens in Sill");
+        let mut web = alt.clone();
+        web.article_id = None;
+        assert_eq!(alternative_meta(&web), "Other Daily · partial text · opens in the browser");
+        assert_eq!(deeper_label(DeeperLabel::Primer), "Primer");
+        assert_eq!(deeper_label(DeeperLabel::Harder), "One step harder");
+    }
+
+    #[test]
+    fn math_text_is_verbatim_and_other_notations_are_omitted() {
+        assert_eq!(math_block_text(Notation::Text, "1 + 1 = 2"), "1 + 1 = 2");
+        assert_eq!(math_block_text(Notation::Tex, r"\frac{1}{2}"), omitted_block_text(OmittedBlock::Math));
+        assert_eq!(math_block_text(Notation::Mathml, "<math><mn>1</mn></math>"), omitted_block_text(OmittedBlock::Math));
+    }
+
+    #[test]
+    fn r13_note_rendering_keeps_ai_separate_and_never_leaks_empty_notes() {
+        let mut with_ai = article(Some(ai()));
+        if let Some(ai) = with_ai.ai.as_mut() {
+            ai.context = vec!["Why it matters.".into(), "What to watch.".into()];
+        }
+        assert_eq!(note_tag("policy rate"), "policy rate · AI note");
+        let cards = note_cards_beside(&with_ai, 0);
+        assert_eq!(cards.len(), 1);
+        assert!(!cards[0].2.contains("Why it matters."));
+        let plain = article(None);
+        assert!(note_cards_beside(&plain, 0).is_empty());
+        assert!(terms_for_block(&plain, 0).is_empty());
+        assert!(notes_beside(&plain, 0).is_empty());
+    }
+
+    #[test]
+    fn r13_provenance_tracks_the_model_identifier_not_the_provider() {
+        let mut with_ai = article(Some(ai()));
+        if let Some(ai) = with_ai.ai.as_mut() {
+            ai.written_by.model = "ci/deepseek-v4.1-flash-1214".into();
+        }
+        let line = written_line(with_ai.ai.as_ref().unwrap());
+        assert_eq!(line, "Headline, summary and notes written by DeepSeek V4.1 Flash · 13 Nov 2026, 2:09 pm");
+        assert!(!line.contains("ci/deepseek"));
+        assert!(!line.contains("Claude") && !line.contains("Codex"));
+    }
+
+    #[test]
+    fn r13_keep_helpers_cover_reply_and_failure_edges() {
+        assert_eq!(keep_after_failure(false), KeepOutcome { kept: false, from_reply: false });
+        assert_eq!(keep_after_failure(true), KeepOutcome { kept: true, from_reply: false });
+        let state = sill_client::doc::ArticleState { new: false, seen: true, read: true, kept: true, kept_at: None, hidden: false };
+        assert_eq!(keep_from_reply(&state), KeepOutcome { kept: true, from_reply: true });
+        let state = sill_client::doc::ArticleState { kept: false, ..state };
+        assert_eq!(keep_from_reply(&state), KeepOutcome { kept: false, from_reply: true });
+    }
+
+    #[test]
+    fn r13_partial_boundaries_keep_source_text_separate_from_ai() {
+        let mut partial = article(Some(ai()));
+        partial.access = Access::Partial;
+        partial.body.push(Block::Omitted { what: OmittedBlock::Table });
+        let end = text_end(partial.access, &partial.source.name).unwrap();
+        assert_eq!(end.title, "The retrieved text ends here");
+        assert!(end.body.contains("Nothing below this line is from Daily."));
+        assert_eq!(omitted_block_text(OmittedBlock::Table), "A table is not shown.");
+        assert!(!end.body.contains("Summary."));
+        let mut none = article(None);
+        none.access = Access::None;
+        let end = text_end(none.access, &none.source.name).unwrap();
+        assert!(end.body.contains("could not retrieve") && end.body.contains("Daily"));
     }
 
     #[test]

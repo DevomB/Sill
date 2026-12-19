@@ -1020,8 +1020,8 @@ impl Inner {
                     label.set_margin_bottom(24);
                     label.upcast()
                 }
-                Block::Math { notation: _, source, display: _ } => {
-                    let label = gtk::Label::new(Some(source));
+                Block::Math { notation, source, display: _ } => {
+                    let label = gtk::Label::new(Some(model::math_block_text(*notation, source)));
                     label.add_css_class("rd-code");
                     label.set_xalign(0.0);
                     label.set_wrap(true);
@@ -1092,16 +1092,11 @@ impl Inner {
             attach_row(&grid, row, &main, side.as_ref());
             if let Some(side) = side {
                 if notes_active {
-                    for key in model::notes_beside(&article, index) {
-                        if let Some(ai) = article.ai.as_ref() {
-                            if let Some(note) = ai.notes.iter().find(|n| n.key.as_str() == key) {
-                                let active = self.active_term.borrow().as_deref() == Some(key.as_str());
-                                let card = self.make_note_card(note, active);
-                                let card_box = card;
-                                self.cards.borrow_mut().insert(key.clone(), card_box.clone());
-                                side.append(&card_box);
-                            }
-                        }
+                    for (key, term, text) in model::note_cards_beside(&article, index) {
+                        let active = self.active_term.borrow().as_deref() == Some(key);
+                        let card = self.make_note_card(term, text, active);
+                        self.cards.borrow_mut().insert(key.to_owned(), card.clone());
+                        side.append(&card);
                     }
                 }
             }
@@ -1309,7 +1304,7 @@ impl Inner {
     fn show_note_popover(&self, widget: &Prose, key: &str, article: &Article) {
         let Some(ai) = article.ai.as_ref() else { return };
         let Some(note) = ai.notes.iter().find(|n| n.key.as_str() == key) else { return };
-        let card = self.make_note_card(note, true);
+        let card = self.make_note_card(note.term.as_str(), note.text.as_str(), true);
         let popover = gtk::Popover::new();
         popover.add_css_class("rd-root");
         popover.add_css_class("rd-popover");
@@ -1348,19 +1343,19 @@ impl Inner {
         }
     }
 
-    fn make_note_card(&self, note: &sill_client::doc::Note, active: bool) -> gtk::Box {
+    fn make_note_card(&self, term: &str, text: &str, active: bool) -> gtk::Box {
         let card = gtk::Box::new(Orientation::Vertical, 2);
         card.add_css_class("rd-note");
         if active {
             card.add_css_class("is-on");
         }
-        let tag = gtk::Label::new(Some(&model::note_tag(&note.term)));
+        let tag = gtk::Label::new(Some(&model::note_tag(term)));
         tag.add_css_class("rd-note-tag");
         tag.set_xalign(0.0);
         tag.set_wrap(true);
         tag.set_wrap_mode(gtk::pango::WrapMode::WordChar);
         card.append(&tag);
-        let body = gtk::Label::new(Some(&note.text));
+        let body = gtk::Label::new(Some(text));
         body.add_css_class("rd-note-text");
         body.set_xalign(0.0);
         body.set_wrap(true);
