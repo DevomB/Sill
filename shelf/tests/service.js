@@ -183,14 +183,19 @@ await away();
 // --- 7. The reader is told the selection and the article -------------------
 const read = button('Read');
 await click(...read);
-const reader = await waitFor(() => findWindow('Sill reader'), 'the reader window', 10000);
+const readerTitle = ROUTE === 'sill' ? 'Sill' : 'Sill reader';
+const reader = await waitFor(() => findWindow(readerTitle), 'the reader window', 10000);
 await sleep(500);
-const presented = clientLog().filter(e => e.win === 'Reader' && e.ev === 'presented').pop();
+const presented = ROUTE === 'sill'
+    ? {selection: last('reader-asked')?.selection, article: last('reader-asked')?.article,
+       opened: events('reader-opened').length > 0}
+    : clientLog().filter(e => e.win === 'Reader' && e.ev === 'presented').pop();
 observations.readerAsked = presented;
 check('the reader is opened with the selection id and the article id',
-    presented?.selection === 's_fixture0002' && /^a_fixture\d+$/.test(presented?.article ?? ''), presented);
+    presented?.selection === 's_fixture0002' && /^a_fixture\d+$/.test(presented?.article ?? '') &&
+    (ROUTE !== 'sill' || presented.opened), presented);
 reader.delete(global.get_current_time());
-await waitFor(() => !findWindow('Sill reader'), 'the reader window to close');
+await waitFor(() => !findWindow(readerTitle), 'the reader window to close');
 
 // --- 8. The service stops and comes back -----------------------------------
 const drawn = () => (ROUTE === 'inshell' ? {
@@ -251,10 +256,10 @@ const fake = Gio.DBusExportedObject.wrapJSObject(`<node><interface name="${IFACE
     <method name="Call"><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
     <signal name="Changed"><arg type="t"/><arg type="s"/></signal></interface></node>`, {
     Call(request) {
-        const {method} = JSON.parse(request);
+        const {id, method} = JSON.parse(request);
         if (method === 'service.hello')
-            return JSON.stringify({v: 1, id: 0, ok: true, rev: 1, result: {contract: 1, service: '0.0.0-test', profile: helloProfile}});
-        return reply(method);
+            return JSON.stringify({v: 1, id, ok: true, rev: 1, result: {contract: 1, service: '0.0.0-test', profile: helloProfile}});
+        return reply(method).replace('"id":0', `"id":${JSON.stringify(id)}`);
     },
 });
 fake.export(Gio.DBus.session, PATH);
@@ -327,7 +332,7 @@ check('a field the shelf does not know is ignored and the document is drawn',
 for (const size of [3, 8]) {
     reply = () => envelope(mutate(d => {
         d.selection.rows = Array.from({length: size},
-            (_, i) => ({...d.selection.rows[i % 5], article_id: `a_size${size}row${i}`}));
+            (_, i) => ({...d.selection.rows[i % 5], position: i, article_id: `a_size${size}row${i}`}));
     }));
     shown = await next('shelf-shown', announce, `a selection of ${size} articles`);
     await sleep(300);
