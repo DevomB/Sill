@@ -170,35 +170,41 @@ impl SettingsView {
         let spacer = Label::new(None);
         spacer.set_hexpand(true);
         tab_bar.append(&spacer);
-        let close = Button::new();
-        close.set_tooltip_text(Some("Close"));
-        close.update_property(&[gtk::accessible::Property::Label("Close")]);
-        close.add_css_class("sill-icon-btn");
-        close.set_child(Some(&gtk::Image::from_icon_name("window-close-symbolic")));
-        close.set_valign(Align::Center);
-        tab_bar.append(&close);
 
-        let scroller =
-            ScrolledWindow::builder().hscrollbar_policy(PolicyType::Never).vexpand(true).hexpand(true).build();
         let body = GtkBox::new(Orientation::Vertical, 0);
         body.add_css_class("sill-st-body");
         body.set_accessible_role(gtk::AccessibleRole::TabPanel);
         body.update_property(&[gtk::accessible::Property::Label("Sill settings")]);
         body.set_halign(Align::Fill);
-        scroller.set_child(Some(&body));
 
         root_box.append(&tab_bar);
-        root_box.append(&scroller);
+        root_box.append(&body);
         root_box.set_hexpand(true);
-        root_box.set_vexpand(true);
+        root_box.add_css_class("sill-st-panel");
         let panel = adw::Clamp::builder()
             .maximum_size(720)
             .tightening_threshold(720)
             .hexpand(true)
-            .vexpand(true)
             .child(&root_box)
             .build();
-        let root: gtk::Widget = panel.upcast();
+        let frame = gtk::Box::new(Orientation::Vertical, 0);
+        frame.set_margin_top(24);
+        frame.set_margin_bottom(24);
+        frame.set_margin_start(24);
+        frame.set_margin_end(24);
+        frame.set_hexpand(true);
+        frame.set_valign(Align::Start);
+        frame.append(&panel);
+        // The design card is 720px wide and sizes to its tab. Scroll the
+        // page only when a short window cannot show the whole card.
+        let page = ScrolledWindow::builder()
+            .hscrollbar_policy(PolicyType::Never)
+            .vscrollbar_policy(PolicyType::Automatic)
+            .hexpand(true)
+            .vexpand(true)
+            .child(&frame)
+            .build();
+        let root: gtk::Widget = page.upcast();
 
         let ui = Rc::new(Ui {
             service,
@@ -294,14 +300,6 @@ impl SettingsView {
                 }
                 if let Some(ui) = weak.upgrade() {
                     ui.select_tab(tab);
-                }
-            });
-        }
-        {
-            let weak = Rc::downgrade(&ui);
-            close.connect_clicked(move |_| {
-                if let Some(ui) = weak.upgrade() {
-                    (ui.on_close)();
                 }
             });
         }

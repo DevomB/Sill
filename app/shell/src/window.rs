@@ -22,6 +22,8 @@ pub trait ReaderHost {
     /// when the request named one; opening from Library passes the visible
     /// library rows as `nav` instead.
     fn open_article(&self, selection: Option<&str>, article: &str, nav: &[String]);
+    /// Re-reads reader settings after the service reports a setting moved.
+    fn reload_settings(&self);
 }
 
 pub struct Shell {
@@ -75,9 +77,24 @@ impl Shell {
             .default_width(1040)
             .default_height(760)
             .build();
-        window.set_content(Some(&stack));
+        // One window chrome for every page. AdwApplicationWindow does not
+        // allow gtk_window_set_titlebar(), so the toolbar view carries the
+        // top bar. The pages keep their own content headers (Library title,
+        // Settings tabs, Reader toolbar), while this bar owns the only close
+        // control.
+        let titlebar = adw::HeaderBar::new();
+        titlebar.add_css_class("sill-titlebar");
+        titlebar.set_show_start_title_buttons(false);
+        titlebar.set_show_end_title_buttons(true);
+        titlebar.set_decoration_layout(Some(":close"));
+        let title = gtk::Label::new(Some("Sill"));
+        title.add_css_class("sill-titlebar-title");
+        titlebar.set_title_widget(Some(&title));
+        let chrome = adw::ToolbarView::new();
+        chrome.add_top_bar(&titlebar);
+        chrome.set_content(Some(&stack));
+        window.set_content(Some(&chrome));
         window.add_css_class("sill-window");
-
         let closed = Rc::new(Cell::new(false));
         {
             let closed = closed.clone();
@@ -124,7 +141,13 @@ impl Shell {
             },
             {
                 let theme = theme.clone();
-                move |appearance| theme.apply(appearance)
+                let reader = reader.clone();
+                move |appearance| {
+                    theme.apply(appearance);
+                    if let Some(reader) = &reader {
+                        reader.reload_settings();
+                    }
+                }
             },
         );
         stack.add_named(&settings.root, Some("settings"));
@@ -159,10 +182,12 @@ impl Shell {
     }
 
     fn show_reader_or_library(&self) {
-        if !self.show_reader() {
-            self.stack.set_visible_child_name("library");
-            *self.current.borrow_mut() = View::Library;
-        }
+        // A plain launch has no article intent. The design's suggested
+        // behavior for that undefined case is the Library on Kept, not an
+        // empty reader page.
+        self.stack.set_visible_child_name("library");
+        *self.current.borrow_mut() = View::Library;
+        self.library.focus_default(false);
     }
 
     pub fn activate(&self) {

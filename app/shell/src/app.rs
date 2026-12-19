@@ -287,6 +287,10 @@ impl ReaderHost for ReaderHostImpl {
         self.page.widget().grab_focus();
     }
 
+    fn reload_settings(&self) {
+        self.page.reload_settings();
+    }
+
     fn open_article(&self, selection: Option<&str>, article: &str, nav: &[String]) {
         let Some(article_id) = Id::parse(article) else {
             eprintln!("sill-shell: not an article id: {article}");
@@ -356,7 +360,7 @@ fn make_reader(app: &adw::Application, service: Rc<Service>) -> Rc<dyn ReaderHos
         },
     };
     let client = service.client();
-    let page = ReaderPage::new(client.clone(), callbacks);
+    let page = ReaderPage::embedded(client.clone(), callbacks);
     Rc::new(ReaderHostImpl { page, client })
 }
 

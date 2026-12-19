@@ -80,20 +80,13 @@ impl LibraryView {
         let title = Label::new(Some("Library"));
         title.add_css_class("sill-bar-title");
         top.set_center_widget(Some(&title));
-        let close = Button::new();
-        close.set_tooltip_text(Some("Close"));
-        close.update_property(&[gtk::accessible::Property::Label("Close")]);
-        close.add_css_class("sill-icon-btn");
-        close.set_child(Some(&gtk::Image::from_icon_name("window-close-symbolic")));
-        close.set_valign(Align::Center);
-        top.set_end_widget(Some(&close));
 
         let scroller =
             ScrolledWindow::builder().hscrollbar_policy(PolicyType::Never).vexpand(true).hexpand(true).build();
         let content = GtkBox::new(Orientation::Vertical, 0);
         content.set_hexpand(true);
-        content.set_margin_top(20);
-        content.set_margin_bottom(38);
+        content.set_margin_top(24);
+        content.set_margin_bottom(64);
 
         let tools = GtkBox::new(Orientation::Horizontal, 12);
         tools.add_css_class("sill-lib-tools");
@@ -148,8 +141,8 @@ impl LibraryView {
         let clamp = adw::Clamp::builder()
             .maximum_size(760)
             .tightening_threshold(760)
-            .margin_start(28)
-            .margin_end(28)
+            .margin_start(32)
+            .margin_end(32)
             .hexpand(true)
             .child(&content)
             .build();
@@ -190,14 +183,6 @@ impl LibraryView {
             subscription: RefCell::new(None),
         });
 
-        {
-            let weak = Rc::downgrade(&ui);
-            close.connect_clicked(move |_| {
-                if let Some(ui) = weak.upgrade() {
-                    (ui.on_close)();
-                }
-            });
-        }
         {
             let weak = Rc::downgrade(&ui);
             search.connect_changed(move |entry| {

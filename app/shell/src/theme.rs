@@ -22,6 +22,7 @@ pub struct Palette {
     pub note_soft: &'static str,
     pub signal: &'static str,
     pub on_signal: &'static str,
+    pub shadow_window: &'static str,
 }
 
 pub const INK: Palette = Palette {
@@ -37,6 +38,7 @@ pub const INK: Palette = Palette {
     note_soft: "#16302c",
     signal: "#ff9466",
     on_signal: "#1a0d06",
+    shadow_window: "0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px #2f343d",
 };
 
 pub const PAPER: Palette = Palette {
@@ -52,6 +54,7 @@ pub const PAPER: Palette = Palette {
     note_soft: "#dcefe9",
     signal: "#b8431a",
     on_signal: "#ffffff",
+    shadow_window: "0 24px 64px rgba(40, 30, 10, 0.28), 0 0 0 1px #dcd4c4",
 };
 
 /// The palette currently drawn, for markup that cannot take a CSS class.
@@ -130,6 +133,36 @@ window.sill-window {{
   color: {text};
   font-family: "IBM Plex Sans", "Adwaita Sans", system-ui, sans-serif;
   font-size: 14px;
+}}
+headerbar.sill-titlebar, .sill-titlebar {{
+  background-color: {plate};
+  background-image: none;
+  border-bottom: 1px solid {line};
+  min-height: 34px;
+  padding: 0 8px;
+  box-shadow: none;
+}}
+.sill-titlebar-title {{
+  font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: {text_muted};
+}}
+.sill-titlebar windowcontrols button, headerbar.sill-titlebar windowcontrols button {{
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  margin: 0 2px;
+  border-radius: 8px;
+  background: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  color: {text_muted};
+}}
+.sill-titlebar windowcontrols button:hover, headerbar.sill-titlebar windowcontrols button:hover {{
+  background-color: {raised};
+  color: {text};
 }}
 .sill-bar {{
   background-color: {plate};
@@ -384,9 +417,15 @@ switch:focus-visible {{
 }}
 
 /* Settings */
+.sill-st-panel {{
+ background-color: {ground};
+ border-radius: 12px;
+ box-shadow: {shadow_window};
+}}
 .sill-st-tabs {{
   background-color: {plate};
   border-bottom: 1px solid {line};
+  border-radius: 12px 12px 0 0;
   padding: 8px;
 }}
 .sill-tab {{
@@ -513,6 +552,7 @@ progressbar.sill-meter progress {{
         text_muted = p.text_muted,
         note = p.note,
         signal = p.signal,
+        shadow_window = p.shadow_window,
     )
 }
 
