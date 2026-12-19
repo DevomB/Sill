@@ -49,3 +49,7 @@ Phase plan and briefs: `plan/phase-5-gnome-shelf.md`, `report/phase-5/briefs.md`
 - A20 live evidence has one successful `beam-contributor` request and one `glyph-cluster` HTTP 400 error; pending user decision on a single re-run. No key material may appear in logs or commits.
 - Focus check observation: closing a reader opened from the shelf returns focus to the previous ordinary window (`Aside`), not to the shelf; no focus stealing or notification observed.
 - Phase-5 code is complete; awaiting user phase-5 acceptance.
+
+## Phase 5 acceptance
+
+On 2026-12-19 at 15:50 the user saw the live shelf in the real GNOME session and accepted phase 5: "I like it I see it. Very nice. Maybe choose some better colors but very nice. The design is good." The demonstration used the real phase-5 shelf process and service with data from `/home/kryptik/.local/share/sill-dev-a`, pinned by the already-loaded phase-1 spike extension `sill-dev-b-window`; the dev-b profile bus names `Service.DevB` / `Shelf.DevB` ran on the dev-a data dir. `Show` / `Looked` were sent manually, and no live model calls were made. The colour feedback is carried into phase 6.
