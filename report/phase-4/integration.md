@@ -49,3 +49,11 @@ Commits reviewed: `b99c977` (standalone CLI parsing), `f8f740e` (keyboard action
 - Root cause: in `app/reader/src/main.rs` `connect_activate`, `glib::spawn_future_local` awaits `bus::connect(...).await` before building/showing the `ApplicationWindow`. With `NON_UNIQUE`, the activate signal returns while no window exists, the GApplication use count drops to zero and it unregisters; the delayed window creation is then rejected and the process exits. A minimal Adw application that creates the window synchronously during activate works; scheduling window creation via idle reproduces the same critical.
 - Fix belongs to reader: call `app.hold()` before spawning the async task and `app.release()` after the window is presented (and on connect failure), or construct/present the window synchronously during activate and load data asynchronously.
 - Display verification still blocked on reader; one additional Adwaita warning noted: `AdwBreakpointBin ... does not have a minimum size`.
+
+## Reader display verification at `1af0087` (2026-12-19 10:22)
+
+- `1af0087`: `app/reader/src/main.rs` adds `let hold = app.hold();` in `connect_activate` and drops it after `window.present()` or on connect failure; `app/reader/src/view.rs` adds `root.set_size_request(360, 400);` to `BreakpointBin`.
+- `cd app && cargo build -p sill-reader && cargo test -p sill-reader`: 25 unit + 4 integration tests pass.
+- Isolated private bus + headless mutter (same harness as above, fixture `a_fixture0000`): reader stayed alive past 3 seconds; no `Gtk-CRITICAL`/`Adwaita-WARNING` (no "can not open files", no startup signal critical, no BreakpointBin warning).
+- Wayland protocol showed the reader toplevel: `xdg_surface#69` -> `xdg_toplevel#70`, `set_title("Sill")`, `set_app_id("org.sill.Reader.Dev")`, `xdg_dialog_v1#72`, configure `1200x860`, `set_window_geometry(25, 25, 1200, 860)`, `set_min_size(360, 400)`, 3 surface commits. Process then killed manually.
+- **Reader display verification passes.** Remaining phase-4 items are shell/settings/library work and the final integration gate.
