@@ -22,12 +22,12 @@ when the user's conditions for live checks are met.
 
 | Worker | Commits | Notes |
 | --- | --- | --- |
-| `source` | `0d181f0`, `6362aa8`, `0737323`, `7198b73`, `b549c2c` | r13 source/article retrieval pipeline; update.request wiring; daemon worker thread via GLib pump; coverage alternatives for partial articles; explainer index fetch/parse and cross-feed same-story dedup. Local fixtures only; 28 source tests initially. |
-| `model` | `90a47d4`, `0d3533e` | Cheaper Inference adapter (`service/sill/inference.py`, 18 tests); r13 model fields and call-ledger migration. |
+| `source` | `0d181f0`, `6362aa8`, `0737323`, `7198b73`, `b549c2c`, `5e0a267`, `4a744d3` | r13 source/article retrieval pipeline; update.request wiring; daemon worker thread via GLib pump; coverage alternatives for partial articles; explainer index fetch/parse and cross-feed same-story dedup; robots check on explainer index; cross-pass story dedup, refreshed coverage, block-page and attempt fixes. Local fixtures only. |
+| `model` | `90a47d4`, `0d3533e` | Cheaper Inference adapter (`service/sill/inference.py`, 18 tests); r13 model fields and call-ledger migration; why-lines/deeper work uncommitted. |
 | `reader` | `7e6d870`, `5c9418d` | Phase-3 reader view, model, prose renderer, standalone window; r13 math, notes and boundary tests. |
-| `shelf` | `a4c684a` | Shelf window and pinned extension (`app/shelf/**`, `extension/`, `shelf/**`). |
-| `shell` | pending | `app/shell/**` is still work-in-progress/untracked; see defects. |
-| `prime` | `1584774`, `2119064`, `186b1bb`, `f833184`, `78d88ea`, `ebc171a`, `63cea9b` | Contract r13, phase record, workspace members and lockfile, integration checks and gate records. |
+| `shelf` | `a4c684a` | Shelf window and pinned extension (`app/shelf/**`, `extension/`, `shelf/**`); further ui/extension changes pending. |
+| `shell` | `458576f`, `862c4c1` | Application shell with settings, library and local search; window sizing to reader/settings designs. |
+| `prime` | `1584774`, `2119064`, `186b1bb`, `f833184`, `78d88ea`, `ebc171a`, `63cea9b`, `73242bb` | Contract r13, phase record, workspace members and lockfile, integration checks and gate records, this report. |
 
 Integration checkpoints:
 
@@ -36,7 +36,16 @@ Integration checkpoints:
 - `ebc171a` — recorded `test_bus.LiveUpdate` timeout at HEAD `78d88ea`.
 - `63cea9b` — recorded green checks after source fix `0737323`/`7198b73`.
 
-## HEAD check at `7198b73` (recorded `63cea9b`)
+## Final HEAD gate at `862c4c1` (2026-12-19 01:35)
+
+- Service suite (`service/tests`, unittest discover): **Ran 421 tests in 10.112s — OK** (421 pass, 0 fail).
+- Contract check: **11 vector files pass (158 cases) + 4 small-method bounds — exit 0**.
+- Workspace `cargo check --manifest-path app/Cargo.toml`: **exit 0**, no warnings emitted at this HEAD.
+- Commits covered: `73242bb` through `862c4c1` (source `5e0a267`, `4a744d3`; shell `458576f`, `862c4c1`; shelf `a4c684a`).
+- Working tree still has uncommitted worker changes: `app/shelf/src/{ipc,ui}.rs`, `extension/extension.js`, `shelf/{dev/prelude.js,tests/run.sh}` (shelf ui/extension work), `service/sill/{inference,pipeline,selections}.py`, `service/tests/test_inference.py`, and untracked `service/sill/ranker.py` (model why-lines/deeper work). These are not in the gate snapshot.
+- Shell/shelf dead-code warnings from earlier HEADs did not appear in this cargo check run.
+
+## Earlier HEAD check at `7198b73` (recorded `63cea9b`)
 
 - Service suite: `cd service/tests && PYTHONPATH=.. python3 -m unittest discover -p "test_*.py" -q`
   — `Ran 412 tests in 9.629s, OK` (412 passed, 0 failed).
@@ -68,13 +77,15 @@ Integration checkpoints:
    should compare `const`/`enum` by type as well as value if an untyped schema
    relies on them. Model owner to confirm final validation path.
 5. **Shelf extension warning/unused fields.** `SHELF_INTERFACE`, `meta_line`,
-   `summary_box`, `footer_actions` unused; dead-code warnings only.
+   `summary_box`, `footer_actions` were unused at `7198b73`; no warnings at `862c4c1`.
+6. **Uncommitted worker work.** Shelf ui/extension and model why-lines/deeper
+   remain uncommitted at `862c4c1`; rerun the gate after they land.
 
 ## Gate status (deterministic / static evidence)
 
 | Gate item | Status | Evidence |
 | --- | --- | --- |
-| Deterministic fixtures for malformed sources/output | Partly verified | `service/tests/test_sources.py`, contract vectors; full suite 412 OK at `7198b73` |
+| Deterministic fixtures for malformed sources/output | Partly verified | `service/tests/test_sources.py`, contract vectors; full suite 421 OK at `862c4c1` |
 | Expired login, missing CLI, fallback triggers, both unavailable, limits, timeouts, offline | Partly verified | `service/tests` suite green; live provider failure paths not exercised without credentials |
 | Verified default sources | Pending live proof | `service/sill/source_registry.py`, `feeds.py`, `ingest.py` implemented; live source check not run |
 | Never store block pages; honest full/partial/unavailable | Implemented/tested | contract `article.json`/`pipeline.json`, source tests; `block` rejection in `service/sill/` |
@@ -93,15 +104,14 @@ are ready; do not run them against the Cheaper Inference endpoint before that.
 
 ## Remaining items
 
-1. Rerun full service suite at final HEAD (currently `b549c2c`, after latest source
-   commit).
+1. Rerun full gate after shelf ui/extension and model why-lines/deeper commits land
+   (currently uncommitted at `862c4c1`).
 2. `model` owner: confirm no `provider` field leaks into contract-facing objects
    and validation type-checks `const`/`enum` (defect 4).
-3. `shell` owner: commit `app/shell/**` and resolve dead-code warnings; confirm
-   shell tests.
+3. `shell` owner: committed `458576f` and `862c4c1`; confirm shell tests pass.
 4. `source` owner: live/offline source checks clearly separated as deterministic
    fixtures; verify default source registry.
-5. `shelf` owner: resolve unused-field warnings; provide extension/load steps for
+5. `shelf` owner: commit pending ui/extension changes; provide extension/load steps for
    the user's go-ahead.
 6. Live gate items: verified default sources, per-provider live proof, bare shelf
    on user's desktop, sample read — all require user go-ahead and/or credentials.
