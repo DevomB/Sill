@@ -6,6 +6,17 @@ fn reader() -> Command {
 }
 
 #[test]
+fn a_documented_launch_does_not_hand_positional_arguments_to_gio() {
+    let output = reader()
+        .args(["a_fixture0000", "dev-a"])
+        .env("GDK_BACKEND", "headless")
+        .output()
+        .expect("the reader binary runs");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains("can not open files"), "{stderr}");
+}
+
+#[test]
 fn the_standalone_binary_reports_documented_usage() {
     let output = reader().output().expect("the reader binary runs");
     assert_eq!(output.status.code(), Some(2));

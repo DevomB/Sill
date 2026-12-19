@@ -56,5 +56,5 @@ fn main() -> glib::ExitCode {
             page.open(Open::single(id, false));
         });
     });
-    app.run()
+    app.run_with_args(&["sill-reader"])
 }
