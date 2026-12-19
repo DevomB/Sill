@@ -105,6 +105,7 @@ pub struct ReaderPage {
 impl ReaderPage {
     pub fn new(client: Rc<Client<bus::Session>>, callbacks: Callbacks) -> Self {
         let root = adw::BreakpointBin::new();
+        root.set_size_request(360, 400);
         root.set_hexpand(true);
         root.set_vexpand(true);
         root.set_focusable(true);

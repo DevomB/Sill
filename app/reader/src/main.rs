@@ -25,12 +25,14 @@ fn main() -> glib::ExitCode {
         let id = parsed.article.clone();
         let profile = parsed.profile.clone();
         let app = app.clone();
+        let hold = app.hold();
         glib::spawn_future_local(async move {
             let client = match bus::connect(bus::Caller::Application, &profile).await {
                 Ok(client) => Rc::new(client),
                 Err(failure) => {
                     eprintln!("could not connect to the service: code={:?} message={}", failure.code, failure.message);
                     app.quit();
+                    drop(hold);
                     return;
                 }
             };
@@ -53,6 +55,7 @@ fn main() -> glib::ExitCode {
             let page = ReaderPage::new(client, callbacks);
             window.set_content(Some(page.widget()));
             window.present();
+            drop(hold);
             page.open(Open::single(id, false));
         });
     });
