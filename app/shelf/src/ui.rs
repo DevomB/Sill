@@ -54,7 +54,6 @@ struct RowWidgets {
     root: gtk::Box,
     head: gtk::Button,
     dot: gtk::Box,
-    meta_line: gtk::Box,
     meta_label: gtk::Label,
     tags_box: gtk::Box,
     headline: gtk::Label,
@@ -132,7 +131,6 @@ impl RowWidgets {
             root,
             head,
             dot,
-            meta_line,
             meta_label,
             tags_box,
             headline,
@@ -156,14 +154,12 @@ pub struct Ui {
     header_meta: gtk::Label,
     header_dot: gtk::Box,
     rows_box: gtk::Box,
-    summary_box: gtk::Box,
     first_box: gtk::Box,
     first_lead: gtk::Label,
     first_interests: gtk::Label,
     first_login: gtk::Switch,
     scroller: gtk::ScrolledWindow,
     footer_status: gtk::Label,
-    footer_actions: gtk::Box,
     state_action_button: gtk::Button,
     different_button: gtk::Button,
     show_it_button: gtk::Button,
@@ -186,6 +182,7 @@ pub struct Ui {
     held: Option<doc::Id>,
     pending_inflight: bool,
     attempted_pending: Option<String>,
+    initial_pending_check: bool,
     refresh_inflight: bool,
     first_login_state: bool,
     state_action: StateAction,
@@ -221,6 +218,10 @@ pub fn build(app: &gtk::Application, profile: String) -> Rc<RefCell<Ui>> {
     let plate = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .width_request(380)
+        // Keep the pinned shelf tall enough to cover its lower rows even before
+        // a selection is drawn; a short empty plate cannot be used as the
+        // layered surface the route tests place windows over.
+        .height_request(420)
         .css_classes(["sill-plate"])
         .build();
     let root = gtk::Box::builder()
@@ -269,22 +270,9 @@ pub fn build(app: &gtk::Application, profile: String) -> Rc<RefCell<Ui>> {
         .css_classes(["sill-meta"])
         .valign(gtk::Align::Center)
         .build();
-    let library_button = gtk::Button::builder()
-        .label("Library")
-        .css_classes(["sill-link"])
-        .valign(gtk::Align::Center)
-        .build();
-    let settings_button = gtk::Button::builder()
-        .label("⚙")
-        .css_classes(["sill-link"])
-        .valign(gtk::Align::Center)
-        .tooltip_text("Settings")
-        .build();
     header.append(&wordmark);
     header.append(&header_dot);
     header.append(&header_meta);
-    header.append(&library_button);
-    header.append(&settings_button);
     plate.append(&header);
 
     let rows_box = gtk::Box::builder()
@@ -317,17 +305,11 @@ pub fn build(app: &gtk::Application, profile: String) -> Rc<RefCell<Ui>> {
         .wrap_mode(gtk::pango::WrapMode::WordChar)
         .css_classes(["sill-why"])
         .build();
-    let change_interests = gtk::Button::builder()
-        .label("Change interests")
-        .css_classes(["sill-link"])
-        .halign(gtk::Align::Start)
-        .build();
     let interests_row = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
         .spacing(8)
         .build();
     interests_row.append(&first_interests);
-    interests_row.append(&change_interests);
     let login_row = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
         .spacing(8)
@@ -345,11 +327,6 @@ pub fn build(app: &gtk::Application, profile: String) -> Rc<RefCell<Ui>> {
     first_box.append(&interests_row);
     first_box.append(&login_row);
     plate.append(&first_box);
-
-    let summary_box = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .build();
-    plate.append(&summary_box);
 
     let footer_status = gtk::Label::builder()
         .xalign(0.0)
@@ -407,14 +384,12 @@ pub fn build(app: &gtk::Application, profile: String) -> Rc<RefCell<Ui>> {
         header_meta,
         header_dot,
         rows_box,
-        summary_box,
         first_box,
         first_lead,
         first_interests,
         first_login: first_login.clone(),
         scroller,
         footer_status,
-        footer_actions,
         state_action_button: state_action_button.clone(),
         different_button: different_button.clone(),
         show_it_button: show_it_button.clone(),
@@ -437,16 +412,16 @@ pub fn build(app: &gtk::Application, profile: String) -> Rc<RefCell<Ui>> {
         held: None,
         pending_inflight: false,
         attempted_pending: None,
+        initial_pending_check: true,
         refresh_inflight: false,
         first_login_state: false,
         state_action: StateAction::None,
     }));
 
-    wire_header(&ui, &library_button, &settings_button);
     wire_footer(&ui);
     wire_rows(&ui);
     wire_window(&ui);
-    wire_first_launch(&ui, &change_interests);
+    wire_first_launch(&ui);
     window.present();
     let app_quit = app.clone();
     let weak = Rc::downgrade(&ui);
@@ -461,19 +436,6 @@ pub fn build(app: &gtk::Application, profile: String) -> Rc<RefCell<Ui>> {
         }
     });
     ui
-}
-
-fn wire_header(ui: &Rc<RefCell<Ui>>, library: &gtk::Button, settings: &gtk::Button) {
-    let library_clone = Rc::clone(ui);
-    library.connect_clicked(move |_| {
-        log::event("library-asked", json!({}));
-        let _ = library_clone; // The full Library window is a later slice.
-    });
-    let settings_clone = Rc::clone(ui);
-    settings.connect_clicked(move |_| {
-        log::event("settings-asked", json!({"screen": "advanced"}));
-        let _ = settings_clone;
-    });
 }
 
 fn wire_footer(ui: &Rc<RefCell<Ui>>) {
@@ -493,12 +455,7 @@ fn wire_footer(ui: &Rc<RefCell<Ui>>) {
     ui.borrow().show_it_button.connect_clicked(move |_| show_pending(&rc));
 }
 
-fn wire_first_launch(ui: &Rc<RefCell<Ui>>, change: &gtk::Button) {
-    let rc = Rc::clone(ui);
-    change.connect_clicked(move |_| {
-        log::event("settings-asked", json!({"screen": "interests"}));
-        let _ = &rc;
-    });
+fn wire_first_launch(ui: &Rc<RefCell<Ui>>) {
     let rc = Rc::clone(ui);
     ui.borrow().first_login.connect_active_notify(move |switch| {
         let Ok(ui) = rc.try_borrow() else { return };
@@ -625,20 +582,8 @@ fn wire_window(ui: &Rc<RefCell<Ui>>) {
                     with_focused_row(&rc, |_, index| keep_row(&rc, index));
                     glib::Propagation::Stop
                 }
-                Some('x') => {
-                    with_focused_row(&rc, |_, index| hide_row(&rc, index));
-                    glib::Propagation::Stop
-                }
                 Some('r') => {
                     refresh(&rc);
-                    glib::Propagation::Stop
-                }
-                Some('l') => {
-                    log::event("library-asked", json!({}));
-                    glib::Propagation::Stop
-                }
-                Some('/') => {
-                    log::event("search-asked", json!({}));
                     glib::Propagation::Stop
                 }
                 Some('+') | Some('=') => {
@@ -710,24 +655,90 @@ fn move_row_focus(ui: &Rc<RefCell<Ui>>, step: i32) {
 }
 
 fn on_read(ui: &Rc<RefCell<Ui>>, index: usize) {
-    let article = {
+    on_read_with_token(ui, index, true);
+}
+
+fn on_read_with_token(ui: &Rc<RefCell<Ui>>, index: usize, with_token: bool) {
+    let (selection, article, token) = {
         let Ok(ui) = ui.try_borrow() else { return };
-        let Some(row) = ui
+        let Some(selection) = ui
             .shelf
             .as_ref()
             .and_then(|shelf| shelf.selection.as_ref())
-            .and_then(|selection| selection.rows.get(index))
+            .and_then(|selection| selection.rows.get(index).map(|row| (selection, row)))
         else {
             return;
         };
-        row.article_id.clone()
+        let token = if with_token {
+            let display = gtk::prelude::WidgetExt::display(&ui.window);
+            let context = display.app_launch_context();
+            context.startup_notify_id(None::<&gio::AppInfo>, &[])
+        } else {
+            None
+        };
+        (
+            selection.0.id.clone(),
+            selection.1.article_id.clone(),
+            token,
+        )
     };
     log::event(
         "row-clicked",
         json!({"row": index, "article": article.as_str()}),
     );
-    // The reader window is a later slice; this records the shelf handoff.
-    log::event("reader-asked", json!({"article": article.as_str()}));
+    log::event(
+        "reader-asked",
+        json!({"selection": selection.as_str(), "article": article.as_str()}),
+    );
+    let rc = Rc::clone(ui);
+    glib::spawn_future_local(async move {
+        let app_id = "invalid.sill.Sill.DevB";
+        let destination = app_id;
+        let object_path = format!("/{}", app_id.replace('.', "/"));
+        let platform_dict = glib::VariantDict::new(None);
+        if let Some(token) = token.as_deref() {
+            platform_dict.insert("activation-token", token);
+        }
+        let platform_data: glib::Variant = platform_dict.end();
+        let args = glib::Variant::from((selection.as_str(), article.as_str()));
+        let params = glib::Variant::tuple_from_iter([
+            glib::Variant::from("open-article"),
+            args,
+            platform_data,
+        ]);
+        let connection = gio::bus_get_future(gio::BusType::Session).await;
+        match connection {
+            Ok(connection) => {
+                match connection
+                    .call_future(
+                        Some(destination),
+                        object_path.as_str(),
+                        "org.freedesktop.Application",
+                        "ActivateAction",
+                        Some(&params),
+                        None,
+                        gio::DBusCallFlags::NONE,
+                        -1,
+                    )
+                    .await
+                {
+                    Ok(_) => log::event(
+                        "reader-opened",
+                        json!({"selection": selection.as_str(), "article": article.as_str()}),
+                    ),
+                    Err(error) => log::event(
+                        "reader-ask-failed",
+                        json!({"selection": selection.as_str(), "article": article.as_str(), "error": error.to_string()}),
+                    ),
+                }
+            }
+            Err(error) => log::event(
+                "reader-ask-failed",
+                json!({"selection": selection.as_str(), "article": article.as_str(), "error": error.to_string()}),
+            ),
+        }
+    });
+    let _ = &rc;
 }
 
 fn on_toggle(ui: &Rc<RefCell<Ui>>, index: usize) {
@@ -783,36 +794,6 @@ fn keep_row(ui: &Rc<RefCell<Ui>>, index: usize) {
     });
 }
 
-fn hide_row(ui: &Rc<RefCell<Ui>>, index: usize) {
-    let (client, article) = {
-        let Ok(ui) = ui.try_borrow() else { return };
-        let Some(client) = ui.client.clone() else { return };
-        let Some(row) = ui
-            .shelf
-            .as_ref()
-            .and_then(|shelf| shelf.selection.as_ref())
-            .and_then(|selection| selection.rows.get(index))
-        else {
-            return;
-        };
-        (client, row.article_id.clone())
-    };
-    log::event("hide-asked", json!({"article": article.as_str()}));
-    let rc = Rc::clone(ui);
-    glib::spawn_future_local(async move {
-        match client.hide(&article, true).await {
-            Ok(reply) => {
-                log::event(
-                    "hide-result",
-                    json!({"article": article.as_str(), "rev": reply.rev}),
-                );
-                load(&rc);
-            }
-            Err(failure) => log_failure("hide-result", &failure),
-        }
-    });
-}
-
 fn refresh(ui: &Rc<RefCell<Ui>>) {
     let client = {
         let Ok(mut ui) = ui.try_borrow_mut() else { return };
@@ -835,11 +816,23 @@ fn refresh(ui: &Rc<RefCell<Ui>>) {
         match client.different().await {
             Ok(reply) => {
                 log::event("different-result", json!({"rev": reply.rev}));
-                {
+                let (held, commits) = {
                     let mut ui = rc.borrow_mut();
                     ui.refresh_inflight = false;
-                    ui.shelf = Some(reply.result);
-                }
+                    ui.shelf = Some(reply.result.clone());
+                    pending_plan(&ui, &reply.result)
+                };
+                log::event(
+                    "shelf-shown",
+                    shown_event(
+                        "shelf.different",
+                        reply.rev,
+                        &reply.result,
+                        held,
+                        commits,
+                        0,
+                    ),
+                );
                 render(&rc);
                 after_load(&rc);
             }
@@ -942,6 +935,21 @@ fn commit_pending(ui: &Rc<RefCell<Ui>>, client: ShelfClient, selection: doc::Id,
                         "pending": reply.result.pending.as_ref().map(|p| p.selection_id.as_str().to_owned()),
                     }),
                 );
+                let (held, commits) = {
+                    let state = rc.borrow();
+                    pending_plan(&state, &reply.result)
+                };
+                log::event(
+                    "shelf-shown",
+                    shown_event(
+                        "shelf.commit",
+                        reply.rev,
+                        &reply.result,
+                        held,
+                        commits,
+                        0,
+                    ),
+                );
                 render(&rc);
                 after_load(&rc);
             }
@@ -951,10 +959,28 @@ fn commit_pending(ui: &Rc<RefCell<Ui>>, client: ShelfClient, selection: doc::Id,
             }
             Err(failure) => {
                 log_failure("pending-commit-result", &failure);
+                log_failure("shelf-commit-failed", &failure);
                 render(&rc);
             }
         }
     });
+}
+
+fn pending_plan(state: &Ui, shelf: &Shelf) -> (bool, bool) {
+    let Some(pending) = shelf.pending.as_ref() else {
+        return (false, false);
+    };
+    let id = pending.selection_id.as_str();
+    let in_use = state.pointer_inside || state.open.is_some() || state.extension_focused;
+    let held_already = state.attempted_pending.as_deref() == Some(id);
+    let commits = !in_use
+        && !held_already
+        && !state.pending_inflight
+        && state.initial_pending_check;
+    // A pending selection is held while the shelf is in use, or once the
+    // shelf has already held it; it is never committed merely because the
+    // pointer leaves. "Show it" is the explicit commit.
+    (shelf.pending.is_some() && !commits, commits)
 }
 
 fn after_load(ui: &Rc<RefCell<Ui>>) {
@@ -974,14 +1000,16 @@ fn after_load(ui: &Rc<RefCell<Ui>>) {
         let Some(client) = state.client.clone() else { return };
         if state.in_use() || state.pending_inflight {
             state.held = Some(pending);
+            state.initial_pending_check = false;
             return;
         }
-        if state.attempted_pending.as_deref() == Some(id.as_str()) {
+        if state.attempted_pending.as_deref() == Some(id.as_str()) || !state.initial_pending_check {
             state.held = Some(pending);
             return;
         }
         state.held = Some(pending.clone());
         state.attempted_pending = Some(id);
+        state.initial_pending_check = false;
         (client, pending)
     };
     commit_pending(ui, client, pending, false);
@@ -1012,9 +1040,11 @@ fn load(ui: &Rc<RefCell<Ui>>) {
         state.load_epoch += 1;
         (client, state.load_epoch)
     };
+    let started = std::time::Instant::now();
     let rc = Rc::clone(ui);
     glib::spawn_future_local(async move {
         let result = client.shelf().await;
+        let elapsed_ms = started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
         {
             let Ok(state) = rc.try_borrow() else { return };
             if state.load_epoch != epoch {
@@ -1027,25 +1057,37 @@ fn load(ui: &Rc<RefCell<Ui>>) {
                     "shelf-loaded",
                     json!({
                         "rev": reply.rev,
-                        "state": format!("{:?}", reply.result.status.state),
+                        "state": state_code(&reply.result.status.state),
                         "selection": reply.result.selection.as_ref().map(|s| s.id.as_str().to_owned()),
                         "pending": reply.result.pending.as_ref().map(|p| p.selection_id.as_str().to_owned()),
                     }),
                 );
-                {
+                let (held, commits) = {
                     let mut state = rc.borrow_mut();
                     state.connected = true;
-                    state.shelf = Some(reply.result);
-                }
+                    state.shelf = Some(reply.result.clone());
+                    pending_plan(&state, &reply.result)
+                };
+                log::event(
+                    "shelf-shown",
+                    shown_event(
+                        "shelf.get",
+                        reply.rev,
+                        &reply.result,
+                        held,
+                        commits,
+                        elapsed_ms,
+                    ),
+                );
                 render(&rc);
                 after_load(&rc);
-                mark_seen(&rc, "selection");
             }
             Err(failure) => {
                 log_failure("shelf-load-failed", &failure);
-                {
-                    let mut state = rc.borrow_mut();
-                    state.connected = false;
+                if failure.code == Code::Transport {
+                    if let Ok(mut state) = rc.try_borrow_mut() {
+                        state.connected = false;
+                    }
                 }
                 render(&rc);
             }
@@ -1190,15 +1232,22 @@ pub fn connect_service(ui: &Rc<RefCell<Ui>>) {
         let rc_command = Rc::clone(&rc);
         let command_handler: Rc<dyn Fn(ipc::Command)> = Rc::new(move |command| match command {
             ipc::Command::Show => {
-                let Ok(mut state) = rc_command.try_borrow_mut() else { return };
-                if !state.shown {
-                    state.shown = true;
-                    state.plate.set_visible(true);
-                    state.window.set_default_size(380, -1);
-                    state.window.set_opacity(1.0);
-                    state.window.queue_resize();
+                let mut presented = false;
+                {
+                    let Ok(mut state) = rc_command.try_borrow_mut() else { return };
+                    if !state.shown {
+                        state.shown = true;
+                        state.plate.set_visible(true);
+                        state.window.set_default_size(380, -1);
+                        state.window.set_opacity(1.0);
+                        state.window.queue_resize();
+                        presented = true;
+                    }
+                }
+                if presented {
                     log::event("presented", json!({}));
                 }
+                schedule_layout(&rc_command);
             }
             ipc::Command::Looked => {
                 if let Ok(mut state) = rc_command.try_borrow_mut() {
@@ -1260,11 +1309,14 @@ pub fn connect_service(ui: &Rc<RefCell<Ui>>) {
 fn on_service_event(ui: &Rc<RefCell<Ui>>, event: Event) {
     match event {
         Event::Up => {
-            log::event("service-up", json!({}));
+            log::event("service-available", json!({}));
+            if let Ok(mut state) = ui.try_borrow_mut() {
+                state.connected = true;
+            }
             load(ui);
         }
         Event::Down => {
-            log::event("service-down", json!({}));
+            log::event("service-unavailable", json!({}));
             if let Ok(mut state) = ui.try_borrow_mut() {
                 state.connected = false;
             }
@@ -1439,6 +1491,30 @@ fn render(ui: &Rc<RefCell<Ui>>) {
             state.different_button.set_visible(false);
             state.show_it_button.set_visible(false);
             state.footer_hint.set_text("");
+            log::event(
+                "drawn",
+                json!({
+                    "connected": state.connected,
+                    "state": null,
+                    "selection": null,
+                    "pending": null,
+                    "rows": 0,
+                    "rowsVisible": 0,
+                    "first": null,
+                    "written": 0,
+                    "kept": 0,
+                    "newMarkers": 0,
+                    "aiSummaries": 0,
+                    "open": null,
+                    "firstLaunch": false,
+                    "showIt": false,
+                    "differentEnabled": false,
+                    "footer": state.footer_status.text().to_string(),
+                    "header": state.header_meta.text().to_string(),
+                    "action": null,
+                }),
+            );
+            schedule_layout(ui);
             return;
         }
     };
@@ -1532,7 +1608,9 @@ fn render(ui: &Rc<RefCell<Ui>>) {
     }
 
     let (status_text, action) = footer_line(&shelf.status.state, &shelf);
-    let status_text = if shelf.status.state == State::Preparing {
+    let status_text = if !state.connected {
+        "Sill is not running. The last selection is still shown.".to_owned()
+    } else if shelf.status.state == State::Preparing {
         if let Some(preparing) = shelf.status.preparing.as_ref() {
             format!(
                 "Preparing {} of {}.\n{} summaries are still being prepared. All {} articles open now.",
@@ -1597,6 +1675,126 @@ fn render(ui: &Rc<RefCell<Ui>>) {
         state.footer_hint.set_text("");
         state.different_button.set_tooltip_text(Some(&hint));
     }
+    let new_markers = if first_launch {
+        0
+    } else {
+        rows.iter()
+            .take(visible_count)
+            .filter(|row| row.state.new)
+            .count()
+    };
+    let ai_summaries = if first_launch || shelf.status.summaries != doc::Summaries::On {
+        0
+    } else {
+        rows.iter()
+            .take(visible_count)
+            .filter(|row| row.prepared == doc::Prepared::Ready && row.headline_rewritten.is_some())
+            .count()
+    };
+    log::event(
+        "drawn",
+        json!({
+            "connected": state.connected,
+            "state": state_code(&shelf.status.state),
+            "selection": shelf.selection.as_ref().map(|s| s.id.as_str().to_owned()),
+            "pending": shelf.pending.as_ref().map(|p| p.selection_id.as_str().to_owned()),
+            "rows": rows.len(),
+            "rowsVisible": visible_count,
+            "first": first_row_text(&shelf),
+            "written": written_count(&shelf),
+            "kept": kept_count(&shelf),
+            "newMarkers": new_markers,
+            "aiSummaries": ai_summaries,
+            "open": open,
+            "firstLaunch": first_launch,
+            "showIt": state.show_it_button.is_visible(),
+            "differentEnabled": shelf.different.enabled,
+            "footer": status_text,
+            "header": header_text,
+            "action": action_label,
+        }),
+    );
+    schedule_layout(ui);
+}
+
+fn widget_center(
+    widget: &gtk::Widget,
+    window: &gtk::ApplicationWindow,
+) -> Option<[f64; 2]> {
+    if !widget.is_mapped() {
+        return None;
+    }
+    let bounds = widget.compute_bounds(window)?;
+    Some([
+        bounds.x() as f64 + bounds.width() as f64 / 2.0,
+        bounds.y() as f64 + bounds.height() as f64 / 2.0,
+    ])
+}
+
+fn collect_buttons(
+    widget: &gtk::Widget,
+    window: &gtk::ApplicationWindow,
+    buttons: &mut serde_json::Map<String, serde_json::Value>,
+) {
+    if let Some(button) = widget.downcast_ref::<gtk::Button>() {
+        if let Some(label) = button.label() {
+            if let Some(center) = widget_center(widget, window) {
+                buttons.insert(label.to_string(), json!(center));
+            }
+        }
+    }
+    let mut child = widget.first_child();
+    while let Some(next) = child {
+        collect_buttons(&next, window, buttons);
+        child = next.next_sibling();
+    }
+}
+
+fn report_layout(ui: &Rc<RefCell<Ui>>) {
+    let Ok(state) = ui.try_borrow() else { return };
+    if !state.shown || !state.plate.is_mapped() {
+        return;
+    }
+    let mut buttons = serde_json::Map::new();
+    collect_buttons(state.plate.upcast_ref(), &state.window, &mut buttons);
+    let visible_count = if state.first_box.is_visible() {
+        0
+    } else {
+        visible_row_count(&state)
+    };
+    let mut rows = Vec::new();
+    for row in state.rows.iter().take(visible_count) {
+        rows.push(json!({
+            "head": widget_center(row.head.upcast_ref(), &state.window),
+            "disc": widget_center(row.disc.upcast_ref(), &state.window),
+        }));
+    }
+    let read = rows.first().and_then(|row| row.get("head")).cloned();
+    let read_no_token = read.clone();
+    let show_it = widget_center(state.show_it_button.upcast_ref(), &state.window);
+    let mut layout = json!({
+        "buttons": buttons,
+        "rows": rows,
+    });
+    if let Some(read) = read {
+        layout["read"] = read;
+    }
+    if let Some(read_no_token) = read_no_token {
+        layout["readNoToken"] = read_no_token;
+    }
+    if let Some(show_it) = show_it {
+        layout["showIt"] = json!(show_it);
+    }
+    log::event("layout", layout);
+}
+
+fn schedule_layout(ui: &Rc<RefCell<Ui>>) {
+    let weak = Rc::downgrade(ui);
+    glib::timeout_add_local_once(std::time::Duration::from_millis(80), move || {
+        if let Some(ui) = weak.upgrade() {
+            report_layout(&ui);
+        }
+    });
 }
 
 fn meta_text(row: &doc::Row) -> String {
@@ -1792,13 +1990,6 @@ fn build_summary(
     let rc = Rc::clone(ui);
     keep.connect_clicked(move |_| keep_row(&rc, index));
     actions.append(&keep);
-    let hide = gtk::Button::builder()
-        .label("Hide")
-        .css_classes(["sill-button"])
-        .build();
-    let rc = Rc::clone(ui);
-    hide.connect_clicked(move |_| hide_row(&rc, index));
-    actions.append(&hide);
     container.append(&actions);
 
     if let Some(more) = feedback_menu {
@@ -1864,11 +2055,145 @@ fn build_summary(
     let _ = ai;
 }
 
+fn state_code(state: &State) -> String {
+    serde_json::to_value(state)
+        .ok()
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_else(|| format!("{state:?}"))
+}
+
+fn failure_code(failure: &Failure) -> &'static str {
+    match failure.code {
+        Code::UnsupportedVersion => "unsupported_version",
+        Code::UnknownMethod => "unknown_method",
+        Code::InvalidParams => "invalid_params",
+        Code::NotFound => "not_found",
+        Code::Conflict => "conflict",
+        Code::NotPending => "not_pending",
+        Code::LimitReached => "limit_reached",
+        Code::Offline => "offline",
+        Code::Busy => "busy",
+        Code::TooLarge => "too_large",
+        Code::Internal => "internal",
+        Code::Transport => "transport",
+        Code::Unreadable => {
+            let message = &failure.message;
+            if message.contains("answers for profile") {
+                "wrong_profile"
+            } else if message.contains("over the bound") {
+                "too_large"
+            } else if message.contains("a response in version") {
+                "unsupported_version"
+            } else if message.contains("refused:") {
+                "bad_document"
+            } else {
+                "bad_response"
+            }
+        }
+    }
+}
+
+fn result_bytes(shelf: &Shelf) -> u64 {
+    let rows = shelf
+        .selection
+        .as_ref()
+        .map(|selection| {
+            selection
+                .rows
+                .iter()
+                .map(|row| {
+                    row.headline_original.len()
+                        + row.headline_rewritten.as_deref().map(str::len).unwrap_or(0)
+                        + row.summary.as_deref().map(str::len).unwrap_or(0)
+                        + row.why.text.len()
+                        + row.source.name.len()
+                        + row.topic.len()
+                })
+                .sum::<usize>()
+        })
+        .unwrap_or(0);
+    rows as u64 + 1
+}
+
+fn displayed_headline(row: &doc::Row, summaries: doc::Summaries) -> String {
+    let ai = row.prepared == doc::Prepared::Ready
+        && row.headline_rewritten.is_some()
+        && summaries == doc::Summaries::On;
+    if ai {
+        row.headline_rewritten
+            .clone()
+            .unwrap_or_else(|| row.headline_original.clone())
+    } else {
+        row.headline_original.clone()
+    }
+}
+
+fn first_row_text(shelf: &Shelf) -> Option<String> {
+    shelf
+        .selection
+        .as_ref()
+        .and_then(|selection| selection.rows.first())
+        .map(|row| displayed_headline(row, shelf.status.summaries))
+}
+
+fn written_count(shelf: &Shelf) -> usize {
+    let summaries = shelf.status.summaries;
+    shelf
+        .selection
+        .as_ref()
+        .map(|selection| {
+            selection
+                .rows
+                .iter()
+                .filter(|row| {
+                    summaries == doc::Summaries::On
+                        && row.prepared == doc::Prepared::Ready
+                        && row.headline_rewritten.is_some()
+                })
+                .count()
+        })
+        .unwrap_or(0)
+}
+
+fn kept_count(shelf: &Shelf) -> usize {
+    shelf
+        .selection
+        .as_ref()
+        .map(|selection| selection.rows.iter().filter(|row| row.state.kept).count())
+        .unwrap_or(0)
+}
+
+fn shown_event(
+    method: &str,
+    rev: u64,
+    shelf: &Shelf,
+    held: bool,
+    commits: bool,
+    ms: u64,
+) -> serde_json::Value {
+    let bytes = result_bytes(shelf);
+    json!({
+        "method": method,
+        "rev": rev,
+        "bytes": bytes,
+        "ms": ms,
+        "state": state_code(&shelf.status.state),
+        "selection": shelf.selection.as_ref().map(|s| s.id.as_str().to_owned()),
+        "pending": shelf.pending.as_ref().map(|p| p.selection_id.as_str().to_owned()),
+        "rows": shelf.selection.as_ref().map(|s| s.rows.len()).unwrap_or(0),
+        "first": first_row_text(shelf),
+        "written": written_count(shelf),
+        "kept": kept_count(shelf),
+        "held": held,
+        "commits": commits,
+    })
+}
+
 fn log_failure(event: &str, failure: &Failure) {
     log::event(
         event,
         json!({
-            "code": format!("{:?}", failure.code),
+            "code": failure_code(failure),
             "message": failure.message,
         }),
     );

@@ -12,17 +12,31 @@ SUITES=("$@")
 
 TESTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SHELF="$(dirname "${TESTS}")"
+ROOT="$(dirname "${SHELF}")"
 DEV="${SHELF}/dev"
 OUT="${SHELF}/out"
 case "${ROUTE}" in
     inshell) EXTENSION="${SHELF}/route-inshell/sill-dev-b-inshell@sill.invalid" ;;
-    window)  EXTENSION="${SHELF}/route-window/sill-dev-b-window@sill.invalid" ;;
+    window) EXTENSION="${SHELF}/route-window/sill-dev-b-window@sill.invalid" ;;
+    sill) EXTENSION="${ROOT}/extension" ;;
     *) echo "unknown route: ${ROUTE}" >&2; exit 2 ;;
 esac
 mkdir -p "${OUT}"
 
 "${DEV}/nested.sh" stop >/dev/null 2>&1 || true
 STARTED="$(date +%s)"
+if [ "${ROUTE}" = sill ]; then
+    STAGE="${OUT}/extensions/sill-shelf@sill.invalid"
+    rm -rf "${STAGE}"
+    mkdir -p "${STAGE}"
+    cp -R "${EXTENSION}/." "${STAGE}/"
+    EXTENSION="${STAGE}"
+    export SILL_SHELF_BIN="${ROOT}/app/target/debug/sill-shelf"
+    if [ ! -x "${SILL_SHELF_BIN}" ]; then
+        echo "missing ${SILL_SHELF_BIN}; build app/shelf first" >&2
+        exit 2
+    fi
+fi
 "${DEV}/nested.sh" start "${EXTENSION}" >/dev/null
 trap '"${DEV}/nested.sh" stop >/dev/null' EXIT
 eval "$("${DEV}/nested.sh" env)"
@@ -41,6 +55,13 @@ export SILL_CLIENT_STDERR="${OUT}/${ROUTE}-clients.stderr"
 : > "${SILL_CLIENT_STDERR}"
 "${DEV}/start-windows.sh"
 export SILL_TESTWIN_LOG="${XDG_RUNTIME_DIR}/testwin.log" GTK_A11Y=none
+if [ "${ROUTE}" = sill ]; then
+    for _ in $(seq 1 80); do
+        grep -q '"ev":"presented"' "${SILL_TESTWIN_LOG}" && break
+        sleep 0.1
+    done
+    sleep 0.7
+fi
 if [ "${ROUTE}" = window ]; then
     setsid gjs -m "${SHELF}/route-window/client/shelf-window.js" >/dev/null 2>>"${SILL_CLIENT_STDERR}" &
     for _ in $(seq 1 50); do

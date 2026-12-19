@@ -41,6 +41,8 @@ export default class SillShelfExtension extends Extension {
         this._shown = false;
         this._disabled = false;
         this._waiting = new Set();
+        this._restartLater = 0;
+        this._restartAttempts = 0;
 
         this._nameWatch = this._bus.signal_subscribe(
             DBUS, DBUS_IFACE, 'NameOwnerChanged', DBUS_PATH, this._busName,
@@ -54,6 +56,8 @@ export default class SillShelfExtension extends Extension {
                 if (!newOwner) {
                     this._ownerPid = null;
                     this._record('name-lost');
+                    if (!this._window)
+                        this._scheduleRestart();
                     return;
                 }
                 this._record('name-acquired');
@@ -85,6 +89,10 @@ export default class SillShelfExtension extends Extension {
             global.compositor.get_laters().remove(this._focusLater);
             this._focusLater = 0;
         }
+        if (this._restartLater) {
+            GLib.source_remove(this._restartLater);
+            this._restartLater = 0;
+        }
         global.display.disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
         if (this._nameWatch) {
@@ -94,10 +102,16 @@ export default class SillShelfExtension extends Extension {
         for (const window of this._waiting)
             window.disconnectObject(this);
         this._waiting.clear();
-        // Ask the shelf process to quit; do not convert its window back into
-        // an ordinary one. Its own process exit removes the window.
-        if (this._ownerPid || this._window)
-            this._callHandshake('Quit');
+        // Hand the window back as an ordinary window; the shelf process is
+        // owned by the user session and is not stopped when the extension is.
+        if (this._window) {
+            try {
+                this._window.unstick();
+                this._window.set_type(Meta.WindowType.NORMAL);
+            } catch (_error) {
+                // The window may already be unmanaged.
+            }
+        }
         this._detachWindow();
         this._window = null;
         this._ownerPid = null;
@@ -175,8 +189,7 @@ export default class SillShelfExtension extends Extension {
         const appId = window.get_gtk_application_id();
         const wmClass = window.get_wm_class();
         return appId === SHELF_BUS_BASE || appId === this._busName ||
-            wmClass === SHELF_BUS_BASE || wmClass === this._busName ||
-            (wmClass === null && window.get_pid() === this._ownerPid);
+            wmClass === SHELF_BUS_BASE || wmClass === this._busName;
     }
 
     _scanWindows() {
@@ -210,6 +223,14 @@ export default class SillShelfExtension extends Extension {
 
     _adopt(window) {
         this._window = window;
+        this._intent = false;
+        this._hadFocus = false;
+        this._shown = false;
+        this._restartAttempts = 0;
+        if (this._restartLater) {
+            GLib.source_remove(this._restartLater);
+            this._restartLater = 0;
+        }
         window.set_type(Meta.WindowType.DESKTOP);
         window.stick();
         window.connectObject(
@@ -218,6 +239,9 @@ export default class SillShelfExtension extends Extension {
                 this._detachWindow();
                 this._window = null;
                 this._shown = false;
+                this._intent = false;
+                this._hadFocus = false;
+                this._scheduleRestart();
             },
             'size-changed', () => this._reposition(), this);
         this._reposition();
@@ -233,6 +257,24 @@ export default class SillShelfExtension extends Extension {
             return;
         this._window.disconnectObject(this);
         this._window = null;
+    }
+
+    _scheduleRestart() {
+        if (this._disabled || this._restartLater || this._window)
+            return;
+        if (this._restartAttempts >= 5) {
+            this._record('restart-gave-up');
+            return;
+        }
+        this._restartLater = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+            this._restartLater = 0;
+            if (this._disabled || this._window)
+                return GLib.SOURCE_REMOVE;
+            this._restartAttempts++;
+            this._record('restart-asked', {attempt: this._restartAttempts});
+            this._startShelf();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _showShelf() {

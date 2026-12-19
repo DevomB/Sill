@@ -11,7 +11,6 @@ use gtk::gio;
 use gtk::gio::glib;
 
 pub const SHELF_APP_ID: &str = "invalid.sill.Sill.Shelf";
-pub const SHELF_INTERFACE: &str = "invalid.sill.Sill.Shelf1";
 pub const SHELF_PATH: &str = "/invalid/sill/Sill/Shelf";
 
 pub const SHELF_XML: &str = r#"
