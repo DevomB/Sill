@@ -32,15 +32,15 @@ Phase plan and briefs: `plan/phase-5-gnome-shelf.md`, `report/phase-5/briefs.md`
 - Recorded results only (no source text, prompt or key was logged): `beam-contributor`: outcome `ok`, latency 1.347 s, input_bytes 420, reported_model `beam-contributor`, http_status 200, detail ""; `glyph-cluster`: outcome `error`, latency 0.908 s, input_bytes 417, reported_model "", http_status 400, detail "the endpoint answered HTTP 400"; total 2.255 s.
 - The 2-call phase-5 sample budget is spent. Source was told no further live calls; guard commit `d2868de` makes dry key-check the default, requires explicit `--live`, and resolves `--key-path` before `Inference` construction. Any glyph-cluster re-run requires explicit user go-ahead after checking the model identifier/endpoint behavior; no further live calls made.
 
-## Gate at clean HEAD `e4afac6`
+## Gate at clean HEAD `8390669`
 
-- Worker slices: model `0d5d1ae` (chain switch, validated writer, availability/fallback/ledger, dbus updater; slice `9a79b67`), source `4602670` + guard `d2868de`, reader `1ccd693ff0`, shell `83d3ef3` + `2d3c0b8` + `e4afac6`, shelf `2e4d2a2`.
+- Worker slices: model `0d5d1ae` (chain switch, validated writer, availability/fallback/ledger, dbus updater; slice `9a79b67`), source `4602670` + guard `d2868de`, reader `1ccd693ff0`, shell `83d3ef3` + `2d3c0b8` + `e4afac6` + harness/test fixes `1332d54`, `8390669`, shelf `2e4d2a2`.
 - `cargo test --workspace -q` (in `app`): 93 tests pass (client 38 unit + 13 joint; reader 26 unit + 4 CLI; shell 12).
-- `PYTHONPATH=service python3 -m unittest discover -s service/tests -p 'test_*.py' -q`: 463 tests OK (10.128s).
+- `PYTHONPATH=service python3 -m unittest discover -s service/tests -p 'test_*.py' -q`: 463 tests OK (10.083s).
 - `python3 contract/check.py`: 11 vector files (158 cases) plus four largest small-method bounds, exit 0.
-- Nested GNOME product suites at `e4afac6`: layering 40/40, lifecycle 18/18, memory 1/1 (shared fresh session, no JS errors); focus 14/14 (isolated fresh session, no JS errors, 18.93s); service 44/44 (isolated fresh session, no JS errors, 30.36s).
-- Memory evidence (`shelf/out/sill-memory.json`): product shelf process PSS median 12745 kB (range 12662–12825 kB, n=8); extra gnome-shell PSS median 251 kB (below the 3 MB reading noise). Measured compliance with tiers (idle 250 MB/aim 150 MB, reader/library/settings 400 MB, peak 500 MB); practical shelf process is under half the phase-1 pinned-window warm figure.
-- Gate note: invoking all five suites in one nested session after lifecycle leaves state that breaks focus/service (`layoutManager` undefined / shelf selection timeout); each suite passes in a clean fresh session. Gate evidence above uses clean fresh invocations.
+- Nested GNOME product suites at `8390669` (`./shelf/tests/run.sh sill layering lifecycle memory focus service`, RC=0, 125.11s): layering 40/40, lifecycle 18/18, memory 1/1, focus 14/14, service 44/44; no JavaScript errors.
+- Harness/test fixes at HEAD: `1332d54` runs each requested suite in its own nested session (lifecycle teardown no longer leaks into focus/service); `8390669` excludes GNOME Shell's lazily-built overview `dash-label` actors from the lifecycle actor count after instrumentation confirmed the +4 late actors were two hidden `St.Label` `dash-label` actors and their text children, not extension/shelf state. No shelf window/process survived any of the 30 cycles, background group held only wallpapers, and the shortcut was removed.
+- Memory evidence (`shelf/out/sill-memory.json`): product shelf process PSS median 12777 kB (range 12707–12842 kB, n=8); extra gnome-shell PSS median 220 kB (below the 3 MB reading noise). Measured compliance with tiers (idle 250 MB/aim 150 MB, reader/library/settings 400 MB, peak 500 MB); practical shelf process is under half the phase-1 pinned-window warm figure.
 - Live model evidence: `beam-contributor` ok (1.347 s, 420 input bytes, reported `beam-contributor`); `glyph-cluster` HTTP 400 (0.908 s, 417 input bytes). No further live calls made; source guard verified.
 
 ## Open concerns
@@ -48,5 +48,4 @@ Phase plan and briefs: `plan/phase-5-gnome-shelf.md`, `report/phase-5/briefs.md`
 - Live shell code in the user's GNOME session requires the user's go-ahead; all integration checks use isolated/nested GNOME sessions only.
 - A20 live evidence has one successful `beam-contributor` request and one `glyph-cluster` HTTP 400 error; pending user decision on a single re-run. No key material may appear in logs or commits.
 - Focus check observation: closing a reader opened from the shelf returns focus to the previous ordinary window (`Aside`), not to the shelf; no focus stealing or notification observed.
-- `run.sh` multi-suite ordering after `lifecycle` is fragile; run suites in separate fresh sessions for gate evidence.
 - Phase-5 code is complete; awaiting user phase-5 acceptance.
