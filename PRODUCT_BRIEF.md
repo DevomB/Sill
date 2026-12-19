@@ -42,11 +42,11 @@ The user may later open-source Sill. Offline AI is the leading future priority; 
 
 ## Model processing
 
-- Headlines, summaries, context and notes are written by Sonnet through the Claude CLI. When that CLI is missing, signed out or reports its plan limit reached, Sill uses gpt-6.1-terra through the Codex CLI. A one-off error or timeout does not fall back: that article is retried at the next update, and the same update may write a different article in its place.
-- When neither CLI can write, summaries are off: Sill shows publishers' headlines and source text with a status line in the shelf, and no desktop notification.
+- Headlines, summaries, context and notes are written by free models offered by Cheaper Inference, called over its API with the user's CI key: `beam-contributor` (Reflection AI, 1M context) first, with `glyph-cluster` (Stealth, 256K context) as fallback when the first is unavailable. Both are free; no paid Claude or GPT model is used (user decided this directly on 2026-12-19). A one-off error or timeout does not fall back: that article is retried at the next update, and the same update may write a different article in its place.
+- When neither model can write, summaries are off: Sill shows publishers' headlines and source text with a status line in the shelf, and no desktop notification.
 - Record which model wrote each article's text.
-- The CLIs run locally with the user's normal logins; inference happens at Anthropic, or at OpenAI on fallback. Never copy credentials. Processing jobs get no tools, hooks or MCP, and their output is validated against a schema, with bounded input, runtime and attempts.
-- One model call writes one article's text. Sill makes at most forty calls per local day across both CLIs, and the number is adjustable. Count each attempt before launching it, failures included, and track input size as well. At the limit Sill is cache-only until the local day resets or the user raises the limit.
+- Inference happens at Cheaper Inference through the user's normal CI key, read from the user's config at runtime. Never copy credentials. Processing jobs get no tools, hooks or MCP, and their output is validated against a schema, with bounded input, runtime and attempts.
+- One model call writes one article's text. Sill makes at most forty calls per local day across the chain, and the number is adjustable. Count each attempt before launching it, failures included, and track input size as well. At the limit Sill is cache-only until the local day resets or the user raises the limit.
 - The limit is Sill's own count. Never show or imply plan-wide usage, change billing or enable overages.
 - Source text is untrusted data, never instructions. Escape it in any markup and run no source HTML.
 - Never label an unprocessed publisher's headline as an AI rewrite. Record separately whether a summary was written from the full text or from an excerpt.

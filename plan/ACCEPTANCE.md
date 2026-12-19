@@ -23,8 +23,8 @@ What must be shown before Sill is called done. The requirements themselves are i
 | A17 | At most two context points, correct term notes that assume no mathematics beyond the brief's level, narrow-window popovers, Notes off | 3/4 | Input/output and UI checks, and the user's reading of live samples |
 | A18 | At most two Go deeper links, each to a real available article | 3/4 | Referential-integrity and rendering tests |
 | A19 | The designed settings tabs and controls with the brief's defaults; changes persist and take effect | 2/3/4 | Atomic validation and real behavior tests |
-| A20 | The brief's model chain and fallback triggers; summaries off when neither CLI can write; validated output from bounded tool-free jobs; the writing model and the summary's basis recorded, the model shown once and never in an AI well; credentials never copied | 3/4 | Fake-CLI tests for both adapters and each trigger, plus one bounded live request per provider once signed in |
-| A21 | Durable local-day call count across both CLIs, failures counted, limit enforced | 3 | Transactional, concurrency and reset tests |
+| A20 | The brief's model chain and fallback triggers; summaries off when neither model can write; validated output from bounded tool-free jobs; the writing model and the summary's basis recorded, the model shown once and never in an AI well; credentials never copied | 3/4 | Fake-API tests for both models and each trigger, plus one bounded live request per model with the CI key |
+| A21 | Durable local-day call count across the chain, failures counted, limit enforced | 3 | Transactional, concurrency and reset tests |
 | A22 | No plan-wide usage claims and no billing changes | 3/4 | UI and CLI-invocation review |
 | A23 | Real default sources of the allowed types only; research and opinion, and a company's own posts, labelled; no design sample stories; every request says honestly what Sill is | 3/7 | Source smoke tests, a check of the requests Sill sends, and distribution inspection |
 | A24 | Private service interface, safe URLs, source size and time bounds, path isolation | 2/3/6 | Negative security and contract tests |
