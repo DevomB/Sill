@@ -114,10 +114,11 @@ class InferenceTests(unittest.TestCase):
     # --- chain and key handling -------------------------------------------------
 
     def test_chain_and_fallback_triggers(self):
-        roles = {role: model for provider, model, role in inference.MODELS}
+        roles = dict(inference.MODELS)
         self.assertEqual(roles["primary"], "ci/deepseek-v4.1-flash-1214")
         self.assertEqual(roles["fallback"], "ci/gemini-3.8-flash")
-        self.assertTrue(all(provider == "cheaper" for provider, _, _ in inference.MODELS))
+        self.assertEqual(set(roles), {"primary", "fallback"})
+        self.assertFalse(hasattr(inference.Result("ok"), "provider"))
         self.assertEqual(inference.FALLBACK_TRIGGERS, {"missing", "signed_out", "plan_limit"})
         for outcome in (inference.ERROR, inference.TIMEOUT, inference.INVALID):
             self.assertNotIn(outcome, inference.FALLBACK_TRIGGERS)
@@ -321,6 +322,19 @@ class InferenceTests(unittest.TestCase):
         self.assertIn("$.b", errors)
         self.assertIn("$.c", errors)
         self.assertFalse(any("abcd" in error for error in errors))
+
+    def test_validate_const_and_enum_compare_type_and_value(self):
+        schema = {
+            "type": "object",
+            "properties": {
+                "one": {"const": 1},
+                "choice": {"enum": ["yes", 2]},
+                "flag": {"const": True},
+            },
+        }
+        self.assertEqual(inference.validate({"one": 1, "choice": "yes", "flag": True}, schema), [])
+        errors = inference.validate({"one": True, "choice": False, "flag": 1}, schema)
+        self.assertEqual(errors, ["$.one", "$.choice", "$.flag"])
 
     def test_ping_is_one_small_completion(self):
         server = self._serve(_ok_reply('{"ok":true}'))

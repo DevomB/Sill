@@ -26,8 +26,8 @@ PROVIDER = "cheaper"
 # The model chain for phase 3: a cheap capable primary, then a distinct family as
 # fallback when the primary is unavailable, signed out, or at its plan limit.
 MODELS = (
-    (PROVIDER, "ci/deepseek-v4.1-flash-1214", "primary"),
-    (PROVIDER, "ci/gemini-3.8-flash", "fallback"),
+    ("primary", "ci/deepseek-v4.1-flash-1214"),
+    ("fallback", "ci/gemini-3.8-flash"),
 )
 
 # Outcomes. Only MISSING, SIGNED_OUT and PLAN_LIMIT move work to the next model.
@@ -60,7 +60,6 @@ class Result:
     """One model attempt. `detail` never carries source text or credentials."""
 
     outcome: str
-    provider: str = PROVIDER
     model: str = ""
     data: object = None
     detail: str = ""
@@ -115,6 +114,14 @@ def _endpoint(base_url: str, suffix: str) -> tuple[str, str, int | None, str]:
     path = parts.path.rstrip("/") + suffix
     return parts.scheme, parts.hostname, parts.port, path
 
+
+def _same_value(value: object, expected: object) -> bool:
+    """JSON Schema equality: boolean is not a number and numbers compare by value."""
+    if type(value) is bool or type(expected) is bool:
+        return type(value) is type(expected) and value == expected
+    if type(value) in (int, float) and type(expected) in (int, float):
+        return value == expected
+    return type(value) is type(expected) and value == expected
 
 def _is_type(value: object, name: str) -> bool:
     if name == "object":
@@ -176,9 +183,9 @@ def _check(value: object, schema: object, path: str, root: object, errors: list[
         if not any(_is_type(value, item) for item in kinds):
             errors.append(path)
             return
-    if "const" in schema and value != schema["const"]:
+    if "const" in schema and not _same_value(value, schema["const"]):
         errors.append(path)
-    if "enum" in schema and value not in schema["enum"]:
+    if "enum" in schema and not any(_same_value(value, option) for option in schema["enum"]):
         errors.append(path)
     if isinstance(value, dict):
         properties = schema.get("properties") if isinstance(schema.get("properties"), dict) else {}
@@ -298,9 +305,6 @@ class Inference:
     def __repr__(self) -> str:
         return f"Inference(base_url={self.base_url!r}, key_state={self.key_state!r})"
 
-    @property
-    def provider(self) -> str:
-        return PROVIDER
 
     @property
     def key_state(self) -> str:

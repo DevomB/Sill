@@ -26,7 +26,7 @@ import queue
 import threading
 from dataclasses import dataclass, field
 
-from . import ingest, ledger, settings as settings_module
+from . import ingest, ledger, ranker, selections, settings as settings_module
 from .errors import ContractError
 from .http import Fetcher, HttpResponse
 
@@ -49,11 +49,7 @@ class OfflineProbe:
         self._offline = value
 
 class Ranker:
-    """Boundary the model side implements: given new article ids and settings, pick a selection.
-
-    `select` runs inside a store transaction on the service thread and returns the selection
-    document or None. `needs_model_calls` says whether calling it spends today's call limit.
-    """
+    """Boundary the model side implements: pick a selection without spending a model call."""
 
     needs_model_calls = False
 

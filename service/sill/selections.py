@@ -105,6 +105,17 @@ def create(store, selection_id: str, origin: str, created_at: str, rows: list[di
           int(row["new"])) for row in rows])
 
 
+def keep_pending(store, selection_id: str) -> None:
+    """Offer a written selection as the waiting one without swapping the shelf."""
+    if find(store, selection_id) is None:
+        return
+    prior = pending(store)
+    if prior is not None and prior != selection_id:
+        drop(store, prior)
+    store.keep("pending", selection_id)
+    # A pending selection never carries new markers until the shelf commits it.
+    store.db.execute("update selection_item set new = 0 where selection_id = ?", (selection_id,))
+
 def show(store, selection_id: str, committed_at: str, on_shelf: bool = True) -> None:
     """Give a selection its place in the order of those shown and, unless it is a past one, the shelf."""
     ordinal = store.note("shown_count", 0) + 1
@@ -185,10 +196,13 @@ def different(store, now: str) -> None:
     before = shown(store)
     if before is None:
         raise ContractError("conflict", "No selection is shown yet.")
+    from . import ranker, settings
+    current = settings.read(store)
+    size = ranker.selection_size(store, now, current["updates"]["articles"], refresh=True)
     unread = store.db.execute(
         "select * " + _UNREAD
         + " order by (kind = 'primer'), (published_at is null), published_at desc, id limit :most",
-        {"shown": before, "pending": pending(store), "most": REFRESH_SIZE}).fetchall()
+        {"shown": before, "pending": pending(store), "most": size}).fetchall()
     if not unread:
         raise ContractError("conflict", "No saved unread article remains.")
     look(store, find(store, before), clear=True, now=now)
