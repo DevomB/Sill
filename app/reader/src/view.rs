@@ -1,0 +1,1670 @@
+//! The reader page: an embeddable GTK/libadwaita widget plus the state and
+//! asynchronous I/O behind it. Every service call runs on the GLib main
+//! context as a future; nothing blocks the UI thread.
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::rc::{Rc, Weak};
+
+use adw::prelude::*;
+use gtk::gdk;
+use gtk::gio;
+use gtk::glib;
+use gtk::{Align, Orientation};
+
+use sill_client::doc::{Alternative, Appearance, Article, Block, Change, Deeper, Id, Settings};
+use sill_client::envelope::Code;
+use sill_client::{bus, Client};
+
+use crate::model::{self, Headline};
+use crate::prose::{self, Palette, Prose, TermMark};
+
+/// What the host asks the reader to open. `nav` is the current selection (or
+/// library list) the previous and next buttons walk; `index` is where
+/// `article` sits in it. An empty or mismatched list falls back to the single
+/// article.
+#[derive(Clone, Debug)]
+pub struct Open {
+    pub article: Id,
+    pub nav: Vec<Id>,
+    pub index: usize,
+    pub from_library: bool,
+}
+
+impl Open {
+    pub fn single(article: Id, from_library: bool) -> Self {
+        Self { nav: vec![article.clone()], article, index: 0, from_library }
+    }
+}
+
+/// What the host wants done when the reader asks to leave. The defaults do
+/// nothing, which suits an embedded view without a library or search.
+#[derive(Clone)]
+pub struct Callbacks {
+    pub on_close: Rc<dyn Fn()>,
+    pub on_library: Rc<dyn Fn()>,
+    pub on_search: Rc<dyn Fn()>,
+}
+
+impl Default for Callbacks {
+    fn default() -> Self {
+        Self {
+            on_close: Rc::new(|| {}),
+            on_library: Rc::new(|| {}),
+            on_search: Rc::new(|| {}),
+        }
+    }
+}
+
+#[derive(Clone)]
+struct Nav {
+    ids: Vec<Id>,
+    index: usize,
+}
+
+#[derive(Clone, Copy)]
+struct Prefs {
+    appearance: Appearance,
+    text_scale: f64,
+    notes_shown: bool,
+}
+
+impl Default for Prefs {
+    fn default() -> Self {
+        Self { appearance: Appearance::System, text_scale: 1.0, notes_shown: true }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Theme {
+    Ink,
+    Paper,
+}
+
+impl Theme {
+    fn class(self) -> &'static str {
+        match self {
+            Theme::Ink => "sill-ink",
+            Theme::Paper => "sill-paper",
+        }
+    }
+}
+
+fn palette(theme: Theme) -> Palette {
+    match theme {
+        Theme::Ink => Palette { note: (127.0 / 255.0, 214.0 / 255.0, 194.0 / 255.0), note_soft: (22.0 / 255.0, 48.0 / 255.0, 44.0 / 255.0) },
+        Theme::Paper => Palette { note: (11.0 / 255.0, 98.0 / 255.0, 83.0 / 255.0), note_soft: (220.0 / 255.0, 239.0 / 255.0, 233.0 / 255.0) },
+    }
+}
+
+/// The public handle to the reader view.
+#[derive(Clone)]
+pub struct ReaderPage {
+    inner: Rc<Inner>,
+}
+
+impl ReaderPage {
+    pub fn new(client: Rc<Client<bus::Session>>, callbacks: Callbacks) -> Self {
+        let root = adw::BreakpointBin::new();
+        root.set_hexpand(true);
+        root.set_vexpand(true);
+        root.set_focusable(true);
+        root.add_css_class("rd-root");
+
+        let header = adw::HeaderBar::new();
+        header.add_css_class("rd-bar");
+
+        let back_btn = gtk::Button::new();
+        let back_box = gtk::Box::new(Orientation::Horizontal, 4);
+        back_box.append(&gtk::Image::from_icon_name("go-previous-symbolic"));
+        back_box.append(&gtk::Label::new(Some("Library")));
+        back_btn.set_child(Some(&back_box));
+        back_btn.add_css_class("rd-ghost");
+        back_btn.set_tooltip_text(Some("Back to the library"));
+        back_btn.set_visible(false);
+
+        let prev_btn = icon_button("go-previous-symbolic", "Previous article (K)");
+        let next_btn = icon_button("go-next-symbolic", "Next article (J)");
+        let title = gtk::Label::new(None);
+        title.add_css_class("rd-bar-title");
+        title.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        title.set_max_width_chars(30);
+        header.set_title_widget(Some(&title));
+
+        let notes_btn = gtk::ToggleButton::new();
+        notes_btn.set_label("Notes on");
+        notes_btn.add_css_class("rd-toggle");
+        notes_btn.set_tooltip_text(Some("Notes on or off (N)"));
+        notes_btn.set_visible(false);
+
+        let keep_btn = gtk::ToggleButton::new();
+        keep_btn.set_label("Keep");
+        keep_btn.add_css_class("rd-toggle");
+        keep_btn.add_css_class("rd-keep");
+        keep_btn.set_tooltip_text(Some("Keep or remove from Kept (B)"));
+        keep_btn.set_sensitive(false);
+
+        let appearance_btn = gtk::MenuButton::new();
+        appearance_btn.set_icon_name("preferences-desktop-appearance-symbolic");
+        appearance_btn.add_css_class("rd-icon");
+        appearance_btn.set_tooltip_text(Some("Appearance"));
+        let appearance_popover = gtk::Popover::new();
+        appearance_popover.add_css_class("rd-popover");
+        let appearance_list = gtk::Box::new(Orientation::Vertical, 2);
+        appearance_popover.set_child(Some(&appearance_list));
+        appearance_btn.set_popover(Some(&appearance_popover));
+
+        let original_btn = gtk::Button::with_label("Original");
+        original_btn.add_css_class("rd-ghost");
+        original_btn.set_tooltip_text(Some("Open the original in a browser (O)"));
+        original_btn.set_sensitive(false);
+
+        let close_btn = icon_button("window-close-symbolic", "Close reader (Esc)");
+
+        header.pack_start(&back_btn);
+        header.pack_start(&prev_btn);
+        header.pack_start(&next_btn);
+        header.pack_end(&close_btn);
+        header.pack_end(&original_btn);
+        header.pack_end(&appearance_btn);
+        header.pack_end(&keep_btn);
+        header.pack_end(&notes_btn);
+
+        let clamp = adw::Clamp::new();
+        clamp.set_maximum_size(640);
+        clamp.set_tightening_threshold(640);
+        clamp.set_margin_top(48);
+        clamp.set_margin_bottom(64);
+        clamp.set_margin_start(32);
+        clamp.set_margin_end(32);
+
+        let scroller = gtk::ScrolledWindow::new();
+        scroller.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+        scroller.set_child(Some(&clamp));
+        scroller.set_hexpand(true);
+        scroller.set_vexpand(true);
+        scroller.add_css_class("rd-scroll");
+
+        let toolbar = adw::ToolbarView::new();
+        toolbar.add_top_bar(&header);
+        toolbar.set_content(Some(&scroller));
+        root.set_child(Some(&toolbar));
+
+        let inner = Rc::new(Inner {
+            me: RefCell::new(Weak::new()),
+            client,
+            callbacks,
+            root: root.clone(),
+            clamp,
+            scroller,
+            back_btn,
+            prev_btn,
+            next_btn,
+            title,
+            notes_btn,
+            keep_btn,
+            appearance_popover,
+            appearance_list,
+            appearance_buttons: RefCell::new(Vec::new()),
+            original_btn,
+            close_btn,
+            article: RefCell::new(None),
+            prefs: RefCell::new(Prefs::default()),
+            theme: Cell::new(Theme::Ink),
+            nav: RefCell::new(Nav { ids: Vec::new(), index: 0 }),
+            generation: Cell::new(0),
+            reached: Cell::new(false),
+            narrow: Cell::new(false),
+            syncing: Cell::new(false),
+            notes_on: Cell::new(true),
+            active_term: RefCell::new(None),
+            proses: RefCell::new(Vec::new()),
+            cards: RefCell::new(HashMap::new()),
+            notes_cells: RefCell::new(Vec::new()),
+            orig_label: RefCell::new(None),
+            popover: RefCell::new(None),
+            style: RefCell::new(None),
+        });
+        *inner.me.borrow_mut() = Rc::downgrade(&inner);
+
+        inner.apply_theme();
+        inner.apply_css();
+        inner.wire();
+
+        inner.show_status(None, "No article open.");
+        inner.start_settings();
+
+        let page = Self { inner };
+        let breakpoint = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
+            adw::BreakpointConditionLengthType::MaxWidth,
+            900.0,
+            adw::LengthUnit::Px,
+        ));
+        let weak = Rc::downgrade(&page.inner);
+        breakpoint.connect_apply(move |_| {
+            if let Some(inner) = weak.upgrade() {
+                inner.set_narrow(true);
+            }
+        });
+        let weak = Rc::downgrade(&page.inner);
+        breakpoint.connect_unapply(move |_| {
+            if let Some(inner) = weak.upgrade() {
+                inner.set_narrow(false);
+            }
+        });
+        root.add_breakpoint(breakpoint);
+        page
+    }
+
+    /// The widget the host puts in its window.
+    pub fn widget(&self) -> &adw::BreakpointBin {
+        &self.inner.root
+    }
+
+    /// Show an article. `open.nav` bounds previous and next.
+    pub fn open(&self, open: Open) {
+        self.inner.open(open);
+    }
+
+    /// Ask the view to pick up the reader settings again (for example after
+    /// the settings window closes).
+    pub fn reload_settings(&self) {
+        self.inner.start_settings();
+    }
+}
+
+struct Inner {
+    me: RefCell<Weak<Inner>>,
+    client: Rc<Client<bus::Session>>,
+    callbacks: Callbacks,
+    root: adw::BreakpointBin,
+    clamp: adw::Clamp,
+    scroller: gtk::ScrolledWindow,
+    back_btn: gtk::Button,
+    prev_btn: gtk::Button,
+    next_btn: gtk::Button,
+    title: gtk::Label,
+    notes_btn: gtk::ToggleButton,
+    keep_btn: gtk::ToggleButton,
+    appearance_popover: gtk::Popover,
+    appearance_list: gtk::Box,
+    appearance_buttons: RefCell<Vec<(Appearance, gtk::Button)>>,
+    original_btn: gtk::Button,
+    close_btn: gtk::Button,
+    article: RefCell<Option<Article>>,
+    prefs: RefCell<Prefs>,
+    theme: Cell<Theme>,
+    nav: RefCell<Nav>,
+    generation: Cell<u64>,
+    reached: Cell<bool>,
+    narrow: Cell<bool>,
+    syncing: Cell<bool>,
+    notes_on: Cell<bool>,
+    active_term: RefCell<Option<String>>,
+    proses: RefCell<Vec<Prose>>,
+    cards: RefCell<HashMap<String, gtk::Box>>,
+    notes_cells: RefCell<Vec<gtk::Box>>,
+    orig_label: RefCell<Option<gtk::Label>>,
+    popover: RefCell<Option<gtk::Popover>>,
+    style: RefCell<Option<gtk::CssProvider>>,
+}
+
+impl Inner {
+    fn weak(&self) -> Weak<Inner> {
+        self.me.borrow().clone()
+    }
+
+    fn wire(self: &Rc<Self>) {
+        let w = self.weak();
+        self.back_btn.connect_clicked(move |_| {
+            if let Some(inner) = w.upgrade() {
+                (inner.callbacks.on_library)();
+            }
+        });
+        let w = self.weak();
+        self.close_btn.connect_clicked(move |_| {
+            if let Some(inner) = w.upgrade() {
+                (inner.callbacks.on_close)();
+            }
+        });
+        let w = self.weak();
+        self.prev_btn.connect_clicked(move |_| {
+            if let Some(inner) = w.upgrade() {
+                inner.step(-1);
+            }
+        });
+        let w = self.weak();
+        self.next_btn.connect_clicked(move |_| {
+            if let Some(inner) = w.upgrade() {
+                inner.step(1);
+            }
+        });
+        let w = self.weak();
+        self.notes_btn.connect_toggled(move |button| {
+            if let Some(inner) = w.upgrade() {
+                if inner.syncing.get() {
+                    return;
+                }
+                inner.set_notes_shown(button.is_active(), true);
+            }
+        });
+        let w = self.weak();
+        self.keep_btn.connect_toggled(move |button| {
+            if let Some(inner) = w.upgrade() {
+                if inner.syncing.get() {
+                    return;
+                }
+                inner.set_keep(button.is_active());
+            }
+        });
+        let w = self.weak();
+        self.original_btn.connect_clicked(move |_| {
+            if let Some(inner) = w.upgrade() {
+                inner.open_original();
+            }
+        });
+        let w = self.weak();
+        let popover = self.appearance_popover.clone();
+        self.appearance_popover.connect_closed(move |_| {
+            if let Some(inner) = w.upgrade() {
+                if inner.appearance_list.has_focus() {
+                    inner.root.grab_focus();
+                }
+            }
+        });
+        let _ = popover;
+
+        // Keyboard shortcuts on the page root so the host window's own keys stay its own.
+        let w = self.weak();
+        let keys = gtk::EventControllerKey::new();
+        keys.connect_key_pressed(move |_, keyval, _, state| {
+            let Some(inner) = w.upgrade() else { return glib::Propagation::Proceed };
+            inner.on_key(keyval, state)
+        });
+        self.root.add_controller(keys);
+
+        let w = self.weak();
+        let vadj = self.scroller.vadjustment();
+        vadj.connect_value_changed(move |adj| {
+            if let Some(inner) = w.upgrade() {
+                inner.check_end(adj.upper(), adj.value(), adj.page_size());
+            }
+        });
+
+        // Follow the system theme when appearance is System.
+        let w = self.weak();
+        adw::StyleManager::default().connect_dark_notify(move |_| {
+            if let Some(inner) = w.upgrade() {
+                if matches!(inner.prefs.borrow().appearance, Appearance::System) {
+                    inner.apply_theme();
+                }
+            }
+        });
+    }
+
+    fn start_settings(&self) {
+        let weak = self.weak();
+        let client = self.client.clone();
+        glib::spawn_future_local(async move {
+            match client.settings().await {
+                Ok(reply) => {
+                    if let Some(inner) = weak.upgrade() {
+                        inner.apply_settings(reply.result);
+                    }
+                }
+                Err(failure) => {
+                    eprintln!("reader: settings.get failed: code={:?} message={}", failure.code, failure.message);
+                }
+            }
+        });
+    }
+
+    fn apply_settings(&self, settings: Settings) {
+        let prefs = Prefs {
+            appearance: settings.reader.appearance,
+            text_scale: settings.reader.text_scale.clamp(0.8, 1.6),
+            notes_shown: settings.reader.notes_shown,
+        };
+        *self.prefs.borrow_mut() = prefs;
+        self.notes_on.set(prefs.notes_shown);
+        self.apply_theme();
+        self.apply_css();
+        self.sync_notes_button();
+        if self.article.borrow().as_ref().is_some_and(|a| a.ai.is_some()) {
+            self.render(true);
+        }
+    }
+
+    fn persist(&self, change: Change) {
+        let client = self.client.clone();
+        glib::spawn_future_local(async move {
+            if let Err(failure) = client.set(&[change]).await {
+                eprintln!("reader: settings.set failed: code={:?} message={}", failure.code, failure.message);
+            }
+        });
+    }
+
+    fn open(&self, open: Open) {
+        let mut nav = Nav { ids: open.nav, index: open.index };
+        if nav.ids.is_empty() || nav.index >= nav.ids.len() || nav.ids[nav.index] != open.article {
+            match nav.ids.iter().position(|id| *id == open.article) {
+                Some(found) => nav.index = found,
+                None => {
+                    nav.ids = vec![open.article.clone()];
+                    nav.index = 0;
+                }
+            }
+        }
+        *self.nav.borrow_mut() = nav;
+        self.back_btn.set_visible(open.from_library);
+        self.close_popover();
+        self.load(open.article);
+        self.update_nav_buttons();
+        self.root.grab_focus();
+    }
+
+    fn step(&self, delta: i32) {
+        let (ids, index) = {
+            let nav = self.nav.borrow();
+            (nav.ids.clone(), nav.index as i32 + delta)
+        };
+        if index < 0 || index as usize >= ids.len() {
+            return;
+        }
+        self.nav.borrow_mut().index = index as usize;
+        self.update_nav_buttons();
+        self.load(ids[index as usize].clone());
+    }
+
+    fn open_in_place(&self, id: Id) {
+        {
+            let mut nav = self.nav.borrow_mut();
+            let index = nav.index;
+            if let Some(slot) = nav.ids.get_mut(index) {
+                *slot = id.clone();
+            }
+        }
+        self.close_popover();
+        self.load(id);
+    }
+
+    fn update_nav_buttons(&self) {
+        let nav = self.nav.borrow();
+        self.prev_btn.set_sensitive(nav.index > 0);
+        self.next_btn.set_sensitive(nav.index + 1 < nav.ids.len());
+    }
+
+    fn load(&self, id: Id) {
+        let generation = self.generation.get() + 1;
+        self.generation.set(generation);
+        self.reached.set(false);
+        self.close_popover();
+        *self.active_term.borrow_mut() = None;
+        *self.article.borrow_mut() = None;
+        self.proses.borrow_mut().clear();
+        self.cards.borrow_mut().clear();
+        self.notes_cells.borrow_mut().clear();
+        *self.orig_label.borrow_mut() = None;
+        self.notes_btn.set_visible(false);
+        self.keep_btn.set_sensitive(false);
+        self.original_btn.set_sensitive(false);
+        self.title.set_text("");
+        self.show_status(None, "Opening…");
+
+        let weak = self.weak();
+        let client = self.client.clone();
+        let opened_client = self.client.clone();
+        let wanted = id.clone();
+        glib::spawn_future_local(async move {
+            let result = client.article(&wanted).await;
+            let Some(inner) = weak.upgrade() else { return };
+            if inner.generation.get() != generation {
+                return;
+            }
+            match result {
+                Ok(reply) => {
+                    *inner.article.borrow_mut() = Some(reply.result);
+                    inner.render(false);
+                    inner.after_loaded();
+                    let opened_id = wanted.clone();
+                    glib::spawn_future_local(async move {
+                        if let Err(failure) = opened_client.opened(&opened_id).await {
+                            eprintln!("reader: article.opened failed: code={:?} message={}", failure.code, failure.message);
+                        }
+                    });
+                }
+                Err(failure) => {
+                    eprintln!("reader: article.get failed: code={:?} message={}", failure.code, failure.message);
+                    inner.show_error(failure.code);
+                    inner.update_nav_buttons();
+                }
+            }
+        });
+    }
+
+    fn after_loaded(&self) {
+        let Some(article) = self.article.borrow().clone() else { return };
+        self.title.set_text(&article.source.name);
+        let has_ai = article.ai.is_some();
+        self.notes_btn.set_visible(has_ai);
+        self.keep_btn.set_sensitive(true);
+        self.original_btn.set_sensitive(true);
+        self.sync_keep_button(article.state.kept);
+        self.sync_notes_button();
+        self.update_nav_buttons();
+        self.root.grab_focus();
+        self.schedule_end_check();
+    }
+
+    fn show_error(&self, code: Code) {
+        let (title, body) = match code {
+            Code::NotFound => ("This article could not be opened", "It is no longer saved."),
+            Code::Transport => ("This article could not be opened", "Sill's service is not running or did not answer."),
+            Code::Offline => ("This article could not be opened", "Sill is offline and could not load it."),
+            Code::Unreadable | Code::UnsupportedVersion => {
+                ("This article could not be opened", "Sill could not read what the service sent.")
+            }
+            _ => ("This article could not be opened", "Something went wrong while reading it."),
+        };
+        self.show_status(Some(title), body);
+    }
+
+    fn show_status(&self, title: Option<&str>, body: &str) {
+        let boxv = gtk::Box::new(Orientation::Vertical, 8);
+        boxv.set_halign(Align::Center);
+        boxv.set_valign(Align::Start);
+        boxv.set_margin_top(48);
+        if let Some(title) = title {
+            let title_label = gtk::Label::new(Some(title));
+            title_label.add_css_class("rd-error-title");
+            title_label.set_wrap(true);
+            title_label.set_justify(gtk::Justification::Center);
+            boxv.append(&title_label);
+        }
+        let body_label = gtk::Label::new(Some(body));
+        body_label.add_css_class("rd-status");
+        body_label.set_wrap(true);
+        body_label.set_justify(gtk::Justification::Center);
+        body_label.set_max_width_chars(48);
+        boxv.append(&body_label);
+        self.clamp.set_child(Some(&boxv));
+        self.clamp.set_maximum_size(640);
+        self.clamp.set_tightening_threshold(640);
+    }
+
+    fn notes_active(&self) -> bool {
+        self.notes_on.get() && self.article.borrow().as_ref().is_some_and(|a| a.ai.is_some())
+    }
+
+    fn sync_keep_button(&self, kept: bool) {
+        self.syncing.set(true);
+        self.keep_btn.set_active(kept);
+        self.keep_btn.set_label(if kept { "Kept" } else { "Keep" });
+        self.syncing.set(false);
+    }
+
+    fn sync_notes_button(&self) {
+        let on = self.notes_on.get();
+        self.syncing.set(true);
+        self.notes_btn.set_active(on);
+        self.notes_btn.set_label(if on { "Notes on" } else { "Notes off" });
+        self.syncing.set(false);
+    }
+
+    fn set_notes_shown(&self, on: bool, persist: bool) {
+        let Some(article) = self.article.borrow().clone() else { return };
+        if article.ai.is_none() {
+            self.sync_notes_button();
+            return;
+        }
+        self.notes_on.set(on);
+        self.prefs.borrow_mut().notes_shown = on;
+        self.sync_notes_button();
+        self.close_popover();
+        *self.active_term.borrow_mut() = None;
+        self.render(true);
+        if persist {
+            self.persist(Change::NotesShown(on));
+        }
+    }
+
+    fn set_keep(&self, kept: bool) {
+        let Some(article) = self.article.borrow().clone() else {
+            self.keep_btn.set_sensitive(false);
+            return;
+        };
+        let generation = self.generation.get();
+        {
+            let mut slot = self.article.borrow_mut();
+            if let Some(current) = slot.as_mut() {
+                current.state.kept = kept;
+            }
+        }
+        self.sync_keep_button(kept);
+        let weak = self.weak();
+        let client = self.client.clone();
+        let id = article.id.clone();
+        glib::spawn_future_local(async move {
+            match client.keep(&id, kept).await {
+                Ok(reply) => {
+                    if let Some(inner) = weak.upgrade() {
+                        if inner.generation.get() == generation {
+                            let mut slot = inner.article.borrow_mut();
+                            if let Some(current) = slot.as_mut() {
+                                current.state = reply.result.state;
+                                let actual = current.state.kept;
+                                drop(slot);
+                                inner.sync_keep_button(actual);
+                            }
+                        }
+                    }
+                }
+                Err(failure) => {
+                    eprintln!("reader: article.set failed: code={:?} message={}", failure.code, failure.message);
+                    if let Some(inner) = weak.upgrade() {
+                        if inner.generation.get() == generation {
+                            let mut slot = inner.article.borrow_mut();
+                            if let Some(current) = slot.as_mut() {
+                                current.state.kept = !kept;
+                                let actual = current.state.kept;
+                                drop(slot);
+                                inner.sync_keep_button(actual);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    fn open_original(&self) {
+        let Some(article) = self.article.borrow().clone() else { return };
+        self.open_url(article.url.as_str());
+    }
+
+    fn open_url(&self, url: &str) {
+        if !(url.starts_with("https://") || url.starts_with("http://")) {
+            return;
+        }
+        let launcher = gtk::UriLauncher::new(url);
+        let parent = self.root.root().and_downcast::<gtk::Window>();
+        launcher.launch(parent.as_ref(), None::<&gio::Cancellable>, move |result| {
+            if let Err(error) = result {
+                eprintln!("reader: could not open link: {error}");
+            }
+        });
+    }
+
+    fn scale_by(&self, delta: f64) {
+        let current = self.prefs.borrow().text_scale;
+        let next = ((current * 10.0).round() / 10.0 + delta).clamp(0.8, 1.6);
+        if (next - current).abs() < 0.001 {
+            return;
+        }
+        self.prefs.borrow_mut().text_scale = next;
+        self.apply_css();
+        self.persist(Change::TextScale(next));
+    }
+
+    fn set_appearance(&self, appearance: Appearance) {
+        let changed = self.prefs.borrow().appearance != appearance;
+        self.prefs.borrow_mut().appearance = appearance;
+        self.apply_theme();
+        self.appearance_popover.popdown();
+        if changed {
+            self.persist(Change::Appearance(appearance));
+        }
+    }
+
+    fn rebuild_appearance_menu(&self) {
+        while let Some(child) = self.appearance_list.first_child() {
+            self.appearance_list.remove(&child);
+        }
+        self.appearance_buttons.borrow_mut().clear();
+        let current = self.prefs.borrow().appearance;
+        let choices = [
+            (Appearance::System, "Follow system"),
+            (Appearance::Ink, "Ink"),
+            (Appearance::Paper, "Paper"),
+        ];
+        for (value, label) in choices {
+            let button = gtk::Button::with_label(&format!("{} {label}", if value == current { "✓" } else { " " }));
+            button.add_css_class("rd-ghost");
+            button.set_halign(Align::Fill);
+            let weak = self.weak();
+            button.connect_clicked(move |_| {
+                if let Some(inner) = weak.upgrade() {
+                    inner.set_appearance(value);
+                }
+            });
+            self.appearance_list.append(&button);
+            self.appearance_buttons.borrow_mut().push((value, button));
+        }
+    }
+
+    fn apply_theme(&self) {
+        let system_dark = adw::StyleManager::default().is_dark();
+        let theme = match self.prefs.borrow().appearance {
+            Appearance::Ink => Theme::Ink,
+            Appearance::Paper => Theme::Paper,
+            Appearance::System => {
+                if system_dark {
+                    Theme::Ink
+                } else {
+                    Theme::Paper
+                }
+            }
+        };
+        self.theme.set(theme);
+        self.root.remove_css_class("sill-ink");
+        self.root.remove_css_class("sill-paper");
+        self.root.add_css_class(theme.class());
+        self.appearance_popover.remove_css_class("sill-ink");
+        self.appearance_popover.remove_css_class("sill-paper");
+        self.appearance_popover.add_css_class(theme.class());
+        for prose in self.proses.borrow().iter() {
+            prose.set_palette(palette(theme));
+        }
+        self.update_orig_markup();
+        self.rebuild_appearance_menu();
+    }
+
+    fn update_orig_markup(&self) {
+        let Some(label) = self.orig_label.borrow().as_ref().cloned() else { return };
+        let Some(article) = self.article.borrow().clone() else { return };
+        let (text, muted) = match self.theme.get() {
+            Theme::Ink => ("#ede8dd", "#a8a498"),
+            Theme::Paper => ("#1d1b18", "#5a554b"),
+        };
+        let original = prose::escape(&article.headline_original);
+        let markup = format!(
+            "Original headline: <span foreground=\"{text}\"><i>{original}</i></span> <span foreground=\"{muted}\">· headline rewritten by AI</span>"
+        );
+        label.set_markup(&markup);
+    }
+
+    fn apply_css(&self) {
+        let Some(display) = gdk::Display::default() else { return };
+        let scale = self.prefs.borrow().text_scale;
+        let provider = gtk::CssProvider::new();
+        provider.load_from_string(&css(scale));
+        gtk::style_context_add_provider_for_display(&display, &provider, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+        if let Some(old) = self.style.borrow_mut().replace(provider) {
+            gtk::style_context_remove_provider_for_display(&display, &old);
+        }
+    }
+
+    fn set_narrow(&self, narrow: bool) {
+        if self.narrow.get() == narrow {
+            return;
+        }
+        self.narrow.set(narrow);
+        for cell in self.notes_cells.borrow().iter() {
+            cell.set_visible(!narrow);
+        }
+        self.size_column();
+    }
+
+    fn size_column(&self) {
+        let show_margin = self.notes_active() && !self.narrow.get() && !self.notes_cells.borrow().is_empty();
+        let max = if show_margin { 928 } else { 640 };
+        self.clamp.set_maximum_size(max);
+        self.clamp.set_tightening_threshold(max);
+    }
+
+    fn render(&self, keep_scroll: bool) {
+        let Some(article) = self.article.borrow().clone() else {
+            self.show_status(None, "No article open.");
+            return;
+        };
+        let scroll = self.scroller.vadjustment().value();
+        self.close_popover();
+        self.proses.borrow_mut().clear();
+        self.cards.borrow_mut().clear();
+        self.notes_cells.borrow_mut().clear();
+        *self.orig_label.borrow_mut() = None;
+
+        let has_ai = article.ai.is_some();
+        let notes_active = has_ai && self.notes_on.get();
+        let wide_notes = notes_active;
+        let theme = self.theme.get();
+
+        let grid = gtk::Grid::new();
+        grid.set_column_homogeneous(false);
+        grid.set_row_homogeneous(false);
+        grid.set_halign(Align::Center);
+        let mut row = 0i32;
+
+        // Meta line.
+        let meta = gtk::Label::new(Some(&model::meta_line(&article)));
+        meta.add_css_class("rd-meta");
+        meta.set_xalign(0.0);
+        meta.set_wrap(true);
+        meta.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        attach_row(&grid, row, &meta, None);
+        row += 1;
+
+        // Headline and original-headline line.
+        // With notes off (or no AI text) the reader shows only the source:
+        // the publisher's headline, no rewritten title, context, notes or
+        // written-by line.
+        let Headline { text, rewritten } = if notes_active {
+            model::headline(&article)
+        } else {
+            Headline { text: article.headline_original.clone(), rewritten: false }
+        };
+        let title = gtk::Label::new(Some(&text));
+        title.set_wrap(true);
+        title.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        title.set_xalign(0.0);
+        title.set_selectable(false);
+        if rewritten {
+            title.add_css_class("rd-title");
+        } else {
+            title.add_css_class("rd-source-title");
+        }
+        let title_box = gtk::Box::new(Orientation::Vertical, 4);
+        title_box.set_margin_top(8);
+        title_box.set_margin_bottom(8);
+        title_box.append(&title);
+        if rewritten {
+            let orig = gtk::Label::new(None);
+            orig.set_use_markup(true);
+            orig.set_wrap(true);
+            orig.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+            orig.set_xalign(0.0);
+            orig.add_css_class("rd-orig");
+            let (text_color, muted) = match theme {
+                Theme::Ink => ("#ede8dd", "#a8a498"),
+                Theme::Paper => ("#1d1b18", "#5a554b"),
+            };
+            let escaped = prose::escape(&article.headline_original);
+            orig.set_markup(&format!(
+                "Original headline: <span foreground=\"{text_color}\"><i>{escaped}</i></span> <span foreground=\"{muted}\">· headline rewritten by AI</span>"
+            ));
+            *self.orig_label.borrow_mut() = Some(orig.clone());
+            title_box.append(&orig);
+        }
+        attach_row(&grid, row, &title_box, None);
+        row += 1;
+
+        // AI context well: visible only while notes are shown.
+        if notes_active {
+            if let Some(ai) = article.ai.as_ref() {
+                if !ai.context.is_empty() {
+                    let well = gtk::Box::new(Orientation::Vertical, 4);
+                    well.add_css_class("rd-ai");
+                    well.set_margin_top(16);
+                    well.set_margin_bottom(24);
+                    let tag = gtk::Label::new(Some(model::CONTEXT_TAG));
+                    tag.add_css_class("rd-ai-tag");
+                    tag.set_xalign(0.0);
+                    well.append(&tag);
+                    for point in &ai.context {
+                        let item = gtk::Label::new(Some(&format!("• {point}")));
+                        item.add_css_class("rd-ai-item");
+                        item.set_xalign(0.0);
+                        item.set_wrap(true);
+                        item.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+                        well.append(&item);
+                    }
+                    attach_row(&grid, row, &well, None);
+                    row += 1;
+                }
+            }
+        }
+
+        // Body blocks, in order, with notes beside the block they belong to.
+        for (index, block) in article.body.iter().enumerate() {
+            let side = if wide_notes {
+                let side = gtk::Box::new(Orientation::Vertical, 0);
+                side.set_orientation(Orientation::Vertical);
+                side.set_size_request(240, -1);
+                side.set_valign(Align::Start);
+                side.set_margin_start(48);
+                side.set_visible(!self.narrow.get());
+                self.notes_cells.borrow_mut().push(side.clone());
+                Some(side)
+            } else {
+                None
+            };
+
+            let main: gtk::Widget = match block {
+                Block::Paragraph(p) => {
+                    let widget = self.make_prose(&article, index, p, "rd-text", notes_active);
+                    widget.set_margin_bottom(24);
+                    widget.widget().clone().upcast()
+                }
+                Block::Quote(p) => {
+                    let widget = self.make_prose(&article, index, p, "rd-quote", notes_active);
+                    widget.set_margin_bottom(24);
+                    widget.widget().clone().upcast()
+                }
+                Block::Heading { level, text } => {
+                    let label = gtk::Label::new(Some(text));
+                    label.set_xalign(0.0);
+                    label.set_wrap(true);
+                    label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+                    label.add_css_class(if *level <= 2 { "rd-h2" } else { "rd-h3" });
+                    label.set_margin_top(12);
+                    label.set_margin_bottom(8);
+                    label.upcast()
+                }
+                Block::List { ordered, items } => {
+                    let list = gtk::Box::new(Orientation::Vertical, 4);
+                    list.set_margin_bottom(24);
+                    for (n, item) in items.iter().enumerate() {
+                        let prose = sill_client::doc::Prose { text: item.text.clone(), marks: item.marks.clone() };
+                        let prefix = if *ordered { format!("{}. ", n + 1) } else { "• ".to_owned() };
+                        let markup = format!("{}{}", prose::escape(&prefix), prose::markup_for(&prose));
+                        let label = gtk::Label::new(None);
+                        label.set_use_markup(true);
+                        label.set_markup(&markup);
+                        label.add_css_class("rd-text");
+                        label.set_xalign(0.0);
+                        label.set_wrap(true);
+                        label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+                        label.set_margin_start(16 * i32::from(item.level));
+                        list.append(&label);
+                    }
+                    list.upcast()
+                }
+                Block::Table { caption, header_rows, truncated, rows } => {
+                    let boxv = gtk::Box::new(Orientation::Vertical, 6);
+                    boxv.set_margin_bottom(24);
+                    if let Some(caption) = caption {
+                        let label = gtk::Label::new(Some(caption));
+                        label.add_css_class("rd-caption");
+                        label.set_xalign(0.0);
+                        label.set_wrap(true);
+                        boxv.append(&label);
+                    }
+                    let table = gtk::Grid::new();
+                    table.set_column_spacing(12);
+                    table.set_row_spacing(6);
+                    for (r, cells) in rows.iter().enumerate() {
+                        for (c, text) in cells.iter().enumerate() {
+                            let cell = gtk::Label::new(Some(text));
+                            cell.add_css_class("rd-cell");
+                            if (r as u8) < *header_rows {
+                                cell.add_css_class("rd-head");
+                            }
+                            cell.set_xalign(0.0);
+                            cell.set_yalign(0.0);
+                            cell.set_wrap(true);
+                            cell.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+                            cell.set_max_width_chars(32);
+                            table.attach(&cell, c as i32, r as i32, 1, 1);
+                        }
+                    }
+                    let scroll = gtk::ScrolledWindow::new();
+                    scroll.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
+                    scroll.set_propagate_natural_height(true);
+                    scroll.set_child(Some(&table));
+                    boxv.append(&scroll);
+                    if *truncated {
+                        let note = gtk::Label::new(Some("The table is cut to the contract's bounds."));
+                        note.add_css_class("rd-section-note");
+                        note.set_xalign(0.0);
+                        note.set_wrap(true);
+                        boxv.append(&note);
+                    }
+                    boxv.upcast()
+                }
+                Block::Code { language: _, lines } => {
+                    let label = gtk::Label::new(Some(&lines.join("\n")));
+                    label.add_css_class("rd-code");
+                    label.set_xalign(0.0);
+                    label.set_wrap(true);
+                    label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+                    label.set_selectable(true);
+                    label.set_margin_bottom(24);
+                    label.upcast()
+                }
+                Block::Math { notation: _, source, display: _ } => {
+                    let label = gtk::Label::new(Some(source));
+                    label.add_css_class("rd-code");
+                    label.set_xalign(0.0);
+                    label.set_wrap(true);
+                    label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+                    label.set_selectable(true);
+                    label.set_margin_bottom(24);
+                    label.upcast()
+                }
+                Block::Figure { media, caption, alt } => {
+                    let boxv = gtk::Box::new(Orientation::Vertical, 4);
+                    boxv.set_margin_bottom(24);
+                    let placeholder = gtk::Label::new(Some(model::figure_text(*media)));
+                    placeholder.add_css_class("rd-section-note");
+                    placeholder.set_xalign(0.0);
+                    boxv.append(&placeholder);
+                    if let Some(caption) = caption {
+                        let label = gtk::Label::new(Some(caption));
+                        label.add_css_class("rd-caption");
+                        label.set_xalign(0.0);
+                        label.set_wrap(true);
+                        boxv.append(&label);
+                    }
+                    if let Some(alt) = alt {
+                        let label = gtk::Label::new(Some(alt));
+                        label.add_css_class("rd-section-note");
+                        label.set_xalign(0.0);
+                        label.set_wrap(true);
+                        boxv.append(&label);
+                    }
+                    boxv.upcast()
+                }
+                Block::Correction { text, dated } => {
+                    let boxv = gtk::Box::new(Orientation::Vertical, 4);
+                    boxv.add_css_class("rd-correction");
+                    boxv.set_margin_bottom(24);
+                    let tag_text = match dated {
+                        Some(time) => format!("Correction · {}", model::date_label(time)),
+                        None => "Correction".to_owned(),
+                    };
+                    let tag = gtk::Label::new(Some(&tag_text));
+                    tag.add_css_class("rd-meta");
+                    tag.set_xalign(0.0);
+                    boxv.append(&tag);
+                    let body = gtk::Label::new(Some(text));
+                    body.add_css_class("rd-text");
+                    body.set_xalign(0.0);
+                    body.set_wrap(true);
+                    body.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+                    boxv.append(&body);
+                    boxv.upcast()
+                }
+                Block::Omitted { what } => {
+                    let label = gtk::Label::new(Some(model::omitted_block_text(*what)));
+                    label.add_css_class("rd-section-note");
+                    label.set_xalign(0.0);
+                    label.set_margin_bottom(24);
+                    label.upcast()
+                }
+                Block::Unknown => {
+                    let label = gtk::Label::new(Some(model::UNKNOWN_BLOCK_TEXT));
+                    label.add_css_class("rd-section-note");
+                    label.set_xalign(0.0);
+                    label.set_margin_bottom(24);
+                    label.upcast()
+                }
+            };
+
+            attach_row(&grid, row, &main, side.as_ref());
+            if let Some(side) = side {
+                if notes_active {
+                    for key in model::notes_beside(&article, index) {
+                        if let Some(ai) = article.ai.as_ref() {
+                            if let Some(note) = ai.notes.iter().find(|n| n.key.as_str() == key) {
+                                let active = self.active_term.borrow().as_deref() == Some(key.as_str());
+                                let card = self.make_note_card(note, active);
+                                let card_box = card;
+                                self.cards.borrow_mut().insert(key.clone(), card_box.clone());
+                                side.append(&card_box);
+                            }
+                        }
+                    }
+                }
+            }
+            row += 1;
+        }
+
+        // The access boundary and alternatives.
+        if let Some(end) = model::text_end(article.access, &article.source.name) {
+            let boxv = gtk::Box::new(Orientation::Vertical, 8);
+            boxv.add_css_class("rd-break");
+            boxv.set_margin_top(24);
+            boxv.set_margin_bottom(24);
+            let title = gtk::Label::new(Some(&end.title));
+            title.add_css_class("rd-section-title");
+            title.set_xalign(0.0);
+            title.set_wrap(true);
+            boxv.append(&title);
+            let body = gtk::Label::new(Some(&end.body));
+            body.add_css_class("rd-section-note");
+            body.set_xalign(0.0);
+            body.set_wrap(true);
+            body.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+            boxv.append(&body);
+
+            let open = gtk::Button::with_label(model::OPEN_ORIGINAL);
+            open.add_css_class("rd-btn");
+            open.set_halign(Align::Start);
+            open.set_margin_top(8);
+            let url = article.url.as_str().to_owned();
+            let weak = self.weak();
+            open.connect_clicked(move |_| {
+                if let Some(inner) = weak.upgrade() {
+                    inner.open_url(&url);
+                }
+            });
+            boxv.append(&open);
+
+            if !article.alternatives.is_empty() {
+                let heading = gtk::Label::new(Some(model::READABLE_COVERAGE_TITLE));
+                heading.add_css_class("rd-section-title");
+                heading.set_xalign(0.0);
+                heading.set_margin_top(16);
+                boxv.append(&heading);
+                for alt in &article.alternatives {
+                    let button = self.make_alternative_button(alt);
+                    boxv.append(&button);
+                }
+            }
+            attach_row(&grid, row, &boxv, None);
+            row += 1;
+        }
+
+        // Go deeper: shown with or without AI text.
+        if !article.deeper.is_empty() {
+            let boxv = gtk::Box::new(Orientation::Vertical, 8);
+            boxv.add_css_class("rd-deeper");
+            boxv.set_margin_top(32);
+            boxv.set_margin_bottom(24);
+            let title = gtk::Label::new(Some(model::GO_DEEPER_TITLE));
+            title.add_css_class("rd-section-title");
+            title.set_xalign(0.0);
+            boxv.append(&title);
+            let note = gtk::Label::new(Some(model::GO_DEEPER_NOTE));
+            note.add_css_class("rd-section-note");
+            note.set_xalign(0.0);
+            note.set_wrap(true);
+            boxv.append(&note);
+            for deeper in &article.deeper {
+                let button = self.make_deeper_button(deeper);
+                boxv.append(&button);
+            }
+            attach_row(&grid, row, &boxv, None);
+            row += 1;
+        }
+
+        // Written-by line: only when AI text is being shown.
+        if notes_active {
+        if let Some(ai) = article.ai.as_ref() {
+            let label = gtk::Label::new(Some(&model::written_line(ai)));
+            label.add_css_class("rd-meta");
+            label.add_css_class("rd-written");
+            label.set_xalign(0.0);
+            label.set_wrap(true);
+            label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+            label.set_margin_top(24);
+            attach_row(&grid, row, &label, None);
+        }
+        }
+
+        self.clamp.set_child(Some(&grid));
+        self.size_column();
+        self.update_orig_markup();
+
+        let target = if keep_scroll { scroll } else { 0.0 };
+        self.scroller.vadjustment().set_value(target);
+        let scroller = self.scroller.clone();
+        glib::timeout_add_local_once(std::time::Duration::from_millis(0), move || {
+            scroller.vadjustment().set_value(target);
+        });
+        self.schedule_end_check();
+    }
+
+    fn make_prose(
+        &self,
+        article: &Article,
+        index: usize,
+        prose_doc: &sill_client::doc::Prose,
+        class: &str,
+        notes_active: bool,
+    ) -> Prose {
+        let widget = Prose::new();
+        widget.add_css_class(class);
+        widget.set_palette(palette(self.theme.get()));
+        let markup = prose::markup_for(prose_doc);
+        widget.set_markup(&markup);
+
+        if notes_active && model::carries_terms(&article.body[index]) {
+            let mut marks = Vec::new();
+            for (key, span, _text) in model::terms_for_block(article, index) {
+                if let Some((start, end)) = prose::byte_span(&prose_doc.text, span) {
+                    marks.push(TermMark { key: key.to_owned(), start, end });
+                }
+            }
+            if !marks.is_empty() {
+                widget.set_term_marks(marks);
+                let key = self.active_term.borrow().clone();
+                widget.set_active_term(key.as_deref());
+                self.connect_prose(&widget);
+            }
+        }
+
+        let weak = self.weak();
+        widget.connect_link(move |uri| {
+            if let Some(inner) = weak.upgrade() {
+                inner.open_url(uri);
+            }
+        });
+        self.proses.borrow_mut().push(widget.clone());
+        widget
+    }
+
+    fn connect_prose(&self, widget: &Prose) {
+        let weak = self.weak();
+        let target = widget.downgrade();
+        let click = gtk::GestureClick::new();
+        click.set_button(1);
+        click.connect_pressed(move |gesture, _, x, y| {
+            if let Some(inner) = weak.upgrade() {
+                if let Some(prose) = target.upgrade() {
+                    if let Some(key) = prose.term_at(x, y) {
+                        inner.activate_term(&prose, &key);
+                        gesture.set_state(gtk::EventSequenceState::Claimed);
+                    }
+                }
+            }
+        });
+        widget.widget().add_controller(click);
+
+        let target = widget.downgrade();
+        let motion = gtk::EventControllerMotion::new();
+        motion.connect_motion(move |_, x, y| {
+            if let Some(prose) = target.upgrade() {
+                let pointer = prose.term_at(x, y).is_some();
+                prose.widget().set_cursor_from_name(Some(if pointer { "pointer" } else { "default" }));
+            }
+        });
+        widget.widget().add_controller(motion);
+    }
+
+    fn activate_term(&self, widget: &Prose, key: &str) {
+        if !self.notes_active() {
+            return;
+        }
+        let Some(article) = self.article.borrow().clone() else { return };
+        if article.ai.is_none() {
+            return;
+        }
+        let next = {
+            let current = self.active_term.borrow();
+            if current.as_deref() == Some(key) {
+                None
+            } else {
+                Some(key.to_owned())
+            }
+        };
+        *self.active_term.borrow_mut() = next.clone();
+        for prose in self.proses.borrow().iter() {
+            prose.set_active_term(next.as_deref());
+        }
+        for (card_key, card) in self.cards.borrow().iter() {
+            if next.as_deref() == Some(card_key.as_str()) {
+                card.add_css_class("is-on");
+            } else {
+                card.remove_css_class("is-on");
+            }
+        }
+        self.close_popover();
+        if self.narrow.get() {
+            if let Some(key) = next {
+                self.show_note_popover(widget, &key, &article);
+            }
+        }
+    }
+
+    fn show_note_popover(&self, widget: &Prose, key: &str, article: &Article) {
+        let Some(ai) = article.ai.as_ref() else { return };
+        let Some(note) = ai.notes.iter().find(|n| n.key.as_str() == key) else { return };
+        let card = self.make_note_card(note, true);
+        let popover = gtk::Popover::new();
+        popover.add_css_class("rd-root");
+        popover.add_css_class("rd-popover");
+        popover.add_css_class(self.theme.get().class());
+        popover.set_has_arrow(true);
+        if let Some(rect) = widget.term_rect(key) {
+            popover.set_pointing_to(Some(&rect));
+        }
+        let holder = gtk::Box::new(Orientation::Vertical, 0);
+        holder.append(&card);
+        popover.set_child(Some(&holder));
+        popover.set_parent(widget.widget());
+        *self.popover.borrow_mut() = Some(popover.clone());
+        let weak = self.weak();
+        popover.connect_closed(move |popover| {
+            if let Some(inner) = weak.upgrade() {
+                inner.clear_popover(popover);
+            }
+        });
+        popover.popup();
+    }
+
+    fn clear_popover(&self, popover: &gtk::Popover) {
+        let mut slot = self.popover.borrow_mut();
+        if slot.as_ref().is_some_and(|current| current == popover) {
+            *slot = None;
+            drop(slot);
+            popover.unparent();
+        }
+    }
+
+    fn close_popover(&self) {
+        if let Some(popover) = self.popover.borrow_mut().take() {
+            popover.popdown();
+            popover.unparent();
+        }
+    }
+
+    fn make_note_card(&self, note: &sill_client::doc::Note, active: bool) -> gtk::Box {
+        let card = gtk::Box::new(Orientation::Vertical, 2);
+        card.add_css_class("rd-note");
+        if active {
+            card.add_css_class("is-on");
+        }
+        let tag = gtk::Label::new(Some(&model::note_tag(&note.term)));
+        tag.add_css_class("rd-note-tag");
+        tag.set_xalign(0.0);
+        tag.set_wrap(true);
+        tag.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        card.append(&tag);
+        let body = gtk::Label::new(Some(&note.text));
+        body.add_css_class("rd-note-text");
+        body.set_xalign(0.0);
+        body.set_wrap(true);
+        body.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        card.append(&body);
+        card.set_margin_top(6);
+        card.set_margin_bottom(12);
+        card
+    }
+
+    fn make_alternative_button(&self, alt: &Alternative) -> gtk::Button {
+        let button = gtk::Button::new();
+        button.add_css_class("rd-alt");
+        button.set_halign(Align::Fill);
+        button.set_hexpand(true);
+        let content = gtk::Box::new(Orientation::Vertical, 2);
+        content.set_margin_top(2);
+        content.set_margin_bottom(2);
+        let meta = gtk::Label::new(Some(&model::alternative_meta(alt)));
+        meta.add_css_class("rd-meta");
+        meta.set_xalign(0.0);
+        meta.set_wrap(true);
+        meta.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        content.append(&meta);
+        let title = gtk::Label::new(Some(&alt.headline));
+        title.add_css_class("rd-alt-title");
+        title.set_xalign(0.0);
+        title.set_wrap(true);
+        title.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        content.append(&title);
+        button.set_child(Some(&content));
+        let weak = self.weak();
+        let article_id = alt.article_id.clone();
+        let url = alt.url.as_str().to_owned();
+        button.connect_clicked(move |_| {
+            if let Some(inner) = weak.upgrade() {
+                if let Some(id) = article_id.as_ref() {
+                    inner.open_in_place(id.clone());
+                } else {
+                    inner.open_url(&url);
+                }
+            }
+        });
+        button
+    }
+
+    fn make_deeper_button(&self, deeper: &Deeper) -> gtk::Button {
+        let button = gtk::Button::new();
+        button.add_css_class("rd-alt");
+        button.set_halign(Align::Fill);
+        button.set_hexpand(true);
+        let content = gtk::Box::new(Orientation::Vertical, 2);
+        let meta = gtk::Label::new(Some(&format!("{} · opens in Sill", model::deeper_label(deeper.label))));
+        meta.add_css_class("rd-meta");
+        meta.set_xalign(0.0);
+        meta.set_wrap(true);
+        meta.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        content.append(&meta);
+        let title = gtk::Label::new(Some(&deeper.headline));
+        title.add_css_class("rd-alt-title");
+        title.set_xalign(0.0);
+        title.set_wrap(true);
+        title.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        content.append(&title);
+        button.set_child(Some(&content));
+        let weak = self.weak();
+        let id = deeper.article_id.clone();
+        button.connect_clicked(move |_| {
+            if let Some(inner) = weak.upgrade() {
+                inner.open_in_place(id.clone());
+            }
+        });
+        button
+    }
+
+    fn on_key(&self, keyval: gdk::Key, state: gdk::ModifierType) -> glib::Propagation {
+        use gdk::Key;
+        if state.contains(gdk::ModifierType::ALT_MASK) {
+            return glib::Propagation::Proceed;
+        }
+        let control = state.contains(gdk::ModifierType::CONTROL_MASK);
+        if control {
+            match keyval {
+                Key::plus | Key::equal | Key::KP_Add => {
+                    self.scale_by(0.1);
+                    return glib::Propagation::Stop;
+                }
+                Key::minus | Key::underscore | Key::KP_Subtract => {
+                    self.scale_by(-0.1);
+                    return glib::Propagation::Stop;
+                }
+                _ => return glib::Propagation::Proceed,
+            }
+        }
+        match keyval {
+            Key::j | Key::J => {
+                self.step(1);
+                glib::Propagation::Stop
+            }
+            Key::k | Key::K => {
+                self.step(-1);
+                glib::Propagation::Stop
+            }
+            Key::n | Key::N => {
+                if self.article.borrow().as_ref().is_some_and(|a| a.ai.is_some()) {
+                    self.set_notes_shown(!self.notes_on.get(), true);
+                    glib::Propagation::Stop
+                } else {
+                    glib::Propagation::Proceed
+                }
+            }
+            Key::b | Key::B => {
+                if self.article.borrow().is_some() {
+                    let kept = self.article.borrow().as_ref().is_some_and(|a| a.state.kept);
+                    self.sync_keep_button(!kept);
+                    self.set_keep(!kept);
+                    glib::Propagation::Stop
+                } else {
+                    glib::Propagation::Proceed
+                }
+            }
+            Key::o | Key::O => {
+                if self.article.borrow().is_some() {
+                    self.open_original();
+                    glib::Propagation::Stop
+                } else {
+                    glib::Propagation::Proceed
+                }
+            }
+            Key::Escape => {
+                if self.popover.borrow().is_some() {
+                    self.close_popover();
+                } else {
+                    (self.callbacks.on_close)();
+                }
+                glib::Propagation::Stop
+            }
+            Key::slash | Key::KP_Divide => {
+                (self.callbacks.on_search)();
+                glib::Propagation::Stop
+            }
+            _ => glib::Propagation::Proceed,
+        }
+    }
+
+    fn schedule_end_check(&self) {
+        let weak = self.weak();
+        glib::timeout_add_local_once(std::time::Duration::from_millis(0), move || {
+            if let Some(inner) = weak.upgrade() {
+                let adj = inner.scroller.vadjustment();
+                inner.check_end(adj.upper(), adj.value(), adj.page_size());
+            }
+        });
+    }
+
+    fn check_end(&self, upper: f64, value: f64, page: f64) {
+        if self.reached.get() || self.article.borrow().is_none() {
+            return;
+        }
+        if upper > 0.0 && value + page >= upper - 2.0 {
+            self.reached.set(true);
+            let Some(article) = self.article.borrow().clone() else { return };
+            let client = self.client.clone();
+            let id = article.id.clone();
+            glib::spawn_future_local(async move {
+                if let Err(failure) = client.reached_end(&id).await {
+                    eprintln!("reader: article.reaching_end failed: code={:?} message={}", failure.code, failure.message);
+                }
+            });
+        }
+    }
+}
+
+fn attach_row<W: IsA<gtk::Widget>>(grid: &gtk::Grid, row: i32, main: &W, side: Option<&gtk::Box>) {
+    grid.attach(main, 0, row, 1, 1);
+    if let Some(side) = side {
+        grid.attach(side, 1, row, 1, 1);
+    }
+}
+
+fn icon_button(icon: &str, label: &'static str) -> gtk::Button {
+    let button = gtk::Button::new();
+    button.set_icon_name(icon);
+    button.add_css_class("rd-icon");
+    button.set_tooltip_text(Some(label));
+    button.update_property(&[gtk::accessible::Property::Label(label)]);
+    button
+}
+
+struct Colors {
+    ground: &'static str,
+    plate: &'static str,
+    raised: &'static str,
+    sunken: &'static str,
+    line: &'static str,
+    line_strong: &'static str,
+    text: &'static str,
+    muted: &'static str,
+    note: &'static str,
+    note_soft: &'static str,
+}
+
+fn theme_css(theme: &str, c: &Colors, scale: f64) -> String {
+    let px = |n: f64| format!("{}px", (n * scale).round().max(1.0) as i32);
+    let (title, source_title, reading, meta, note_text, ui, small) = (
+        px(28.0),
+        px(30.0),
+        px(19.0),
+        px(12.0),
+        px(14.0),
+        px(14.0),
+        px(13.0),
+    );
+    let (h2, h3, alt_title, section, ai_item) = (px(22.0), px(19.0), px(15.0), px(15.0), px(15.0));
+    let (code, caption) = (px(13.0), px(13.0));
+    let mut s = String::new();
+    s.push_str(&format!(
+        r#"
+.rd-root.{theme} {{ background-color: {ground}; color: {text}; font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif; }}
+.rd-root.{theme} .rd-bar {{ background-color: {plate}; border-bottom: 1px solid {line}; min-height: 46px; }}
+.rd-root.{theme} .rd-bar-title {{ color: {muted}; font-size: {meta}; font-weight: 600; }}
+.rd-root.{theme} .rd-meta {{ font-family: "IBM Plex Mono", "Adwaita Mono", monospace; font-size: {meta}; color: {muted}; }}
+.rd-root.{theme} .rd-orig {{ font-size: {small}; color: {muted}; }}
+.rd-root.{theme} .rd-title {{ font-size: {title}; font-weight: 600; color: {text}; }}
+.rd-root.{theme} .rd-source-title {{ font-family: "Newsreader", "Source Serif 4", Georgia, serif; font-size: {source_title}; font-weight: 500; color: {text}; }}
+.rd-root.{theme} .rd-text {{ font-family: "Newsreader", "Source Serif 4", Georgia, serif; font-size: {reading}; color: {text}; }}
+.rd-root.{theme} .rd-quote {{ font-family: "Newsreader", "Source Serif 4", Georgia, serif; font-size: {reading}; color: {text}; font-style: italic; border-left: 3px solid {line}; padding-left: 16px; }}
+.rd-root.{theme} .rd-h2 {{ font-size: {h2}; font-weight: 600; color: {text}; }}
+.rd-root.{theme} .rd-h3 {{ font-size: {h3}; font-weight: 600; color: {text}; }}
+.rd-root.{theme} .rd-ai {{ background-color: {note_soft}; border-radius: 8px; padding: 12px 16px; }}
+.rd-root.{theme} .rd-ai-tag {{ font-family: "IBM Plex Mono", "Adwaita Mono", monospace; font-size: {meta}; color: {note}; }}
+.rd-root.{theme} .rd-ai-item {{ font-size: {ai_item}; color: {text}; }}
+.rd-root.{theme} .rd-note {{ border-top: 2px solid {note}; padding-top: 6px; }}
+.rd-root.{theme} .rd-note.is-on {{ background-color: {note_soft}; border-radius: 4px; padding: 8px; }}
+.rd-root.{theme} .rd-note-tag {{ font-family: "IBM Plex Mono", "Adwaita Mono", monospace; font-size: {meta}; color: {note}; }}
+.rd-root.{theme} .rd-note-text {{ font-size: {note_text}; color: {text}; }}
+.rd-root.{theme} .rd-break {{ border-top: 2px dashed {line_strong}; padding-top: 16px; }}
+.rd-root.{theme} .rd-deeper {{ border-top: 1px solid {line}; padding-top: 24px; }}
+.rd-root.{theme} .rd-section-title {{ font-size: {section}; font-weight: 600; color: {text}; }}
+.rd-root.{theme} .rd-section-note {{ font-size: {note_text}; color: {muted}; }}
+.rd-root.{theme} .rd-caption {{ font-size: {caption}; color: {muted}; font-style: italic; }}
+.rd-root.{theme} .rd-alt-title {{ font-size: {alt_title}; font-weight: 600; color: {text}; }}
+.rd-root.{theme} .rd-cell {{ font-size: {note_text}; color: {text}; }}
+.rd-root.{theme} .rd-head {{ font-weight: 600; }}
+.rd-root.{theme} .rd-code {{ font-family: "IBM Plex Mono", "Adwaita Mono", monospace; font-size: {code}; background-color: {sunken}; border-radius: 8px; padding: 12px; color: {text}; }}
+.rd-root.{theme} .rd-correction {{ background-color: {raised}; border-radius: 8px; padding: 12px; }}
+.rd-root.{theme} .rd-written {{ margin-top: 8px; }}
+.rd-root.{theme} .rd-error-title {{ font-size: {h3}; font-weight: 600; color: {text}; }}
+.rd-root.{theme} .rd-status {{ font-size: {note_text}; color: {muted}; }}
+.rd-root.{theme} .rd-icon {{ min-width: 32px; min-height: 32px; padding: 0; background: transparent; border: none; color: {muted}; }}
+.rd-root.{theme} .rd-icon:hover {{ background-color: {raised}; color: {text}; }}
+.rd-root.{theme} .rd-ghost {{ background: transparent; border: none; padding: 6px 8px; min-height: 0; color: {muted}; font-size: {ui}; }}
+.rd-root.{theme} .rd-ghost:hover {{ background-color: {raised}; color: {text}; }}
+.rd-root.{theme} .rd-toggle {{ background: transparent; border: none; padding: 6px 8px; min-height: 0; color: {muted}; font-size: {ui}; }}
+.rd-root.{theme} .rd-toggle:hover {{ background-color: {raised}; color: {text}; }}
+.rd-root.{theme} .rd-toggle:checked {{ background-color: {note_soft}; color: {note}; }}
+.rd-root.{theme} .rd-btn {{ background: transparent; border: 1px solid {line_strong}; border-radius: 8px; padding: 8px 12px; min-height: 0; color: {text}; font-size: {ui}; }}
+.rd-root.{theme} .rd-btn:hover {{ background-color: {raised}; }}
+.rd-root.{theme} .rd-alt {{ background: transparent; border: 1px solid {line_strong}; border-radius: 8px; padding: 12px; min-height: 0; }}
+.rd-root.{theme} .rd-alt:hover {{ background-color: {raised}; }}
+.rd-root.{theme} .rd-popover, .rd-root.{theme}.rd-popover {{ background-color: {ground}; border: 1px solid {line}; border-radius: 8px; padding: 12px; }}
+.rd-root.{theme} .rd-scroll, .rd-root.{theme} scrolledwindow, .rd-root.{theme} viewport {{ background: transparent; }}
+"#,
+        ground = c.ground,
+        plate = c.plate,
+        raised = c.raised,
+        sunken = c.sunken,
+        line = c.line,
+        line_strong = c.line_strong,
+        text = c.text,
+        muted = c.muted,
+        note = c.note,
+        note_soft = c.note_soft,
+    ));
+    s
+}
+
+fn css(scale: f64) -> String {
+    let ink = Colors {
+        ground: "#121418",
+        plate: "#1a1d23",
+        raised: "#23272f",
+        sunken: "#0e1013",
+        line: "#2f343d",
+        line_strong: "#7a8494",
+        text: "#ede8dd",
+        muted: "#a8a498",
+        note: "#7fd6c2",
+        note_soft: "#16302c",
+    };
+    let paper = Colors {
+        ground: "#f4efe6",
+        plate: "#fbf8f1",
+        raised: "#ffffff",
+        sunken: "#ebe5d8",
+        line: "#dcd4c4",
+        line_strong: "#857c6a",
+        text: "#1d1b18",
+        muted: "#5a554b",
+        note: "#0b6253",
+        note_soft: "#dcefe9",
+    };
+    let mut all = String::new();
+    all.push_str(&theme_css("sill-ink", &ink, scale));
+    all.push_str(&theme_css("sill-paper", &paper, scale));
+    all
+}

@@ -1,0 +1,8 @@
+//! The phase-3 reader view. The application or the shelf window embeds
+//! [`ReaderPage`]; tests exercise the pure view model and prose renderer
+//! without a display.
+pub mod model;
+pub mod prose;
+pub mod view;
+
+pub use view::{Callbacks, Open, ReaderPage};
