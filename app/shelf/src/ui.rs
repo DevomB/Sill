@@ -22,6 +22,9 @@ const CSS: &str = r#"
 .sill-header { margin-bottom: 10px; }
 .sill-wordmark { font-weight: 700; font-size: 15px; color: #ede8dd; }
 .sill-meta { font-size: 12px; color: #a7a9ae; }
+.sill-shelf:backdrop .sill-plate { background-color: #171a20f5; border-color: #272c35; }
+.sill-shelf:backdrop .sill-wordmark { color: #d7d2c8; }
+.sill-shelf:backdrop .sill-meta { color: #92959b; }
 .sill-pulse { min-width: 6px; min-height: 6px; border-radius: 3px; background-color: #c99a4a; }
 .sill-button { background-image: none; background-color: #252a33; color: #ede8dd; border: 1px solid #3a414d; border-radius: 7px; padding: 5px 9px; font-size: 12px; box-shadow: none; }
 .sill-button:hover { background-color: #2f3641; }
@@ -345,7 +348,7 @@ pub fn build(app: &gtk::Application, profile: String) -> Rc<RefCell<Ui>> {
         .visible(false)
         .build();
     let different_button = gtk::Button::builder()
-        .label("Different selection")
+        .label("Refresh")
         .css_classes(["sill-button"])
         .build();
     let show_it_button = gtk::Button::builder()
@@ -684,7 +687,7 @@ fn on_read_with_token(ui: &Rc<RefCell<Ui>>, index: usize, with_token: bool) {
     };
     log::event(
         "row-clicked",
-        json!({"row": index, "article": article.as_str()}),
+        json!({"row": index, "article": article.as_str(), "withToken": with_token}),
     );
     log::event(
         "reader-asked",
@@ -700,7 +703,8 @@ fn on_read_with_token(ui: &Rc<RefCell<Ui>>, index: usize, with_token: bool) {
             platform_dict.insert("activation-token", token);
         }
         let platform_data: glib::Variant = platform_dict.end();
-        let args = glib::Variant::from((selection.as_str(), article.as_str()));
+        let target = glib::Variant::from((selection.as_str(), article.as_str()));
+        let args: glib::Variant = glib::Variant::from(vec![target]);
         let params = glib::Variant::tuple_from_iter([
             glib::Variant::from("open-article"),
             args,
@@ -868,6 +872,9 @@ fn check_pending(ui: &Rc<RefCell<Ui>>) {
     let (client, pending) = {
         let Ok(ui) = ui.try_borrow() else { return };
         if ui.in_use() || ui.pending_inflight {
+            return;
+        }
+        if ui.held.is_some() || !ui.initial_pending_check {
             return;
         }
         let Some(client) = ui.client.clone() else { return };
@@ -1552,6 +1559,8 @@ fn render(ui: &Rc<RefCell<Ui>>) {
         let row_widgets = RowWidgetsHandles::from(&state.rows[index]);
         if index >= visible_count {
             row_widgets.root.set_visible(false);
+            row_widgets.summary.set_visible(false);
+            clear_box(&row_widgets.summary);
             continue;
         }
         let row = &rows[index];
@@ -1607,6 +1616,12 @@ fn render(ui: &Rc<RefCell<Ui>>) {
         }
     }
 
+    let why_line = shelf
+        .selection
+        .as_ref()
+        .and_then(|selection| selection.rows.first())
+        .map(|row| row.why.text.clone())
+        .filter(|text| !text.is_empty());
     let (status_text, action) = footer_line(&shelf.status.state, &shelf);
     let status_text = if !state.connected {
         "Sill is not running. The last selection is still shown.".to_owned()
@@ -1644,37 +1659,20 @@ fn render(ui: &Rc<RefCell<Ui>>) {
     state
         .show_it_button
         .set_visible(shelf.status.state == State::NewSelectionReady && pending_present);
-    if shelf.status.state == State::Preparing || shelf.status.updating {
-        state.different_button.set_label("Different selection");
-    } else {
-        state.different_button.set_label("Different selection");
-    }
+    state.different_button.set_label("Refresh");
     state.different_button.set_visible(!first_launch);
     state
         .different_button
         .set_sensitive(shelf.different.enabled);
+    let hint = different_hint(&shelf);
     state
         .different_button
-        .set_tooltip_text(Some(&different_hint(&shelf)));
-    let hint = if shelf.different.enabled {
-        different_hint(&shelf)
-    } else {
-        format!("{} {}", different_hint(&shelf), if shelf.different.enabled { "" } else { "" })
-            .trim()
-            .to_owned()
-    };
-    // Show the why-hint only when enabled; a disabled button carries its
-    // blocked hint in its accessible tooltip, not as a second footer line.
+        .set_tooltip_text(Some(&hint));
     state.footer_hint.set_text(if shelf.different.enabled {
         &hint
     } else {
         ""
     });
-    // Keep the disabled button's label readable and the footer uncluttered.
-    if !shelf.different.enabled && !first_launch {
-        state.footer_hint.set_text("");
-        state.different_button.set_tooltip_text(Some(&hint));
-    }
     let new_markers = if first_launch {
         0
     } else {
@@ -1712,6 +1710,8 @@ fn render(ui: &Rc<RefCell<Ui>>) {
             "footer": status_text,
             "header": header_text,
             "action": action_label,
+            "read": first_row_text(&shelf).map(|_| "row".to_owned()),
+            "why": why_line,
         }),
     );
     schedule_layout(ui);
@@ -1775,12 +1775,24 @@ fn report_layout(ui: &Rc<RefCell<Ui>>) {
     let mut layout = json!({
         "buttons": buttons,
         "rows": rows,
+        "keep": buttons.get("Keep").or_else(|| buttons.get("Kept")).cloned(),
+        "refresh": buttons.get("Refresh").cloned(),
+        "different": buttons.get("Refresh").cloned(),
     });
     if let Some(read) = read {
         layout["read"] = read;
     }
     if let Some(read_no_token) = read_no_token {
         layout["readNoToken"] = read_no_token;
+    }
+    if let Some(why) = state
+        .shelf
+        .as_ref()
+        .and_then(|shelf| shelf.selection.as_ref())
+        .and_then(|selection| selection.rows.first())
+        .map(|row| row.why.text.clone())
+    {
+        layout["why"] = json!(why);
     }
     if let Some(show_it) = show_it {
         layout["showIt"] = json!(show_it);

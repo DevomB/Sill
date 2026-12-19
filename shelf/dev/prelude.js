@@ -118,6 +118,7 @@ function observe(name, value, note) {
 const ROUTES = {
     inshell: 'sill-dev-b-inshell@sill.invalid',
     window: 'sill-dev-b-window@sill.invalid',
+    sill: 'sill-shelf@sill.invalid',
 };
 const clientLogPath = `${GLib.getenv('XDG_RUNTIME_DIR')}/testwin.log`;
 function clientLog() {
