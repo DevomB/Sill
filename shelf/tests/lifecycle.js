@@ -15,7 +15,30 @@ const manager = Main.extensionManager;
 // previews) and rebuilds lazily, so its actors come and go when the shelf
 // window changes between an ordinary and a desktop window. They are the
 // shell's, not the extension's, and are counted separately.
-const actorsOutsideOverview = () => countActors() - countActors(Main.layoutManager.overviewGroup);
+//
+// The overview dash also creates a hidden St.Label (style class "dash-label")
+// in uiGroup for each app icon, lazily when the app list changes. Repeated
+// shelf windows make the shell build two of those labels (each with its
+// Clutter_Text child), and they are shell inventory, not extension actors.
+// Extension code creates no actors at all; it only pins the shelf window. So
+// exclude the overview and the shell's dash labels, including their subtrees,
+// while still counting every window actor, wallpaper and any leaked shelf
+// actor.
+const actorsOutsideOverview = () => {
+    let count = 0;
+    const walk = actor => {
+        if (actor === Main.layoutManager.overviewGroup)
+            return;
+        if (actor instanceof St.Label &&
+            actor.style_class?.split(/\s+/).includes('dash-label'))
+            return;
+        count += 1;
+        for (const child of actor.get_children())
+            walk(child);
+    };
+    walk(global.stage);
+    return count;
+};
 const tracker = Shell.WindowTracker.get_default();
 const shelfIsRunningApp = () => {
     const w = findWindow('Sill shelf');
