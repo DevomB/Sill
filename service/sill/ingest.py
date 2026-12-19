@@ -18,7 +18,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, field
 
-from . import articles, feeds, extract, settings as settings_module
+from . import articles, coverage, feeds, extract, settings as settings_module
 from .addresses import AddressError, article_id, canonical
 from .http import FetchError, Fetcher
 from .retrieval import MIN_FULL_WORDS, Outcome, Retriever
@@ -109,7 +109,8 @@ def _publisher_of(url: str) -> str:
     host = urlsplit(url).hostname or ""
     return host.lower().removeprefix("www.")
 
-def build_article(source: Source, candidate: Candidate, outcome: Outcome, now: str) -> dict:
+def build_article(source: Source, candidate: Candidate, outcome: Outcome, now: str,
+                  alternatives: list | None = None) -> dict:
     """The contract article document for a retrieved item, with source text and no AI text."""
     headline = candidate.headline or outcome.title or candidate.address
     blocks = outcomes_blocks(outcome)
@@ -130,7 +131,7 @@ def build_article(source: Source, candidate: Candidate, outcome: Outcome, now: s
         "opening_lines": opening,
         "access": outcome.access,
         "body": blocks,
-        "alternatives": [],
+        "alternatives": list(alternatives or [])[:coverage.MAX_ALTERNATIVES],
         "deeper": [],
         "prepared": "waiting",
         "ai": None,
@@ -197,6 +198,15 @@ class Ingester:
     def _put(self, doc: dict, now: str) -> None:
         self._store(lambda: articles.put(self.store, doc, now))
 
+    def _alternatives(self, candidate: Candidate, candidates: list | None) -> list[dict]:
+        """Readable coverage of this story from stored articles and harvested candidates."""
+        try:
+            return self._store(lambda: coverage.readable_alternatives(
+                self.store, candidate.source, candidate.headline,
+                exclude_id=candidate.id, candidates=candidates))
+        except Exception:
+            return []
+
     def run(self, now: str, source_ids: list[str] | None = None, *, limit: int | None = None) -> IngestReport:
         """One ingest pass. Only new items are fetched; stored articles are left alone."""
         report = IngestReport()
@@ -228,6 +238,7 @@ class Ingester:
                 if item.id in candidates:
                     continue # the same address in another feed: the first source keeps it
                 candidates[item.id] = item
+        all_candidates = list(candidates.values())
         for aid, candidate in candidates.items():
             if self._stored(aid):
                 continue
@@ -236,10 +247,12 @@ class Ingester:
                 break
             outcome = self.retriever.fetch_article(candidate.address, source_id=candidate.source.id,
                                                    full_text_retrieval=self.full_text_enabled)
+            alternatives = self._alternatives(candidate, all_candidates) if (
+                outcome.access != "full" or candidate.source.role == "explainer") else []
             if outcome.access == "none":
                 report.unavailable.append((aid, outcome.reason))
                 continue
-            doc = build_article(candidate.source, candidate, outcome, now)
+            doc = build_article(candidate.source, candidate, outcome, now, alternatives)
             self._put(doc, now)
             if outcome.access == "full":
                 report.fetched.append(aid)

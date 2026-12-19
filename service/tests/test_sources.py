@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import gzip
 import io
+import json
 import time
 import unittest
 import urllib.error
@@ -420,6 +421,46 @@ class IngestTests(StoreCase):
         fetcher = http.Fetcher(transport, clock=lambda: NOW)
         with self.assertRaises(feeds.FeedError):
             ingest.read_feed(fetcher, self.source(), NOW)
+
+class AlternativesTests(StoreCase):
+    def test_partial_article_carries_readable_coverage_alternative(self):
+        feed = "https://example.com/feed.xml"
+        story = "https://example.com/story"
+        other = "https://other.example/same-story"
+        source = registry.Source(id="fixture", name="Fixture News", type="news", kind="news", label="News",
+                                 areas=("macro",), url=feed, role="feed", direct_access="full")
+        other_source = registry.Source(id="other", name="Other Wire", type="news", kind="news", label="News",
+                                       areas=("macro",), url="https://other.example/feed.xml", role="feed", direct_access="full")
+        table = {
+            "https://example.com/robots.txt": response("https://example.com/robots.txt", "", headers={"content-type": "text/plain"}),
+            "https://other.example/robots.txt": response("https://other.example/robots.txt", "", headers={"content-type": "text/plain"}),
+            "https://other.example/feed.xml": response("https://other.example/feed.xml", rss([
+                ("Rates cut at the bank again", other, "Wed, 18 Nov 2026 10:00:00 GMT"),
+            ])),
+            feed: response(feed, rss([
+                ("Rates cut at the bank", story, "Wed, 18 Nov 2026 10:00:00 GMT"),
+            ])),
+            story: response(story, page("Rates cut at the bank", ["A " * 200] * 5)),
+            other: response(other, page("Rates cut at the bank again", ["A " * 200] * 5)),
+        }
+        transport = FakeTransport(table)
+        fetcher = http.Fetcher(transport, clock=lambda: NOW)
+        retriever = retrieval.Retriever(fetcher, provider=None)
+        # Only the other source is read first: its same-story article is stored as a full article.
+        ingester = ingest.Ingester(self.store, fetcher, retriever, sources=lambda: (other_source,),
+                                   settings={"advanced": {"full_text_retrieval": False}})
+        other_report = ingester.run(NOW)
+        self.assertEqual(other_report.fetched, [addresses.article_id(other)])
+        # A partial page for the first story (declared not free) must still carry coverage.
+        table[story] = response(story, page("Rates cut at the bank", ["A " * 200] * 5, ld_free=False))
+        ingester = ingest.Ingester(self.store, fetcher, retriever, sources=lambda: (source,),
+                                   settings={"advanced": {"full_text_retrieval": False}})
+        report = ingester.run(NOW)
+        story_id = addresses.article_id(story)
+        self.assertEqual(report.partial, [story_id])
+        alts = json.loads(self.store.db.execute(
+            "select alternatives from article where id = ?", (story_id,)).fetchone()[0])
+        self.assertTrue(any(alt["url"] == other and alt["article_id"] == addresses.article_id(other) for alt in alts), alts)
 
 class CoverageTests(StoreCase):
     def test_same_story_from_stored_article_and_candidates(self):
