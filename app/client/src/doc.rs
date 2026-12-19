@@ -166,7 +166,6 @@ coded!(
     Prepared { Ready, Waiting, None }
 );
 coded!(Kind { News, Primer });
-coded!(Provider { Claude, Codex });
 coded!(SourceType { News, Primary, Research, Opinion });
 coded!(
     /// Why an article was chosen. The line shown is [`Why::text`].
@@ -295,26 +294,31 @@ pub struct Calls {
     pub day: Day,
     pub used: u32,
     pub limit: u32,
-    pub by_provider: ByProvider,
+    pub by_role: ByRole,
     #[serde(deserialize_with = "or_null")]
     pub recent_per_update: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct ByProvider {
-    pub claude: u32,
-    pub codex: u32,
+pub struct ByRole {
+    pub primary: u32,
+    pub fallback: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Model {
-    pub provider: Provider,
     /// The identifier the CLI reports, for display as it is.
     pub model: String,
     pub role: Role,
     pub state: ModelState,
     #[serde(deserialize_with = "or_null")]
     pub checked_at: Option<Time>,
+}
+
+/// The answer of `models.check`.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct ModelsCheck {
+    pub models: [Model; 2],
 }
 
 coded!(Role { Primary, Fallback });
@@ -448,9 +452,9 @@ pub struct Ai {
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct WrittenBy {
-    pub provider: Provider,
     pub model: String,
 }
+
 
 coded!(
     /// Whether the summary was written from the full text or from an excerpt.

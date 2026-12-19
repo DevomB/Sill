@@ -121,10 +121,12 @@ fn revision(method: &str, id: u64, text: &str) -> Result<u64, Failure> {
         "feedback.add" => of::<Feedback>(method, id, text),
         "library.list" => of::<Library>(method, id, text),
         "settings.get" | "settings.set" => of::<Settings>(method, id, text),
+        "models.check" => of::<ModelsCheck>(method, id, text),
         "service.hello" => of::<Hello>(method, id, text),
         "data.clear" => of::<Cleared>(method, id, text),
         "data.export" => of::<Exported>(method, id, text),
         "data.reset" => of::<Reset>(method, id, text),
+        "update.request" => of::<Done>(method, id, text),
         // A method of a development profile has no typed call. Only its envelope is read.
         other if other.starts_with("dev.") => of::<Value>(method, id, text),
         other => panic!("this test knows no document for {other}"),
@@ -150,6 +152,23 @@ fn every_response_in_the_vectors_is_read() {
             assert_eq!(failure.detail.as_ref(), response["error"].get("detail"), "{name}");
         }
     }
+}
+
+#[test]
+fn the_r13_article_vector_names_only_the_model_that_wrote_it() {
+    let document = article();
+    assert!(document["ai"]["written_by"].get("provider").is_none());
+    let article: Article = read(document);
+    let ai = article.ai.expect("AI text");
+    assert_eq!(ai.written_by, WrittenBy { model: "ci/gemini-3.8-flash".into() });
+}
+
+#[test]
+fn the_r13_shelf_vector_counts_calls_by_role_and_names_models_without_a_provider() {
+    let shelf: Shelf = read(shelf());
+    assert_eq!(shelf.status.calls.by_role, ByRole { primary: 5, fallback: 0 });
+    let models: Vec<(&str, Role)> = shelf.status.models.iter().map(|model| (model.model.as_str(), model.role)).collect();
+    assert_eq!(models, [("ci/deepseek-v4.1-flash-1214", Role::Primary), ("ci/gemini-3.8-flash", Role::Fallback)]);
 }
 
 fn type_of(block: &Block) -> &'static str {
@@ -230,7 +249,7 @@ fn the_shelf_and_the_library_vectors_keep_what_they_carry() {
     assert_eq!(rows.iter().map(|row| row.position).collect::<Vec<_>>(), [0, 1, 2, 3, 4]);
     assert_eq!(rows[0].article_id.as_str(), "a_fixture0000");
     assert_eq!(rows[0].headline_rewritten.as_deref(), Some("Fixture rewritten headline 0"));
-    assert_eq!(shelf.status.models.map(|model| model.provider), [Provider::Claude, Provider::Codex]);
+    assert_eq!(shelf.status.calls.by_role, ByRole { primary: 5, fallback: 0 });
 
     let found: Library = read(result("library: search matching article text after non-BMP characters"));
     let matched = found.rows[0].found.as_ref().expect("a match");
@@ -293,7 +312,6 @@ const CODED: &[(&str, Known)] = &[
     ("common.json#/$defs/access", reads::<Access>),
     ("common.json#/$defs/prepared", reads::<Prepared>),
     ("common.json#/$defs/kind", reads::<Kind>),
-    ("common.json#/$defs/provider", reads::<Provider>),
     ("common.json#/$defs/why/properties/code", reads::<WhyCode>),
     ("common.json#/$defs/source_type", reads::<SourceType>),
     ("envelope.json#/$defs/error/properties/code", error_code),
@@ -318,8 +336,8 @@ const CODED: &[(&str, Known)] = &[
     ("shelf.json#/properties/different/properties/hint", reads::<Hint>),
     ("shelf.json#/$defs/status/properties/state", reads::<State>),
     ("shelf.json#/$defs/status/properties/summaries", reads::<Summaries>),
-    ("shelf.json#/$defs/status/properties/models/items/properties/role", reads::<Role>),
-    ("shelf.json#/$defs/status/properties/models/items/properties/state", reads::<ModelState>),
+    ("shelf.json#/$defs/model/properties/role", reads::<Role>),
+    ("shelf.json#/$defs/model/properties/state", reads::<ModelState>),
     ("shelf.json#/$defs/selection/properties/origin", reads::<Origin>),
 ];
 
@@ -438,6 +456,11 @@ const INVALID: &[(&str, Does, Known)] = &[
     ("an export answer whose path holds a control character", Does::Refuses, reads::<Exported>),
     ("a reset answer that does not say whether an export was written", Does::Refuses, reads::<Reset>),
     ("a reset answer with an empty export", Does::Refuses, reads::<Reset>),
+    // An extra field in an empty answer is ignored; its value reaches no window.
+    ("a Try now answer with content", Does::Reads, reads::<Done>),
+    ("a Check again answer without its list", Does::Refuses, reads::<ModelsCheck>),
+    ("a Check again answer with one CLI", Does::Refuses, reads::<ModelsCheck>),
+    ("a model with a state the contract does not name", Does::Refuses, reads::<Model>),
 ];
 
 #[test]
@@ -563,7 +586,6 @@ fn any_other_value_this_client_does_not_know_refuses_the_whole_document() {
         "/why/code",
         "/source/type",
         "/ai/summary_basis",
-        "/ai/written_by/provider",
         "/deeper/0/label",
         "/body/7/notation",
         "/body/9/media",
@@ -578,7 +600,6 @@ fn any_other_value_this_client_does_not_know_refuses_the_whole_document() {
         "/status/summaries",
         "/status/models/0/role",
         "/status/models/0/state",
-        "/status/models/1/provider",
         "/different/hint",
         "/selection/origin",
         "/selection/rows/0/kind",

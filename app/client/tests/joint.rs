@@ -374,7 +374,7 @@ fn article(n: u32, now: &glib::DateTime) -> Value {
         "opening_lines": format!("Opening lines {n}."), "access": "full",
         "body": [{"type": "paragraph", "text": format!("Body text of article {n}.")}],
         "alternatives": [], "deeper": [], "prepared": "ready",
-        "ai": {"written_by": {"provider": "claude", "model": "sonnet"}, "written_at": stamp(now, 0),
+        "ai": {"written_by": {"model": "ci/gemini-3.8-flash"}, "written_at": stamp(now, 0),
                "headline_rewritten": format!("Rewritten headline {n}"), "summary": format!("Summary of article {n}."),
                "summary_basis": "full", "context": [], "notes": [], "terms": []},
         "why": {"code": "follows_topic", "text": "You follow Test topic."},
@@ -1353,7 +1353,7 @@ fn an_export_is_one_new_file_and_each_reset_removes_what_it_names() {
             Change::ShelfEdge(Edge::Left),
         ];
         let changed = client.set(&changes).await.expect("settings.set").result;
-        let counted = json!({"provider": "claude", "input_bytes": 120});
+        let counted = json!({"role": "primary", "input_bytes": 120});
         let filled = client.call::<Value>("dev.count_call", counted).await.expect("dev.count_call").rev;
 
         let heard = Told::default();
@@ -1405,7 +1405,7 @@ fn an_export_is_one_new_file_and_each_reset_removes_what_it_names() {
         assert_eq!(settings, changed);
         let article: Article = document(&held, "kept/a_test0004.json");
         assert_eq!(article, client.article(&four).await.expect("article.get").result);
-        assert_eq!(article.ai.as_ref().map(|ai| ai.written_by.model.as_str()), Some("sonnet"));
+        assert_eq!(article.ai.as_ref().map(|ai| ai.written_by.model.as_str()), Some("ci/gemini-3.8-flash"));
         let feedback = lines(&held, "feedback.jsonl");
         assert_eq!((feedback.len(), &feedback[0]["id"]), (1, &json!(note.as_str())));
         let hidden = lines(&held, "hidden.jsonl");
@@ -1417,7 +1417,7 @@ fn an_export_is_one_new_file_and_each_reset_removes_what_it_names() {
         assert_eq!(lines(&held, "reading.jsonl"), [seen.clone(), read]);
         let today = local_day(&now);
         let calls =
-            json!({"day": today.as_str(), "calls": 1, "by_provider": {"claude": 1, "codex": 0}, "input_bytes": 120});
+            json!({"day": today.as_str(), "calls": 1, "by_role": {"primary": 1, "fallback": 0}, "input_bytes": 120});
         assert_eq!(lines(&held, "calls.jsonl"), std::slice::from_ref(&calls));
 
         // A directory that cannot take an export is refused, for an export and for a reset alike,
@@ -1545,18 +1545,18 @@ fn model_calls_are_counted_for_the_local_day_and_refused_at_the_limit() {
         assert_eq!((status.calls.used, status.calls.limit), (0, 2));
 
         // Each attempt is counted before it is made, and at the limit none is.
-        let first = count(json!({"provider": "claude", "input_bytes": 2048})).await.expect("dev.count_call");
-        let second = count(json!({"provider": "codex"})).await.expect("dev.count_call");
+        let first = count(json!({"role": "primary", "input_bytes": 2048})).await.expect("dev.count_call");
+        let second = count(json!({"role": "fallback"})).await.expect("dev.count_call");
         assert_eq!((first.rev, &first.result), (limited + 1, &json!({"used": 1})));
         assert_eq!((second.rev, &second.result), (limited + 2, &json!({"used": 2})));
-        assert_eq!(count(json!({"provider": "claude"})).await.expect_err("the limit").code, Code::LimitReached);
-        for params in [json!({}), json!({"provider": "gemini"}), json!({"provider": "claude", "input_bytes": -1})] {
+        assert_eq!(count(json!({"role": "primary"})).await.expect_err("the limit").code, Code::LimitReached);
+        for params in [json!({}), json!({"role": "gemini"}), json!({"role": "primary", "input_bytes": -1})] {
             assert_eq!(count(params.clone()).await.expect_err("not a call").code, Code::InvalidParams, "{params}");
         }
         let shelf = client.shelf().await.expect("shelf.get");
         let calls = &shelf.result.status.calls;
         assert_eq!((shelf.rev, shelf.result.status.state), (limited + 2, State::ProcessingLimit));
-        assert_eq!((calls.used, calls.limit, &calls.by_provider), (2, 2, &ByProvider { claude: 1, codex: 1 }));
+        assert_eq!((calls.used, calls.limit, &calls.by_role), (2, 2, &ByRole { primary: 1, fallback: 1 }));
         assert_eq!(
             heard_to(&heard, limited + 2).await,
             [format!("changed at {}: status", limited + 1), format!("changed at {}: status", limited + 2)]
@@ -1565,7 +1565,7 @@ fn model_calls_are_counted_for_the_local_day_and_refused_at_the_limit() {
         // A higher limit holds from the next attempt on.
         assert_eq!(client.set(&[Change::CallLimit(3)]).await.expect("settings.set").rev, limited + 3);
         assert_eq!(client.shelf().await.expect("shelf.get").result.status.state, State::UpToDate);
-        let third = count(json!({"provider": "claude"})).await.expect("dev.count_call");
+        let third = count(json!({"role": "primary"})).await.expect("dev.count_call");
         assert_eq!((third.rev, &third.result), (limited + 4, &json!({"used": 3})));
         assert_eq!(
             heard_to(&heard, limited + 4).await,
@@ -1581,7 +1581,7 @@ fn model_calls_are_counted_for_the_local_day_and_refused_at_the_limit() {
         let shelf = client.shelf().await.expect("shelf.get");
         let calls = &shelf.result.status.calls;
         assert_eq!((shelf.rev, shelf.result.status.state), (limited + 4, State::ProcessingLimit));
-        assert_eq!((calls.used, calls.limit, &calls.by_provider), (3, 3, &ByProvider { claude: 2, codex: 1 }));
+        assert_eq!((calls.used, calls.limit, &calls.by_role), (3, 3, &ByRole { primary: 2, fallback: 1 }));
         assert_eq!(calls.day, today);
 
         // The count is of a local day. Two days on it starts at nothing, and the day that was
@@ -1590,8 +1590,8 @@ fn model_calls_are_counted_for_the_local_day_and_refused_at_the_limit() {
         dev(&client, "dev.set_clock", json!({"now": stamp(&now, -48)})).await;
         let status = client.shelf().await.expect("shelf.get").result.status;
         assert_eq!((status.state, &status.calls.day), (State::UpToDate, &local_day(&later)));
-        assert_eq!((status.calls.used, &status.calls.by_provider), (0, &ByProvider { claude: 0, codex: 0 }));
-        let next = count(json!({"provider": "codex"})).await.expect("dev.count_call");
+        assert_eq!((status.calls.used, &status.calls.by_role), (0, &ByRole { primary: 0, fallback: 0 }));
+        let next = count(json!({"role": "fallback"})).await.expect("dev.count_call");
         assert_eq!((next.rev, &next.result), (limited + 5, &json!({"used": 1})));
         dev(&client, "dev.set_clock", json!({"now": at.as_str()})).await;
         let status = client.shelf().await.expect("shelf.get").result.status;

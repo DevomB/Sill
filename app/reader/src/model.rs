@@ -354,7 +354,7 @@ pub fn terms_for_block<'a>(article: &'a Article, index: usize) -> Vec<(&'a str, 
 mod tests {
     use super::*;
     use sill_client::doc::{
-    Access, Alternative, ArticleState, DeeperLabel, Id, Key, Kind, Prepared, Provider, Source, Term, WebAddress, Why, WhyCode, WrittenBy,
+    Access, Alternative, ArticleState, DeeperLabel, Id, Key, Kind, Prepared, Source, Term, WebAddress, Why, WhyCode, WrittenBy,
 };
 
     fn time(text: &str) -> Time {
@@ -388,7 +388,7 @@ mod tests {
 
     fn ai() -> Ai {
         Ai {
-            written_by: WrittenBy { provider: Provider::Claude, model: "ci/gemini-3.8-flash".into() },
+            written_by: WrittenBy { model: "ci/gemini-3.8-flash".into() },
             written_at: time("2026-11-13T14:09:00Z"),
             headline_rewritten: "Rates stay put".into(),
             summary: "Summary.".into(),
