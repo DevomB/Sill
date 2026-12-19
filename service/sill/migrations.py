@@ -128,7 +128,14 @@ def _3_call_ledger(db: sqlite3.Connection, now: str) -> None:
     db.execute("create index call_ledger_day on call_ledger (local_day)")
 
 
-STEPS = (_1_meta_and_settings, _2_articles_selections_feedback, _3_call_ledger)
+def _4_call_roles(db: sqlite3.Connection, now: str) -> None:
+    # The ledger counts attempts by model role instead of provider.
+    db.execute("alter table call_ledger rename column provider to role")
+    db.execute(
+        "update call_ledger set role = case role"
+        " when 'claude' then 'primary' when 'codex' then 'fallback' else role end")
+
+STEPS = (_1_meta_and_settings, _2_articles_selections_feedback, _3_call_ledger, _4_call_roles)
 
 
 def migrate(db: sqlite3.Connection, now: str) -> int:

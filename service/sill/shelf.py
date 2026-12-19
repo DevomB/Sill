@@ -66,11 +66,11 @@ def status(store, clock, current: dict) -> dict:
             "day": day,
             "used": used,
             "limit": limit,
-            "by_provider": ledger.by_provider(store, day),
-            "recent_per_update": None,     # measured over updates, which phase 3 brings
+            "by_role": ledger.by_role(store, day),
+            "recent_per_update": None, # measured over updates, which phase 3 brings
         },
         "models": [
-            {"provider": provider, "model": model, "role": role, "state": "unknown", "checked_at": None}
-            for provider, model, role in config.MODELS
+            {"model": model, "role": role, "state": "unknown", "checked_at": None}
+            for model, role in config.MODELS
         ],
     }

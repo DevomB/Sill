@@ -64,7 +64,7 @@ def article(n: int, **changes) -> dict:
         "opening_lines": f"Opening lines {n}.", "access": "full",
         "body": [{"type": "paragraph", "text": f"Body text of article {n}."}],
         "alternatives": [], "deeper": [], "prepared": "ready",
-        "ai": {"written_by": {"provider": "claude", "model": "sonnet"}, "written_at": NOW,
+        "ai": {"written_by": {"model": "ci/deepseek-v4.1-flash-1214"}, "written_at": NOW,
                "headline_rewritten": f"Rewritten headline {n}", "summary": f"Summary of article {n}.",
                "summary_basis": "full", "context": [], "notes": [], "terms": []},
         "why": {"code": "follows_topic", "text": "You follow Test topic."},

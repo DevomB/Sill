@@ -122,24 +122,24 @@ class Ledger(Seeded):
     def test_a_new_store_has_counted_nothing(self):
         self.assertEqual(self.calls(), {
             "day": "2026-11-15", "used": 0, "limit": 40,
-            "by_provider": {"claude": 0, "codex": 0}, "recent_per_update": None})
+            "by_role": {"primary": 0, "fallback": 0}, "recent_per_update": None})
 
-    def test_each_attempt_is_counted_for_its_provider(self):
-        self.assertEqual(self.changed("dev.count_call", {"provider": "claude"}, "status"), {"used": 1})
+    def test_each_attempt_is_counted_for_its_role(self):
+        self.assertEqual(self.changed("dev.count_call", {"role": "primary"}, "status"), {"used": 1})
         self.assertEqual(
-            self.changed("dev.count_call", {"provider": "codex", "input_bytes": 1200}, "status"), {"used": 2})
+            self.changed("dev.count_call", {"role": "fallback", "input_bytes": 1200}, "status"), {"used": 2})
         self.assertEqual(
-            self.changed("dev.count_call", {"provider": "claude", "input_bytes": 0}, "status"), {"used": 3})
+            self.changed("dev.count_call", {"role": "primary", "input_bytes": 0}, "status"), {"used": 3})
         calls = self.calls()
-        self.assertEqual((calls["used"], calls["by_provider"]), (3, {"claude": 2, "codex": 1}))
+        self.assertEqual((calls["used"], calls["by_role"]), (3, {"primary": 2, "fallback": 1}))
         stored = self.store.db.execute(
-            "select local_day, started_at, provider, input_bytes, outcome from call_ledger order by id").fetchall()
+            "select local_day, started_at, role, input_bytes, outcome from call_ledger order by id").fetchall()
         self.assertEqual([tuple(row) for row in stored], [
-            ("2026-11-15", NOW, "claude", 0, None), ("2026-11-15", NOW, "codex", 1200, None),
-            ("2026-11-15", NOW, "claude", 0, None)])
+            ("2026-11-15", NOW, "primary", 0, None), ("2026-11-15", NOW, "fallback", 1200, None),
+            ("2026-11-15", NOW, "primary", 0, None)])
 
     def test_an_attempt_that_failed_stays_counted(self):
-        self.result("dev.count_call", {"provider": "claude"})
+        self.result("dev.count_call", {"role": "primary"})
         number = self.store.db.execute("select id from call_ledger").fetchone()[0]
         self.store.run(lambda: ledger.finish(self.store, number, "failed", 1.5))
         self.assertEqual(self.calls()["used"], 1)
@@ -147,10 +147,10 @@ class Ledger(Seeded):
 
     def test_at_the_limit_an_attempt_is_refused_and_not_stored(self):
         self.result("settings.set", {"changes": {"advanced": {"call_limit": 2}}})
-        self.result("dev.count_call", {"provider": "claude"})
-        self.result("dev.count_call", {"provider": "codex"})
-        for provider in ("claude", "codex"):        # one limit across both
-            error = self.refusal("dev.count_call", {"provider": provider})
+        self.result("dev.count_call", {"role": "primary"})
+        self.result("dev.count_call", {"role": "fallback"})
+        for role in ("primary", "fallback"):        # one limit across both
+            error = self.refusal("dev.count_call", {"role": role})
             self.assertEqual((error["code"], error["message"]), ("limit_reached", "Today's model calls are used."))
         self.assertEqual(self.count("call_ledger"), 2)
         self.assertEqual(self.calls()["used"], 2)
@@ -158,9 +158,9 @@ class Ledger(Seeded):
     def test_at_the_limit_the_shelf_says_so_and_saved_articles_still_open(self):
         self.hold(S1, [1])
         self.result("settings.set", {"changes": {"advanced": {"call_limit": 2}}})
-        self.result("dev.count_call", {"provider": "claude"})
+        self.result("dev.count_call", {"role": "primary"})
         self.assertEqual(self.state_of_shelf(), "up_to_date")
-        self.result("dev.count_call", {"provider": "claude"})
+        self.result("dev.count_call", {"role": "primary"})
         self.assertEqual(self.state_of_shelf(), "processing_limit")
         self.assertEqual(self.quiet("article.get", {"id": a(1)})["id"], a(1))
         self.assertEqual(self.quiet("selection.get", {"id": S1})["id"], S1)
@@ -170,14 +170,14 @@ class Ledger(Seeded):
     def test_lowering_the_limit_to_what_is_used_reaches_it_at_once(self):
         self.hold(S1, [1])
         for _ in range(3):
-            self.result("dev.count_call", {"provider": "claude"})
+            self.result("dev.count_call", {"role": "primary"})
         self.changed("settings.set", {"changes": {"advanced": {"call_limit": 3}}}, "settings", "status")
         self.assertEqual(self.state_of_shelf(), "processing_limit")
         self.result("settings.set", {"changes": {"advanced": {"call_limit": 2}}})
         self.assertEqual(self.state_of_shelf(), "processing_limit")
         calls = self.calls()
         self.assertEqual((calls["used"], calls["limit"]), (3, 2))
-        self.assertEqual(self.refusal("dev.count_call", {"provider": "codex"})["code"], "limit_reached")
+        self.assertEqual(self.refusal("dev.count_call", {"role": "fallback"})["code"], "limit_reached")
 
     def test_the_limit_comes_before_a_selection_that_waits(self):
         self.hold(S1, [1])
@@ -185,7 +185,7 @@ class Ledger(Seeded):
         self.result("settings.set", {"changes": {"advanced": {"call_limit": 2}}})
         self.assertEqual(self.state_of_shelf(), "new_selection_ready")
         for _ in range(2):
-            self.result("dev.count_call", {"provider": "codex"})
+            self.result("dev.count_call", {"role": "fallback"})
         shelf = self.shelf()
         self.assertEqual(shelf["status"]["state"], "processing_limit")
         self.assertEqual(shelf["pending"]["selection_id"], P, "it can still be shown")
@@ -193,26 +193,26 @@ class Ledger(Seeded):
     def test_before_the_first_selection_the_state_is_the_first_launch(self):
         self.result("settings.set", {"changes": {"advanced": {"call_limit": 2}}})
         for _ in range(2):
-            self.result("dev.count_call", {"provider": "claude"})
+            self.result("dev.count_call", {"role": "primary"})
         self.assertEqual(self.state_of_shelf(), "first_launch")
 
     def test_the_count_starts_again_at_local_midnight_east_of_utc(self):
         self.zone("Pacific/Auckland")       # thirteen hours ahead on this date
         self.clock_at("2026-11-15T10:59:59Z")
-        self.result("dev.count_call", {"provider": "claude"})
+        self.result("dev.count_call", {"role": "primary"})
         calls = self.calls()
         self.assertEqual((calls["day"], calls["used"]), ("2026-11-15", 1))
         self.clock_at("2026-11-15T11:00:00Z")
         calls = self.calls()
         self.assertEqual((calls["day"], calls["used"]), ("2026-11-16", 0))
-        self.assertEqual(self.result("dev.count_call", {"provider": "codex"}), {"used": 1})
+        self.assertEqual(self.result("dev.count_call", {"role": "fallback"}), {"used": 1})
         self.clock_at("2026-11-15T10:59:59Z")
-        self.assertEqual(self.calls()["by_provider"], {"claude": 1, "codex": 0}, "each day keeps its own count")
+        self.assertEqual(self.calls()["by_role"], {"primary": 1, "fallback": 0}, "each day keeps its own count")
 
     def test_the_count_starts_again_at_local_midnight_west_of_utc(self):
         self.zone("America/Los_Angeles")    # eight hours behind on this date
         self.clock_at("2026-11-15T07:59:59Z")
-        self.result("dev.count_call", {"provider": "claude"})
+        self.result("dev.count_call", {"role": "primary"})
         calls = self.calls()
         self.assertEqual((calls["day"], calls["used"]), ("2026-11-14", 1))
         self.clock_at("2026-11-15T08:00:00Z")
@@ -223,27 +223,27 @@ class Ledger(Seeded):
         self.hold(S1, [1])
         self.result("settings.set", {"changes": {"advanced": {"call_limit": 2}}})
         for _ in range(2):
-            self.result("dev.count_call", {"provider": "claude"})
+            self.result("dev.count_call", {"role": "primary"})
         self.assertEqual(self.state_of_shelf(), "processing_limit")
         self.clock_at("2026-11-16T00:00:00Z")
         self.assertEqual(self.state_of_shelf(), "up_to_date")
-        self.assertEqual(self.result("dev.count_call", {"provider": "claude"}), {"used": 1})
+        self.assertEqual(self.result("dev.count_call", {"role": "primary"}), {"used": 1})
 
     def test_the_count_is_still_there_after_a_restart(self):
-        self.result("dev.count_call", {"provider": "claude", "input_bytes": 10})
-        self.result("dev.count_call", {"provider": "codex"})
+        self.result("dev.count_call", {"role": "primary", "input_bytes": 10})
+        self.result("dev.count_call", {"role": "fallback"})
         self.open()
         calls = self.calls()
-        self.assertEqual((calls["used"], calls["by_provider"]), (2, {"claude": 1, "codex": 1}))
-        self.assertEqual(self.result("dev.count_call", {"provider": "claude"}), {"used": 3})
+        self.assertEqual((calls["used"], calls["by_role"]), (2, {"primary": 1, "fallback": 1}))
+        self.assertEqual(self.result("dev.count_call", {"role": "primary"}), {"used": 3})
 
     def test_what_is_refused(self):
         cases = (
-            {}, {"provider": "gemini"}, {"provider": None}, {"provider": ["claude"]},
-            {"provider": "claude", "input_bytes": -1}, {"provider": "claude", "input_bytes": 1.0},
-            {"provider": "claude", "input_bytes": True}, {"provider": "claude", "input_bytes": "5"},
-            {"provider": "claude", "input_bytes": None}, {"provider": "claude", "input_bytes": 2 ** 31},
-            {"provider": "claude", "purpose": "summary"},
+            {}, {"role": "gemini"}, {"role": None}, {"role": ["primary"]},
+            {"role": "primary", "input_bytes": -1}, {"role": "primary", "input_bytes": 1.0},
+            {"role": "primary", "input_bytes": True}, {"role": "primary", "input_bytes": "5"},
+            {"role": "primary", "input_bytes": None}, {"role": "primary", "input_bytes": 2 ** 31},
+            {"role": "primary", "purpose": "summary"},
         )
         for params in cases:
             with self.subTest(params=params):
@@ -460,7 +460,7 @@ class Clear(Seeded):
         self.result("article.reading", {"id": a(2), "reached_end": True})
         note = self.result("feedback.add", {"article_id": a(3), "direction": "more", "scope": "subject"})
         self.result("settings.set", {"changes": {"general": {"shelf_edge": "left"}}})
-        self.result("dev.count_call", {"provider": "claude"})
+        self.result("dev.count_call", {"role": "primary"})
         self.hold(S2, [4])
         before = self.quiet("settings.get", {})
         self.assertEqual(self.result("data.clear", {}), {"removed": 3, "remaining": 1})
@@ -505,10 +505,10 @@ class Filled(Seeded):
             "general": {"shelf_edge": "left"}, "advanced": {"call_limit": 12},
             "interests": {"topics": {"Shipping": "more"}, "primers": "sometimes"},
             "level": {"areas": {"AI and technology": "comfortable"}, "notes": "detailed"}}})
-        self.result("dev.count_call", {"provider": "claude", "input_bytes": 900})
-        self.result("dev.count_call", {"provider": "codex", "input_bytes": 100})
+        self.result("dev.count_call", {"role": "primary", "input_bytes": 900})
+        self.result("dev.count_call", {"role": "fallback", "input_bytes": 100})
         self.clock_at(at(days=1))
-        self.result("dev.count_call", {"provider": "claude", "input_bytes": 50})
+        self.result("dev.count_call", {"role": "primary", "input_bytes": 50})
         return note
 
     def read(self, path: str) -> dict:
@@ -538,7 +538,7 @@ class Export(Filled):
             "calls.jsonl", "feedback.jsonl", "hidden.jsonl", f"kept/{a(1)}.json", "manifest.json",
             "reading.jsonl", "settings.json"])
         self.assertEqual(parts["manifest.json"], {
-            "format": 1, "service": VERSION, "contract": CONTRACT, "storage": 3,
+            "format": 1, "service": VERSION, "contract": CONTRACT, "storage": 4,
             "exported_at": at(days=1), "store_created_at": NOW,
             "records": {"feedback": 1, "hidden": 1, "reading": 4, "call_days": 2, "kept": 1},
             "kept": [{"article_id": a(1), "kept_at": at(seconds=60)}]})
@@ -553,12 +553,12 @@ class Export(Filled):
             {"article_id": a(n), "topic": "Test topic", "subject": "Test subject", "seen_at": NOW,
              "read_at": at(seconds=60) if n == 3 else None} for n in (1, 2, 3, 4)])
         self.assertEqual(parts["calls.jsonl"], [
-            {"day": "2026-11-15", "calls": 2, "by_provider": {"claude": 1, "codex": 1}, "input_bytes": 1000},
-            {"day": "2026-11-16", "calls": 1, "by_provider": {"claude": 1, "codex": 0}, "input_bytes": 50}])
+            {"day": "2026-11-15", "calls": 2, "by_role": {"primary": 1, "fallback": 1}, "input_bytes": 1000},
+            {"day": "2026-11-16", "calls": 1, "by_role": {"primary": 1, "fallback": 0}, "input_bytes": 50}])
         kept = parts[f"kept/{a(1)}.json"]
         self.assertEqual(problems(kept, "article.json"), [])
         self.assertEqual(kept, self.quiet("article.get", {"id": a(1)}))
-        self.assertEqual(kept["ai"]["written_by"], {"provider": "claude", "model": "sonnet"})
+        self.assertEqual(kept["ai"]["written_by"], {"model": "ci/deepseek-v4.1-flash-1214"})
         self.assertEqual(kept["ai"]["summary"], "Summary of article 1.")
         self.assertEqual(kept["body"], [{"type": "paragraph", "text": "Body text of article 1."}])
 

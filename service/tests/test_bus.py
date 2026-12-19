@@ -567,7 +567,7 @@ class Filled(BusCase):
         note = self.call("feedback.add", {"article_id": a(1), "direction": "less", "scope": "source"})
         self.call("settings.set", {"changes": {"level": {"notes": "detailed"}, "advanced": {"call_limit": 12}}},
                   "settings", "status")
-        self.assertEqual(self.call("dev.count_call", {"provider": "claude", "input_bytes": 10}, "status"), {"used": 1})
+        self.assertEqual(self.call("dev.count_call", {"role": "primary", "input_bytes": 10}, "status"), {"used": 1})
 
         # The export: one new private file in the directory the link leads to, and nothing announced.
         first = Path(self.call("data.export", {"directory": str(link)})["path"])
@@ -642,22 +642,22 @@ class Filled(BusCase):
         self.put(held)
         self.show(S1, [held], created_at="2026-11-15T10:00:00Z")     # before one is shown the state is first launch
         self.call("settings.set", {"changes": {"advanced": {"call_limit": 2}}}, "settings", "status")
-        self.assertEqual(self.call("dev.count_call", {"provider": "claude", "input_bytes": 100}, "status"), {"used": 1})
-        self.assertEqual(self.call("dev.count_call", {"provider": "codex"}, "status"), {"used": 2})
-        self.assertEqual(self.refused("dev.count_call", {"provider": "claude"})["code"], "limit_reached")
+        self.assertEqual(self.call("dev.count_call", {"role": "primary", "input_bytes": 100}, "status"), {"used": 1})
+        self.assertEqual(self.call("dev.count_call", {"role": "fallback"}, "status"), {"used": 2})
+        self.assertEqual(self.refused("dev.count_call", {"role": "primary"})["code"], "limit_reached")
         full = self.status()
         self.assertEqual(full["state"], "processing_limit")
-        self.assertEqual({key: full["calls"][key] for key in ("day", "used", "limit", "by_provider")},
-                         {"day": "2026-11-15", "used": 2, "limit": 2, "by_provider": {"claude": 1, "codex": 1}})
+        self.assertEqual({key: full["calls"][key] for key in ("day", "used", "limit", "by_role")},
+                         {"day": "2026-11-15", "used": 2, "limit": 2, "by_role": {"primary": 1, "fallback": 1}})
         self.heard()
         self.stop()
 
         self.serve("2026-11-15T10:59:59Z", **zone)       # the same local day
         self.assertEqual(self.status(), dict(full))
-        self.assertEqual(self.refused("dev.count_call", {"provider": "codex"})["code"], "limit_reached")
+        self.assertEqual(self.refused("dev.count_call", {"role": "fallback"})["code"], "limit_reached")
         self.call("settings.set", {"changes": {"advanced": {"call_limit": 3}}}, "settings", "status")
         self.assertNotEqual(self.status()["state"], "processing_limit")
-        self.assertEqual(self.call("dev.count_call", {"provider": "codex"}, "status"), {"used": 3})
+        self.assertEqual(self.call("dev.count_call", {"role": "fallback"}, "status"), {"used": 3})
         self.assertEqual(self.status()["state"], "processing_limit")
         self.heard()
         self.stop()
@@ -665,9 +665,9 @@ class Filled(BusCase):
         self.serve("2026-11-15T11:00:00Z", **zone)       # the next local day
         fresh = self.status()
         self.assertNotEqual(fresh["state"], "processing_limit")
-        self.assertEqual({key: fresh["calls"][key] for key in ("day", "used", "limit", "by_provider")},
-                         {"day": "2026-11-16", "used": 0, "limit": 3, "by_provider": {"claude": 0, "codex": 0}})
-        self.assertEqual(self.call("dev.count_call", {"provider": "claude"}, "status"), {"used": 1})
+        self.assertEqual({key: fresh["calls"][key] for key in ("day", "used", "limit", "by_role")},
+                         {"day": "2026-11-16", "used": 0, "limit": 3, "by_role": {"primary": 0, "fallback": 0}})
+        self.assertEqual(self.call("dev.count_call", {"role": "primary"}, "status"), {"used": 1})
         self.heard()
 
 

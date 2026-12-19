@@ -14,10 +14,10 @@ APP_ID = "invalid.sill.Sill"
 
 PROFILE = re.compile(r"([a-z][a-z0-9]{0,15}(-[a-z0-9]{1,15}){0,3})?")
 
-# What Sill asks each CLI for: provider, model, role.
+# The model chain, in order: the model identifier and its role.
 MODELS = (
-    ("claude", "sonnet", "primary"),
-    ("codex", "gpt-6.1-terra", "fallback"),
+    ("ci/deepseek-v4.1-flash-1214", "primary"),
+    ("ci/gemini-3.8-flash", "fallback"),
 )
 
 

@@ -367,13 +367,13 @@ class Service:
 
     def dev_count_call(self, params: dict) -> dict:
         """Count one model attempt, as the updater will before it launches one."""
-        only(params, "provider", "input_bytes")
-        provider = choice(params, "provider", ledger.PROVIDERS)
+        only(params, "role", "input_bytes")
+        role = choice(params, "role", ledger.ROLES)
         size = params.get("input_bytes", 0)
         if type(size) is not int or not 0 <= size <= ledger.MAX_INPUT_BYTES:
             raise ContractError("invalid_params", "input_bytes is a whole number, zero or more.")
         limit = settings.read(self.store)["advanced"]["call_limit"]
-        if ledger.reserve(self.store, self.clock, provider, "dev", size, limit) is None:
+        if ledger.reserve(self.store, self.clock, role, "dev", size, limit) is None:
             raise ContractError("limit_reached", "Today's model calls are used.")
         self.store.touch("status")
         return {"used": ledger.used(self.store, self.clock.local_day())}

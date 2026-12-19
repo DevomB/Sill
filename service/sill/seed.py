@@ -68,7 +68,7 @@ def _stub(row: dict, created_at: str) -> dict:
     if ready != (row["headline_rewritten"] is not None) or ready != (row["summary"] is not None):
         raise ContractError(
             "invalid_params", "A row carries a rewritten headline and a summary exactly when it is ready.")
-    provider, model, _role = config.MODELS[0]
+    model, _role = config.MODELS[0]
     return {
         "id": row["article_id"], "kind": row["kind"], "topic": row["topic"], "subject": row["subject"],
         "neighbour_of": row["neighbour_of"], "source": row["source"],
@@ -79,7 +79,7 @@ def _stub(row: dict, created_at: str) -> dict:
         "body": [], "alternatives": [], "deeper": [],
         "prepared": row["prepared"],
         "ai": None if not ready else {
-            "written_by": {"provider": provider, "model": model}, "written_at": created_at,
+            "written_by": {"model": model}, "written_at": created_at,
             "headline_rewritten": row["headline_rewritten"], "summary": row["summary"],
             "summary_basis": "full" if row["access"] == "full" else "excerpt",
             "context": [], "notes": [], "terms": [],

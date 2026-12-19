@@ -5,7 +5,7 @@
   feedback.jsonl      each More and Less note, as stored
   hidden.jsonl        each hidden article: its id and when it was hidden
   reading.jsonl       each article seen or read to the end: its id, topic, subject and the two times
-  calls.jsonl         model attempts counted on each local day, in all and for each provider
+  calls.jsonl model attempts counted on each local day, in all and for each role
   kept/<id>.json      each kept article as `article.get` gives it, with its AI text and who wrote it
 
 A `.jsonl` file holds one JSON object on each line. Ids and times are the stored ones. The file is
