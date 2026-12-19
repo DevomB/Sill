@@ -462,6 +462,85 @@ class AlternativesTests(StoreCase):
             "select alternatives from article where id = ?", (story_id,)).fetchone()[0])
         self.assertTrue(any(alt["url"] == other and alt["article_id"] == addresses.article_id(other) for alt in alts), alts)
 
+class ExplainerTests(StoreCase):
+    def test_index_links_become_primer_articles_with_null_date(self):
+        index_url = "https://example.org/explainers"
+        link = "https://example.org/explainers/what-is-inflation"
+        index_html = f'<html><body><nav><a href="/">Home</a></nav><a href="/explainers/what-is-inflation">What is inflation?</a><a href="https://other.example/explainers/x">elsewhere</a></body></html>'
+        table = {
+            "https://example.org/robots.txt": response("https://example.org/robots.txt", "", headers={"content-type": "text/plain"}),
+            index_url: response(index_url, index_html),
+            link: response(link, page("What is inflation?", ["A " * 200] * 5)),
+        }
+        transport = FakeTransport(table)
+        fetcher = http.Fetcher(transport, clock=lambda: NOW)
+        retriever = retrieval.Retriever(fetcher, provider=None)
+        source = registry.Source(id="ex-explainers", name="Example Explainers", type="primary", kind="primary",
+                                 label="Primary source", areas=("macro",), url=index_url, role="explainer")
+        ingester = ingest.Ingester(self.store, fetcher, retriever, sources=lambda: (source,),
+                                   settings={"advanced": {"full_text_retrieval": False}})
+        report = ingester.run(NOW)
+        aid = addresses.article_id(link)
+        self.assertEqual(report.fetched, [aid])
+        row = self.store.db.execute(
+            "select kind, published_at, why_code, source_type from article where id = ?", (aid,)).fetchone()
+        self.assertEqual(row["kind"], "primer")
+        self.assertIsNone(row["published_at"])
+        self.assertEqual(row["why_code"], "primer")
+        self.assertEqual(row["source_type"], "primary")
+
+    def test_index_links_off_host_are_ignored(self):
+        from sill import explainers
+        markup = '<a href="https://other.example/explainers/x">X</a><a href="/explainers/good">Good</a><a href="/other">No</a>'
+        links = explainers.parse_index(markup, "https://example.org/explainers")
+        self.assertEqual([item.url for item in links], ["https://example.org/explainers/good"])
+
+class FeedDedupTests(StoreCase):
+    def test_same_story_in_two_feeds_is_fetched_once(self):
+        feed_a = "https://a.example/feed.xml"
+        feed_b = "https://b.example/feed.xml"
+        story_a = "https://a.example/rates-cut-story"
+        story_b = "https://b.example/rates-cut-story"
+        source_a = registry.Source(id="a", name="Wire A", type="news", kind="news", label="News", areas=("macro",), url=feed_a, role="feed")
+        source_b = registry.Source(id="b", name="Wire B", type="news", kind="news", label="News", areas=("macro",), url=feed_b, role="feed")
+        table = {
+            "https://a.example/robots.txt": response("https://a.example/robots.txt", "", headers={"content-type": "text/plain"}),
+            "https://b.example/robots.txt": response("https://b.example/robots.txt", "", headers={"content-type": "text/plain"}),
+            feed_a: response(feed_a, rss([("Fed cuts rates by a quarter point", story_a, "Wed, 18 Nov 2026 10:00:00 GMT")])),
+            feed_b: response(feed_b, rss([("Fed cuts rates by a quarter point", story_b, "Wed, 18 Nov 2026 10:00:00 GMT")])),
+            story_a: response(story_a, page("Fed cuts rates", ["A " * 200] * 5)),
+            story_b: response(story_b, page("Fed cuts rates", ["A " * 200] * 5)),
+        }
+        transport = FakeTransport(table)
+        fetcher = http.Fetcher(transport, clock=lambda: NOW)
+        retriever = retrieval.Retriever(fetcher, provider=None)
+        ingester = ingest.Ingester(self.store, fetcher, retriever, sources=lambda: (source_a, source_b),
+                                   settings={"advanced": {"full_text_retrieval": False}})
+        report = ingester.run(NOW)
+        self.assertEqual(len(report.fetched), 1)
+        self.assertIn(story_a, transport.calls)
+        self.assertNotIn(story_b, transport.calls)
+
+    def test_refresh_does_not_refetch_a_stored_item_under_its_address(self):
+        feed_a = "https://a.example/feed.xml"
+        story_a = "https://a.example/rates-cut-story"
+        source_a = registry.Source(id="a", name="Wire A", type="news", kind="news", label="News", areas=("macro",), url=feed_a, role="feed")
+        table = {
+            "https://a.example/robots.txt": response("https://a.example/robots.txt", "", headers={"content-type": "text/plain"}),
+            feed_a: response(feed_a, rss([("Fed cuts rates by a quarter point", story_a, "Wed, 18 Nov 2026 10:00:00 GMT")])),
+            story_a: response(story_a, page("Fed cuts rates", ["A " * 200] * 5)),
+        }
+        transport = FakeTransport(table)
+        fetcher = http.Fetcher(transport, clock=lambda: NOW)
+        retriever = retrieval.Retriever(fetcher, provider=None)
+        settings_doc = {"advanced": {"full_text_retrieval": False}}
+        first = ingest.Ingester(self.store, fetcher, retriever, sources=lambda: (source_a,), settings=settings_doc).run(NOW)
+        self.assertEqual(first.fetched, [addresses.article_id(story_a)])
+        transport.calls.clear()
+        second = ingest.Ingester(self.store, fetcher, retriever, sources=lambda: (source_a,), settings=settings_doc).run(NOW)
+        self.assertEqual(second.fetched, [])
+        self.assertNotIn(story_a, transport.calls)
+
 class CoverageTests(StoreCase):
     def test_same_story_from_stored_article_and_candidates(self):
         source = registry.Source(id="a", name="Source A", type="news", kind="news", label="News", areas=("macro",), url="https://a.example/feed", role="feed")

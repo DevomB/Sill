@@ -18,7 +18,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, field
 
-from . import articles, coverage, feeds, extract, settings as settings_module
+from . import articles, coverage, explainers, feeds, extract, settings as settings_module
 from .addresses import AddressError, article_id, canonical
 from .http import FetchError, Fetcher
 from .retrieval import MIN_FULL_WORDS, Outcome, Retriever
@@ -135,7 +135,8 @@ def build_article(source: Source, candidate: Candidate, outcome: Outcome, now: s
         "deeper": [],
         "prepared": "waiting",
         "ai": None,
-        "why": dict(PLACEHOLDER_WHY),
+        "why": ({"code": "primer", "text": "An explainer for a topic you follow."}
+                if source.role == "explainer" else dict(PLACEHOLDER_WHY)),
         "state": {"new": False, "seen": False, "read": False, "kept": False, "kept_at": None, "hidden": False},
     }
 
@@ -198,6 +199,15 @@ class Ingester:
     def _put(self, doc: dict, now: str) -> None:
         self._store(lambda: articles.put(self.store, doc, now))
 
+    def _index_links(self, source: Source) -> list:
+        """Fetch one explainer index page and parse its explainer links (bounded, robots)."""
+        response = self.fetcher.get(source.url, purpose="explainer_index",
+                                    accept="text/html,application/xhtml+xml;q=0.9,*/*;q=0.1")
+        if response.status != 200:
+            raise FetchError("http", f"explainer index answered {response.status}", status=response.status)
+        markup = response.body.decode("utf-8", errors="replace")
+        return explainers.parse_index(markup, response.url)
+
     def _alternatives(self, candidate: Candidate, candidates: list | None) -> list[dict]:
         """Readable coverage of this story from stored articles and harvested candidates."""
         try:
@@ -237,8 +247,47 @@ class Ingester:
                     continue # dated in the future by more than FUTURE_DAYS: a broken clock or feed
                 if item.id in candidates:
                     continue # the same address in another feed: the first source keeps it
+                if any(c.source.id != item.source.id and coverage.same_story(c.headline, item.headline)
+                       for c in candidates.values()):
+                    continue # the same story carried by another feed: the first source keeps it
                 candidates[item.id] = item
         all_candidates = list(candidates.values())
+        # Explainer indexes: fetch each verified index page, then its linked explainer pages.
+        explainer_candidates: list[Candidate] = []
+        for source in (s for s in listed if s.role == "explainer" and (source_ids is None or s.id in source_ids)):
+            try:
+                links = self._index_links(source)
+            except (FetchError, feeds.FeedError):
+                report.feeds_failed.append({"source": source.id, "reason": "malformed"})
+                continue
+            report.feeds_checked += 1
+            for link in links:
+                try:
+                    address = canonical(link.url)
+                    aid = article_id(address)
+                except AddressError:
+                    continue
+                headline = clip(clean_inline(link.title), 300)
+                explainer_candidates.append(Candidate(
+                    source=source, address=address, id=aid, headline=headline or address,
+                    published_at=None, summary=""))
+        for candidate in explainer_candidates:
+            aid = candidate.id
+            if self._stored(aid):
+                continue
+            if limit is not None and len(report.fetched) + len(report.partial) + len(report.unavailable) >= limit:
+                break
+            outcome = self.retriever.fetch_article(candidate.address, source_id=candidate.source.id,
+                                                   full_text_retrieval=self.full_text_enabled)
+            if outcome.access == "none":
+                report.unavailable.append((aid, outcome.reason))
+                continue
+            doc = build_article(candidate.source, candidate, outcome, now)
+            self._put(doc, now)
+            if outcome.access == "full":
+                report.fetched.append(aid)
+            else:
+                report.partial.append(aid)
         for aid, candidate in candidates.items():
             if self._stored(aid):
                 continue
