@@ -57,3 +57,20 @@ Commits reviewed: `b99c977` (standalone CLI parsing), `f8f740e` (keyboard action
 - Isolated private bus + headless mutter (same harness as above, fixture `a_fixture0000`): reader stayed alive past 3 seconds; no `Gtk-CRITICAL`/`Adwaita-WARNING` (no "can not open files", no startup signal critical, no BreakpointBin warning).
 - Wayland protocol showed the reader toplevel: `xdg_surface#69` -> `xdg_toplevel#70`, `set_title("Sill")`, `set_app_id("org.sill.Reader.Dev")`, `xdg_dialog_v1#72`, configure `1200x860`, `set_window_geometry(25, 25, 1200, 860)`, `set_min_size(360, 400)`, 3 surface commits. Process then killed manually.
 - **Reader display verification passes.** Remaining phase-4 items are shell/settings/library work and the final integration gate.
+
+## Phase-4 gate at `c4197df` (2026-12-19 11:20)
+
+Clean-HEAD snapshot (`git archive HEAD` extracted to a temp dir, so in-progress uncommitted worker files are excluded):
+
+- Service suite: `Ran 429 tests in 10.340s — OK` (429 pass, 0 fail).
+- Contract check: 11 vector files (158 cases) + 4 small-method bounds — exit 0.
+- Workspace `cargo check --manifest-path app/Cargo.toml`: exit 0, no warnings (23.61s).
+
+Commits covered: `1af0087` reader, `0fb5e32` report, `b5d8f36` shell palette/type/library states, `c4197df` model-decision record.
+
+Working-tree caveat at the same time: `service/sill/models.py` and `service/sill/scheduler.py` are untracked and `service/sill/selections.py` / `service/sill/shelf.py` are modified by the model worker. Running the suite against the working tree (not HEAD) produced 2–3 transient failures:
+- `test_core.Envelope.test_a_method_the_service_does_not_have`: `models.check` is no longer unknown once the uncommitted `models.py` exposes it.
+- `test_pipeline.PipelineBehaviourTests.test_sources_unavailable_is_a_failed_update`: status `first_launch` instead of `update_failed`.
+- `test_selections.Refresh.test_it_does_not_move_the_time_of_the_last_update`: `updated_at` changed from `2026-11-15T08:00:00Z` to `2026-11-15T12:00:00Z`.
+
+These belong to the uncommitted model work, not HEAD; rerun the gate after model commits.
