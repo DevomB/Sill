@@ -20,6 +20,12 @@ pub const SHELF_XML: &str = r#"
     <method name="Looked"/>
     <method name="FocusLost"/>
     <method name="Quit"/>
+    <method name="Edge">
+      <arg name="edge" type="s" direction="out"/>
+    </method>
+    <signal name="EdgeChanged">
+      <arg name="edge" type="s"/>
+    </signal>
   </interface>
 </node>
 "#;
@@ -53,6 +59,7 @@ pub fn profile() -> String {
 pub fn register(
     connection: &gio::DBusConnection,
     handler: Rc<dyn Fn(Command)>,
+    edge: Rc<dyn Fn() -> String>,
 ) -> Result<gio::RegistrationId, glib::Error> {
     let node = gio::DBusNodeInfo::for_xml(SHELF_XML)?;
     let interface = node.interfaces().into_iter().next().ok_or_else(|| {
@@ -77,6 +84,17 @@ pub fn register(
                 "Quit" => {
                     handler(Command::Quit);
                     invocation.return_value(None);
+                }
+                "Edge" => {
+                    let value = edge();
+                    if value != "left" && value != "right" {
+                        invocation.return_error(
+                            gio::DBusError::Failed,
+                            "the shelf edge must be left or right",
+                        );
+                        return;
+                    }
+                    invocation.return_value(Some(&glib::Variant::from(value.as_str())));
                 }
                 _ => invocation.return_error(
                     gio::DBusError::UnknownMethod,

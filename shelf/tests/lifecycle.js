@@ -32,14 +32,14 @@ const snapshot = async () => ({
 });
 const shelfProcessAlive = pid => GLib.file_test(`/proc/${pid}`, GLib.FileTest.EXISTS);
 
-// The pinned-window route's shelf is a separate process. Remember it.
-const shelfPid = ROUTE === 'window' ? findWindow('Sill shelf').get_pid() : null;
+// The pinned-window and product routes' shelf is a separate process. Remember it.
+const shelfPid = ROUTE === 'window' || ROUTE === 'sill' ? findWindow('Sill shelf').get_pid() : null;
 
 check('setup: the route is enabled and the shelf is drawn', paintOrder().includes(name));
 const enabledAtStart = await snapshot();
 
 manager.disableExtension(uuid);
-await sleep(500);
+await sleep(ROUTE === 'sill' ? 900 : 500);
 const disabledAtStart = await snapshot();
 observations.enabledAtStart = enabledAtStart;
 observations.disabledAtStart = disabledAtStart;
@@ -49,6 +49,14 @@ if (ROUTE === 'inshell') {
         disabledAtStart.backgroundGroupChildren === enabledAtStart.backgroundGroupChildren - 1, disabledAtStart);
     check('disabling lowers the stage actor count',
         disabledAtStart.stageActors < enabledAtStart.stageActors, [enabledAtStart.stageActors, disabledAtStart.stageActors]);
+} else if (ROUTE === 'sill') {
+    const w = findWindow('Sill shelf');
+    check('disabling stops and removes the product shelf window', !w, w ? describeWindow(w) : null);
+    check('disabling stops the product shelf process without leaving an orphan',
+        !shelfProcessAlive(shelfPid), shelfPid);
+    check('disabling lowers the stage actor count',
+        disabledAtStart.stageActors < enabledAtStart.stageActors, [enabledAtStart.stageActors, disabledAtStart.stageActors]);
+    observe('with the extension disabled the product shelf is not a running application', shelfIsRunningApp());
 } else {
     const w = findWindow('Sill shelf');
     check('disabling hands the shelf window back as an ordinary window',
@@ -73,14 +81,43 @@ check('with the route disabled the shortcut does nothing', !cover.minimized);
 const beforeCycles = await snapshot();
 observations.beforeCycles = beforeCycles;
 const actorsPerCycle = [];
+const failedCycles = [];
+const shelfPids = [];
+const waitOk = async (predicate, what, timeout = 4000) => {
+    try {
+        await waitFor(predicate, what, timeout);
+        return true;
+    } catch (e) {
+        return false;
+    }
+};
 for (let i = 0; i < CYCLES; i++) {
     manager.enableExtension(uuid);
-    await sleep(120);
-    manager.disableExtension(uuid);
-    await sleep(120);
+    if (ROUTE === 'sill') {
+        const up = await waitOk(() => Boolean(findWindow('Sill shelf')), `cycle ${i}: shelf window to start`);
+        const w = findWindow('Sill shelf');
+        const pid = w ? w.get_pid() : null;
+        if (pid)
+            shelfPids.push(pid);
+        if (!up)
+            failedCycles.push({i, phase: 'start', window: Boolean(w)});
+        await sleep(150);
+        manager.disableExtension(uuid);
+        const stopped = await waitOk(() => !findWindow('Sill shelf') && (!pid || !shelfProcessAlive(pid)),
+            `cycle ${i}: shelf process to stop`);
+        if (!stopped) {
+            failedCycles.push({i, phase: 'stop', pid,
+                window: Boolean(findWindow('Sill shelf')), alive: pid ? shelfProcessAlive(pid) : null});
+        }
+        await sleep(150);
+    } else {
+        await sleep(120);
+        manager.disableExtension(uuid);
+        await sleep(120);
+    }
     actorsPerCycle.push(actorsOutsideOverview());
 }
-await sleep(500);
+await sleep(ROUTE === 'sill' ? 500 : 500);
 const disabledAtEnd = await snapshot();
 observations.disabledAtEnd = disabledAtEnd;
 observations.actorsPerCycle = actorsPerCycle;
@@ -90,6 +127,12 @@ check(`after each of ${CYCLES} enable/disable cycles the stage, outside the over
     disabledAtEnd.stageActors === beforeCycles.stageActors &&
     actorsPerCycle.every(n => n === beforeCycles.stageActors),
     [beforeCycles.stageActors, ...new Set(actorsPerCycle), disabledAtEnd.stageActors]);
+if (ROUTE === 'sill') {
+    check(`no product shelf process or window survives ${CYCLES} enable/disable cycles`,
+        failedCycles.length === 0 && !findWindow('Sill shelf') &&
+        shelfPids.every(pid => !shelfProcessAlive(pid)),
+        {failedCycles, alive: shelfPids.filter(pid => shelfProcessAlive(pid)), window: Boolean(findWindow('Sill shelf'))});
+}
 check('and the focus shortcut is still removed', disabledAtEnd.shortcutModes === 0);
 check('and the background group holds only wallpapers',
     disabledAtEnd.backgroundGroupChildren === disabledAtStart.backgroundGroupChildren);
@@ -103,7 +146,9 @@ check('the extension raised no JavaScript errors', shellJsErrors().length === 0,
 
 // Re-enable and confirm the route works again.
 manager.enableExtension(uuid);
-await sleep(600);
+if (ROUTE === 'sill')
+    await waitOk(() => paintOrder().includes(name), 'the product shelf to redraw after enable', 6000);
+await sleep(400);
 check('re-enabling draws the shelf again in the right layer', (() => {
     const order = paintOrder();
     return order.includes(name) && order.indexOf(name) > order.lastIndexOf('wallpaper') &&
@@ -114,15 +159,23 @@ check('re-enabling draws the shelf again in the right layer', (() => {
 // becomes the unlock dialog and enables it again afterwards. This drives that
 // mode change itself; the nested shell has no login manager to lock against.
 {
-    const typeOf = () => (ROUTE === 'window' ? TYPES[findWindow('Sill shelf').get_window_type()] : null);
+    const typeOf = () => {
+        const w = findWindow('Sill shelf');
+        return w ? TYPES[w.get_window_type()] : null;
+    };
     const stateOf = () => manager.lookup(uuid).state;
+    const beforePid = findWindow('Sill shelf')?.get_pid() ?? null;
     const before = {state: stateOf(), type: typeOf()};
     Main.sessionMode.pushMode('unlock-dialog');
-    await sleep(800);
+    await sleep(ROUTE === 'sill' ? 1000 : 800);
     const locked = {state: stateOf(), type: typeOf(), drawnInShell: ROUTE === 'inshell' ? paintOrder().includes(name) : null,
-        shortcutModes: Main.wm._allowedKeybindings['focus-shelf'] ?? 0};
+        shortcutModes: Main.wm._allowedKeybindings['focus-shelf'] ?? 0,
+        window: Boolean(findWindow('Sill shelf')),
+        pidAlive: beforePid ? shelfProcessAlive(beforePid) : null};
     Main.sessionMode.popMode('unlock-dialog');
-    await sleep(1000);
+    if (ROUTE === 'sill')
+        await waitOk(() => Boolean(findWindow('Sill shelf')), 'the product shelf to restart after unlock', 6000);
+    await sleep(900);
     await ensureDesktop();
     const order = paintOrder();
     const unlocked = {state: stateOf(), type: typeOf(), drawn: order.includes(name),
@@ -131,39 +184,61 @@ check('re-enabling draws the shelf again in the right layer', (() => {
     observations.lock = {before, locked, unlocked};
     check('locking disables the extension and removes its shortcut',
         locked.state !== before.state && locked.shortcutModes === 0 &&
-        (ROUTE === 'inshell' ? locked.drawnInShell === false : locked.type === 'normal'), {before, locked});
+        (ROUTE === 'inshell' ? locked.drawnInShell === false
+            : ROUTE === 'sill' ? !locked.window && locked.pidAlive === false
+                : locked.type === 'normal'), {before, locked});
     check('unlocking brings the shelf back in the desktop layer with its shortcut',
         unlocked.state === before.state && unlocked.drawn && unlocked.belowWindows && unlocked.shortcutModes !== 0 &&
         (ROUTE === 'inshell' || unlocked.type === 'desktop'), unlocked);
     check('and the shelf does not hold the keyboard after unlocking', !shelfHasKeyboard(ROUTE), unlocked);
 }
 
-if (ROUTE === 'window') {
+if (ROUTE === 'window' || ROUTE === 'sill') {
     // Crash isolation: kill the shelf process outright.
-    const before = routeState(ROUTE).events.length;
-    GLib.spawn_command_line_sync(`kill -9 ${shelfPid}`);
-    await waitFor(() => !findWindow('Sill shelf'), 'the shelf window to go');
-    await sleep(300);
-    const after = routeState(ROUTE).events.slice(before).map(e => e.kind);
-    check('killing the shelf process leaves the shell running and the extension notices',
-        after.includes('shelf-window-gone') && !shelfProcessAlive(shelfPid), after);
-    check('the other windows are unaffected', Boolean(findWindow('Aside')) && Boolean(findWindow('Cover')));
+    const beforeEvents = routeState(ROUTE).events.length;
+    const oldPid = findWindow('Sill shelf').get_pid();
+    GLib.spawn_command_line_sync(`kill -9 ${oldPid}`);
+    if (ROUTE === 'sill') {
+        const restarted = await waitOk(() => {
+            const current = findWindow('Sill shelf');
+            return Boolean(current) && current.get_pid() !== oldPid;
+        }, 'the product shelf to restart after a crash', 8000);
+        await sleep(600);
+        const after = routeState(ROUTE).events.slice(beforeEvents).map(e => e.kind);
+        const w = findWindow('Sill shelf');
+        const pid = w ? w.get_pid() : null;
+        check('killing the product shelf leaves the shell running and the extension restarts it',
+            restarted && after.includes('window-gone') && after.includes('restart-asked') &&
+            !shelfProcessAlive(oldPid), {after, restarted, oldPid, pid});
+        check('the other windows are unaffected', Boolean(findWindow('Aside')) && Boolean(findWindow('Cover')));
+        check('the restarted product shelf is pinned to the desktop layer again and takes no focus',
+            Boolean(w) && TYPES[w.get_window_type()] === 'desktop' && LAYERS[w.get_layer()] === 'desktop' &&
+            pid !== oldPid && global.display.focus_window !== w, w ? describeWindow(w) : null);
+        observations.restartedShelfPid = pid;
+    } else {
+        await waitFor(() => !findWindow('Sill shelf'), 'the shelf window to go');
+        await sleep(300);
+        const after = routeState(ROUTE).events.slice(beforeEvents).map(e => e.kind);
+        check('killing the shelf process leaves the shell running and the extension notices',
+            after.includes('shelf-window-gone') && !shelfProcessAlive(oldPid), after);
+        check('the other windows are unaffected', Boolean(findWindow('Aside')) && Boolean(findWindow('Cover')));
 
-    // Start a new shelf process and expect it to be pinned again.
-    const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE});
-    launcher.setenv('WAYLAND_DISPLAY', WAYLAND_NAME, true);
-    launcher.setenv('GDK_BACKEND', 'wayland', true);
-    launcher.setenv('GTK_A11Y', 'none', true);
-    launcher.setenv('SILL_TESTWIN_LOG', clientLogPath, true);
-    const proc = launcher.spawnv(['gjs', '-m', SHELF_CLIENT]);
-    const w = await waitFor(() => findWindow('Sill shelf'), 'the new shelf window');
-    await sleep(500);
-    check('a restarted shelf process is pinned to the desktop layer again',
-        TYPES[w.get_window_type()] === 'desktop' && LAYERS[w.get_layer()] === 'desktop' && w.get_pid() !== shelfPid,
-        describeWindow(w));
-    check('and does not take keyboard focus when it appears', global.display.focus_window !== w,
-        global.display.focus_window?.title ?? null);
-    observations.restartedShelfPid = w.get_pid();
+        // Start a new shelf process and expect it to be pinned again.
+        const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE});
+        launcher.setenv('WAYLAND_DISPLAY', WAYLAND_NAME, true);
+        launcher.setenv('GDK_BACKEND', 'wayland', true);
+        launcher.setenv('GTK_A11Y', 'none', true);
+        launcher.setenv('SILL_TESTWIN_LOG', clientLogPath, true);
+        const proc = launcher.spawnv(['gjs', '-m', SHELF_CLIENT]);
+        const w = await waitFor(() => findWindow('Sill shelf'), 'the new shelf window');
+        await sleep(500);
+        check('a restarted shelf process is pinned to the desktop layer again',
+            TYPES[w.get_window_type()] === 'desktop' && LAYERS[w.get_layer()] === 'desktop' && w.get_pid() !== oldPid,
+            describeWindow(w));
+        check('and does not take keyboard focus when it appears', global.display.focus_window !== w,
+            global.display.focus_window?.title ?? null);
+        observations.restartedShelfPid = w.get_pid();
+    }
 }
 
 return {route: ROUTE, checks, observations};

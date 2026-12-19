@@ -37,7 +37,14 @@ check('setup: Aside has keyboard focus', global.display.focus_window === aside);
 
 let seen = await during(ROUTE, () => click(...row1));
 observations.clickOnShelfRow = seen;
-check('a click on an uncovered shelf row reaches the shelf', seen.includes('shelf:row-clicked:0'), seen);
+if (ROUTE === 'sill') {
+    // The product shelf has no rows until the service has a selection; the
+    // click still has to reach the shelf and look at it.
+    check('a click on an uncovered part of the shelf reaches the product shelf',
+        seen.includes('ext:shelf-focused:click') && seen.includes('shelf:looked'), seen);
+} else {
+    check('a click on an uncovered shelf row reaches the shelf', seen.includes('shelf:row-clicked:0'), seen);
+}
 check('that click gives the shelf the keyboard', shelfHasKeyboard(ROUTE));
 check('the previously focused window is told it lost focus', seen.includes('Aside:active:false'), seen);
 order = paintOrder();

@@ -13,7 +13,19 @@ aside.move_frame(true, 120, 120);
 cover.move_frame(true, 120, 700);
 await sleep(300);
 
-// Stage coordinates of the two spike buttons.
+// The product shelf needs a selection before it has rows to read.
+let service = null;
+if (ROUTE === 'sill') {
+    const launcher = new Gio.SubprocessLauncher({
+        flags: Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE});
+    launcher.setenv('SILL_PROFILE', 'dev-b', true);
+    launcher.setenv('PYTHONDONTWRITEBYTECODE', '1', true);
+    service = launcher.spawnv(['python3', '-W', 'ignore', SERVICE_SPIKE, '--replay']);
+    await waitFor(() => clientLog().some(e => e.win === 'Shelf' && e.ev === 'shelf-shown' && e.rows > 0),
+        'the product shelf to load its selection', 10000);
+}
+
+// Stage coordinates of the Read button or first row.
 function readButtons() {
     if (ROUTE === 'inshell') {
         const centre = label => {
@@ -26,22 +38,26 @@ function readButtons() {
         };
         return {read: centre('Read'), readNoToken: centre('Read, no token')};
     }
-    const layout = clientLog().filter(e => e.win === 'Shelf' && e.ev === 'layout').pop();
+    const layout = clientLog().filter(e => e.win === 'Shelf' && e.ev === 'layout' && e.read).pop();
     const frame = findWindow('Sill shelf').get_frame_rect();
     return {read: [frame.x + layout.read[0], frame.y + layout.read[1]],
-        readNoToken: [frame.x + layout.readNoToken[0], frame.y + layout.readNoToken[1]]};
+        readNoToken: layout.readNoToken
+            ? [frame.x + layout.readNoToken[0], frame.y + layout.readNoToken[1]]
+            : null};
 }
 const buttons = await waitFor(() => { try { return readButtons(); } catch (e) { return null; } }, 'the Read buttons');
 observations.buttons = buttons;
 
-const reader = () => findWindow('Sill reader');
+// The product route activates the real app shell, whose window is titled Sill.
+const readerTitle = ROUTE === 'sill' ? 'Sill' : 'Sill reader';
+const reader = () => findWindow(readerTitle);
 const state = () => {
     const r = reader();
     const order = paintOrder().filter(a => a.startsWith('window:'));
     return {
         readerExists: Boolean(r),
         readerFocused: Boolean(r) && global.display.focus_window === r,
-        readerOnTop: order[order.length - 1] === 'window:Sill reader',
+        readerOnTop: order[order.length - 1] === `window:${readerTitle}`,
         readerDemandsAttention: Boolean(r?.demands_attention),
         focus: global.display.focus_window?.title ?? null,
         notifications: Main.messageTray.getSources().map(s => s.title),
@@ -87,30 +103,34 @@ check('reader already open and buried, token passed: the reader comes to the fro
     s.readerFocused && s.readerOnTop, s);
 check('and nothing asks for attention or notifies', !s.readerDemandsAttention && s.notifications.length === 0, s);
 
-// C. Reader already running and buried, NO token: what the token prevents.
-await focusAside();
-await click(...buttons.readNoToken);
-await sleep(1200);
-s = state();
-observations.runningBuriedNoToken = s;
-observe('reader already open and buried, no token: the reader gets focus', s.readerFocused,
-    'Without a token the compositor treats the request as unsolicited.');
-observe('reader already open and buried, no token: notifications raised', s.notifications);
-observe('reader already open and buried, no token: the window is marked as demanding attention', s.readerDemandsAttention);
-await screenshot(`${out}-focus-02-no-token.png`);
-Main.messageTray.getSources().forEach(source => source.destroy());
+// C/D. The legacy routes expose a no-token spike button; the product shelf
+// always reads through an activation token.
+if (ROUTE !== 'sill') {
+    // C. Reader already running and buried, NO token: what the token prevents.
+    await focusAside();
+    await click(...buttons.readNoToken);
+    await sleep(1200);
+    s = state();
+    observations.runningBuriedNoToken = s;
+    observe('reader already open and buried, no token: the reader gets focus', s.readerFocused,
+        'Without a token the compositor treats the request as unsolicited.');
+    observe('reader already open and buried, no token: notifications raised', s.notifications);
+    observe('reader already open and buried, no token: the window is marked as demanding attention', s.readerDemandsAttention);
+    await screenshot(`${out}-focus-02-no-token.png`);
+    Main.messageTray.getSources().forEach(source => source.destroy());
 
-// D. Reader not running, NO token.
-await closeReader();
-await focusAside();
-await click(...buttons.readNoToken);
-await waitFor(reader, 'the reader window', 10000);
-await sleep(900);
-s = state();
-observations.notRunningNoToken = s;
-observe('reader not running, no token: the new reader window gets focus', s.readerFocused);
-observe('reader not running, no token: notifications raised', s.notifications);
-await closeReader();
+    // D. Reader not running, NO token.
+    await closeReader();
+    await focusAside();
+    await click(...buttons.readNoToken);
+    await waitFor(reader, 'the reader window', 10000);
+    await sleep(900);
+    s = state();
+    observations.notRunningNoToken = s;
+    observe('reader not running, no token: the new reader window gets focus', s.readerFocused);
+    observe('reader not running, no token: notifications raised', s.notifications);
+    await closeReader();
+}
 
 // E. Keyboard only: the shortcut gives the shelf the keyboard, Enter reads.
 // The token then comes from a key press, not a click.
@@ -143,6 +163,51 @@ observe('reader opened from the keyboard is closed: the shelf has the keyboard a
 for (const w of allWindows().filter(w => w.minimized))
     w.unminimize();
 
+if (ROUTE === 'sill') {
+    const shelfEvent = kind => clientLog().filter(e => e.win === 'Shelf' && e.ev === kind).at(-1) ?? null;
+    // G. `/` on the keyboard opens the product shell's Library with search.
+    await focusAside();
+    await key(Clutter.KEY_r, [Clutter.KEY_Super_L, Clutter.KEY_Shift_L]);
+    await sleep(400);
+    check('setup: the shortcut gave the shelf the keyboard for /', shelfHasKeyboard(ROUTE),
+        {focus: global.display.focus_window?.title ?? null});
+    await key(Clutter.KEY_slash);
+    await waitFor(() => findWindow('Sill'), 'the shell Library window', 10000);
+    await sleep(600);
+    const libraryAsked = shelfEvent('library-asked');
+    const libraryOpened = shelfEvent('library-opened');
+    const libraryWindow = findWindow('Sill');
+    observations.library = {
+        asked: libraryAsked, opened: libraryOpened, focused: global.display.focus_window === libraryWindow,
+    };
+    check('shelf / asks for Library with search focused and token', libraryAsked?.focusSearch === true &&
+        libraryAsked?.withToken === true, libraryAsked);
+    check('the product shell opens Library focused', libraryOpened?.focusSearch === true &&
+        Boolean(libraryWindow) && global.display.focus_window === libraryWindow, observations.library);
+    await screenshot(`${out}-focus-03-library.png`);
+    await closeReader();
+
+    // H. The shelf's Settings header button opens the product shell's Settings.
+    const layout = clientLog().filter(e => e.win === 'Shelf' && e.ev === 'layout' && e.settings).pop();
+    const frame = findWindow('Sill shelf').get_frame_rect();
+    await click(frame.x + layout.settings[0], frame.y + layout.settings[1]);
+    await waitFor(() => findWindow('Sill'), 'the shell Settings window', 10000);
+    await sleep(600);
+    const settingsOpened = shelfEvent('settings-opened');
+    const settingsWindow = findWindow('Sill');
+    observations.settings = {
+        asked: shelfEvent('settings-asked'), opened: settingsOpened,
+        focused: global.display.focus_window === settingsWindow,
+    };
+    check('the shelf settings button opens the product shell Settings focused',
+        Boolean(settingsOpened) && Boolean(settingsWindow) &&
+        global.display.focus_window === settingsWindow, observations.settings);
+    await screenshot(`${out}-focus-04-settings.png`);
+    await closeReader();
+}
+
 observations.clientLog = clientLog().filter(e => e.win === 'Reader' || e.ev?.startsWith('reader-')).map(e => `${e.win}:${e.ev}${e.value !== undefined ? ':' + e.value : ''}${e.withToken !== undefined ? ':token=' + e.withToken : ''}${e.message ? ':' + e.message : ''}`);
 observations.extensionEvents = (routeState(ROUTE)?.events ?? []).filter(e => e.kind.startsWith('reader')).map(e => `${e.kind}${e.withToken !== undefined ? ':token=' + e.withToken : ''}${e.message ? ':' + e.message : ''}`);
+if (service)
+    service.force_exit();
 return {route: ROUTE, checks, observations};

@@ -28,6 +28,8 @@ function profileSuffix(profile) {
 
 export default class SillShelfExtension extends Extension {
     enable() {
+        this._generation = (this._generation ?? 0) + 1;
+        this._disabled = false;
         this.events = [];
         this._settings = this.getSettings();
         this._profile = GLib.getenv('SILL_PROFILE') ?? '';
@@ -39,10 +41,10 @@ export default class SillShelfExtension extends Extension {
         this._hadFocus = false;
         this._focusLater = 0;
         this._shown = false;
-        this._disabled = false;
         this._waiting = new Set();
         this._restartLater = 0;
         this._restartAttempts = 0;
+        this._edge = 'right';
 
         this._nameWatch = this._bus.signal_subscribe(
             DBUS, DBUS_IFACE, 'NameOwnerChanged', DBUS_PATH, this._busName,
@@ -62,6 +64,18 @@ export default class SillShelfExtension extends Extension {
                 }
                 this._record('name-acquired');
                 this._refreshOwner();
+            });
+
+        // The shelf reports the configured edge both as a method and as a
+        // signal, so a settings change moves a shelf that is already open.
+        this._edgeWatch = this._bus.signal_subscribe(
+            this._busName, SHELF_IFACE, 'EdgeChanged', SHELF_PATH, null,
+            Gio.DBusSignalFlags.NONE,
+            (_connection, _sender, _path, _iface, _signal, params) => {
+                if (this._disabled)
+                    return;
+                const [edge] = params.deepUnpack();
+                this._setEdge(edge, 'signal');
             });
 
         global.display.connectObject(
@@ -84,6 +98,7 @@ export default class SillShelfExtension extends Extension {
 
     disable() {
         this._disabled = true;
+        this._generation++;
         Main.wm.removeKeybinding('focus-shelf');
         if (this._focusLater) {
             global.compositor.get_laters().remove(this._focusLater);
@@ -99,22 +114,29 @@ export default class SillShelfExtension extends Extension {
             this._bus.signal_unsubscribe(this._nameWatch);
             this._nameWatch = 0;
         }
+        if (this._edgeWatch) {
+            this._bus.signal_unsubscribe(this._edgeWatch);
+            this._edgeWatch = 0;
+        }
         for (const window of this._waiting)
             window.disconnectObject(this);
         this._waiting.clear();
-        // Hand the window back as an ordinary window; the shelf process is
-        // owned by the user session and is not stopped when the extension is.
-        if (this._window) {
+        // The shelf process is ours to stop. Quit lets it close its own
+        // window and release its bus name; closing the window is the fallback
+        // that guarantees the pinned window cannot outlive the extension.
+        this._stopShelf();
+        const window = this._window;
+        if (window) {
+            this._detachWindow();
             try {
-                this._window.unstick();
-                this._window.set_type(Meta.WindowType.NORMAL);
+                window.delete(global.get_current_time());
             } catch (_error) {
                 // The window may already be unmanaged.
             }
         }
-        this._detachWindow();
         this._window = null;
         this._ownerPid = null;
+        this._shown = false;
         this._settings = null;
         this._bus = null;
         this._record('disabled');
@@ -124,25 +146,67 @@ export default class SillShelfExtension extends Extension {
         this.events?.push({kind, ...detail});
     }
 
-    _callHandshake(method, done = null) {
-        if (!this._bus)
+    _callHandshake(method, done = null, failed = null, timeout = 3000) {
+        const bus = this._bus;
+        if (!bus)
             return;
-        this._bus.call(
+        bus.call(
             this._busName, SHELF_PATH, SHELF_IFACE, method, null, null,
-            Gio.DBusCallFlags.NO_AUTO_START, -1, null,
+            Gio.DBusCallFlags.NO_AUTO_START, timeout, null,
             (connection, result) => {
                 try {
                     connection.call_finish(result);
                     done?.();
                 } catch (error) {
-                    this._record('handshake-failed', {method, error: String(error)});
+                    if (failed)
+                        failed(error);
+                    else if (method !== 'Quit')
+                        this._record('handshake-failed', {method, error: String(error)});
                 }
             });
+    }
+
+    _stopShelf() {
+        if (!this._bus)
+            return;
+        this._callHandshake('Quit', null, () => this._record('quit-failed'), 1000);
+    }
+
+    _refreshEdge() {
+        const bus = this._bus;
+        if (!bus || this._disabled)
+            return;
+        const generation = this._generation;
+        bus.call(
+            this._busName, SHELF_PATH, SHELF_IFACE, 'Edge', null,
+            new GLib.VariantType('(s)'),
+            Gio.DBusCallFlags.NO_AUTO_START, 1000, null,
+            (connection, result) => {
+                if (this._disabled || generation !== this._generation)
+                    return;
+                try {
+                    const [edge] = connection.call_finish(result).deepUnpack();
+                    this._setEdge(edge, 'query');
+                } catch (error) {
+                    this._setEdge('right', 'query-failed');
+                    this._record('edge-query-failed', {error: String(error)});
+                }
+            });
+    }
+
+    _setEdge(edge, source) {
+        const normalized = edge === 'left' ? 'left' : 'right';
+        const changed = this._edge !== normalized;
+        this._edge = normalized;
+        if (changed)
+            this._record('edge', {edge: normalized, source});
+        this._reposition();
     }
 
     _startShelf() {
         if (!this._bus)
             return;
+        const generation = this._generation;
         // The shelf owns its name itself. D-Bus activation starts the
         // installed shelf process; if it is already running, this is a no-op.
         this._bus.call(
@@ -152,11 +216,13 @@ export default class SillShelfExtension extends Extension {
             (connection, result) => {
                 try {
                     connection.call_finish(result);
-                    this._record('start-asked');
+                    if (!this._disabled && generation === this._generation)
+                        this._record('start-asked');
                 } catch (error) {
-                    this._record('start-failed', {error: String(error)});
+                    if (!this._disabled && generation === this._generation)
+                        this._record('start-failed', {error: String(error)});
                 }
-                if (!this._disabled)
+                if (!this._disabled && generation === this._generation)
                     this._refreshOwner();
             });
     }
@@ -164,6 +230,7 @@ export default class SillShelfExtension extends Extension {
     _refreshOwner() {
         if (!this._bus || this._disabled)
             return;
+        const generation = this._generation;
         this._bus.call(
             DBUS, DBUS_PATH, DBUS_IFACE, 'GetConnectionUnixProcessID',
             new GLib.Variant('(s)', [this._busName]),
@@ -171,13 +238,13 @@ export default class SillShelfExtension extends Extension {
             (connection, result) => {
                 try {
                     const [pid] = connection.call_finish(result).deepUnpack();
-                    if (this._disabled)
+                    if (this._disabled || generation !== this._generation)
                         return;
                     this._ownerPid = pid;
                     this._record('owner-pid', {pid});
                     this._scanWindows();
                 } catch (error) {
-                    if (!this._disabled)
+                    if (!this._disabled && generation === this._generation)
                         this._record('owner-unavailable');
                 }
             });
@@ -200,7 +267,7 @@ export default class SillShelfExtension extends Extension {
     }
 
     _consider(window) {
-        if (this._window)
+        if (this._disabled || this._window)
             return;
         if (this._isShelf(window)) {
             this._adopt(window);
@@ -222,6 +289,8 @@ export default class SillShelfExtension extends Extension {
     }
 
     _adopt(window) {
+        if (this._disabled)
+            return;
         this._window = window;
         this._intent = false;
         this._hadFocus = false;
@@ -249,6 +318,7 @@ export default class SillShelfExtension extends Extension {
             pid: window.get_pid(),
             mapped: window.get_compositor_private()?.mapped ?? false,
         });
+        this._refreshEdge();
         this._showShelf();
     }
 
@@ -289,11 +359,16 @@ export default class SillShelfExtension extends Extension {
             return;
         const area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
         const frame = this._window.get_frame_rect();
-        const x = area.x + area.width - frame.width - MARGIN;
+        const left = this._edge === 'left';
+        const x = left
+            ? area.x + MARGIN
+            : area.x + area.width - frame.width - MARGIN;
         const y = area.y + MARGIN;
         if (frame.x !== x || frame.y !== y)
             this._window.move_frame(true, x, y);
-        this._record('reposition', {x, y, width: frame.width, height: frame.height});
+        this._record('reposition', {
+            x, y, width: frame.width, height: frame.height, edge: this._edge,
+        });
     }
 
     _onFocusChanged() {

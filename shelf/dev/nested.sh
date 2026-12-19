@@ -207,7 +207,7 @@ SERVICE
 stop)
     # With SILL_NESTED_X11=1 the nested shell claims X display sockets in /tmp,
     # which it does not remove when stopped. Remember whose they are.
-    shell_pids="$(pgrep -u "$(id -u)" -f "^gnome-shell --headless .*--wayland-display ${DISPLAY_NAME} " || true)"
+    shell_pids="$(pgrep -u "$(id -u)" -f "^(/usr/bin/)?gnome-shell --headless .*--wayland-display ${DISPLAY_NAME}( |$)" || true)"
     userctl systemctl --user stop "${UNIT}.service" 2>/dev/null || true
     for lock in /tmp/.X*-lock; do
         [ -f "${lock}" ] || continue
@@ -225,9 +225,13 @@ stop)
     fi
     # Only ever delete this profile's own directory. With SILL_NESTED=1 set by
     # mistake in an ordinary shell, RT would be the live session's runtime directory.
-    if [ "$(basename "${RT}")" != "sill-${PROFILE}" ] || [ ! -f "${RT}/dbus-session.conf" ]; then
+    if [ "$(basename "${RT}")" != "sill-${PROFILE}" ]; then
         echo "${RT} is not a nested-shell directory made by this script; not deleting it" >&2
         exit 1
+    fi
+    if [ ! -d "${RT}" ]; then
+        echo "stopped ${UNIT}"
+        exit 0
     fi
     # The nested gvfsd mounts FUSE at ${RT}/gvfs. Never delete through a mount.
     for _ in $(seq 1 50); do

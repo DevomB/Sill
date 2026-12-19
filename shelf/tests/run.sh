@@ -1,18 +1,23 @@
 #!/usr/bin/env bash
 # Run shelf checks for one route in a fresh, isolated nested shell.
-#   tests/run.sh <inshell|window> [suite ...]
-#   suites: layering (default), lifecycle, memory, focus, service
+# tests/run.sh [sill|inshell|window] [suite ...]
+# suites: layering (default), lifecycle, memory, focus, service
+# sill (the product app/shelf binary + extension/) is the default route.
 # Results and screenshots go to shelf/out/. Exits non-zero if any check fails.
 set -euo pipefail
 
-ROUTE="${1:?usage: run.sh <inshell|window> [suite ...]}"
-shift
+ROUTE="${1:-sill}"
+if [ $# -gt 0 ]; then shift; fi
 SUITES=("$@")
 [ ${#SUITES[@]} -eq 0 ] && SUITES=(layering)
 
 TESTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SHELF="$(dirname "${TESTS}")"
 ROOT="$(dirname "${SHELF}")"
+# One nested session at a time: the runtime directory and systemd unit are shared.
+mkdir -p "${ROOT}/.git"
+exec 8>"${ROOT}/.git/sill-worker.lock"
+flock 8
 DEV="${SHELF}/dev"
 OUT="${SHELF}/out"
 case "${ROUTE}" in
@@ -32,13 +37,18 @@ if [ "${ROUTE}" = sill ]; then
     cp -R "${EXTENSION}/." "${STAGE}/"
     EXTENSION="${STAGE}"
     export SILL_SHELF_BIN="${ROOT}/app/target/debug/sill-shelf"
+    export SILL_APP_BIN="${ROOT}/app/target/debug/sill"
     if [ ! -x "${SILL_SHELF_BIN}" ]; then
         echo "missing ${SILL_SHELF_BIN}; build app/shelf first" >&2
         exit 2
     fi
+    if [ ! -x "${SILL_APP_BIN}" ]; then
+        echo "missing ${SILL_APP_BIN}; build app/shell first" >&2
+        exit 2
+    fi
 fi
 "${DEV}/nested.sh" start "${EXTENSION}" >/dev/null
-trap '"${DEV}/nested.sh" stop >/dev/null' EXIT
+trap '"${DEV}/nested.sh" stop >/dev/null 2>&1 || true' EXIT
 eval "$("${DEV}/nested.sh" env)"
 
 # Wait until the shell has finished starting and Eval answers.
