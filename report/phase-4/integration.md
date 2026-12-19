@@ -91,4 +91,23 @@ Shell's isolated Broadway harness found `article.get` refused with `missing fiel
 
 Checks after the fix: `cargo test -p sill-client` — 38 lib + 13 joint OK; `cargo test -p sill-reader --lib model::tests` — 18 OK; `cargo check --workspace` — clean. Shell reran the isolated Broadway integrated check at `4070675859` and reported PASS: `open-article s_fixture0001 a_fixture0000` rendered the reader page (50 glyph images, 0 overflow inside 1024x760), no page errors, no `article.get failed` / `missing field provider` in app.log, only the GTK grid height measurement warning during scroll. Harness processes and browser tab were cleaned up; no live GNOME session was touched and `app/shell/**` is unchanged.
 
-Phase 4 is complete at code HEAD `4070675859` pending the user's final acceptance (and optional real-desktop/live-model checks under the agreed constraints).
+Phase 4 was complete at code HEAD `4070675859` pending the user's final acceptance; the subsequent live-desktop review fixes are recorded below.
+
+## Live desktop review fixes (2026-12-19 12:55)
+
+User live-desktop review found duplicate window-close controls, missing IBM Plex/Newsreader fonts, reader header contents differing from `Reader-ink.png`, a broken appearance popover, and a blank reader on plain launch. Assigned to SHELL (`app/shell/**`) and READER (`app/reader/**`, `app/assets/fonts/**`); PRIME integrated.
+
+- **Titlebar ownership.** SHELL owns the single window close X in the application titlebar (`app/shell/src/window.rs`). Library and Settings page headers no longer carry close buttons; ReaderPage embeds via `ReaderPage::embedded()` with libadwaita title-button suppression and its own close hidden, while standalone `sill-reader` keeps its controls. Reader header now shows source name, previous/next, Notes, Keep, appearance, Original.
+- **Fonts.** Reader bundles IBM Plex Sans (Regular/Medium/SemiBold), IBM Plex Mono (Regular/Medium) and Newsreader (variable + italic variable) under `app/assets/fonts/` with SIL OFL texts; `app/reader/src/fonts.rs` registers them with Pango per process (no system/user GNOME font installation). `app/reader/Cargo.toml` adds pango; lockfile edge committed as `e2d8938`.
+- **Appearance and no-article launch.** Reader appearance uses a plain labeled button + attached popover with Follow system / Ink / Paper swatches, applying theme and persisting (`settings.get` verified). Plain launch opens Library on Kept instead of the blank reader; ReaderPage no-article status is no longer a blank page.
+- **Settings layout.** Settings card/tabs are centered at the 720px clamp with auto height and single window chrome; no page close button.
+- **Commits:** READER `87c4e38a11` (`reader: embed page header, bundle fonts and fix standalone lifetime`); SHELL `43780c263f` (`Shell: single chrome, live theme sync and card layout`); `e2d8938` lockfile edge.
+
+Gate at clean HEAD `e2d8938`:
+- Service suite: `Ran 441 tests in 10.414s — OK` (441 pass, 0 fail).
+- Contract check: 11 vector files (158 cases) + 4 small-method bounds — exit 0.
+- `cargo check --workspace`: exit 0, no warnings.
+- `cargo test -p sill-client -p sill-reader -p sill-shell`: client 38 lib + 13 joint OK; reader 26 lib + 4 CLI OK; shell 12 OK.
+- Isolated Broadway visual check (private D-Bus + dev-a service + `gtk4-broadwayd`, no live GNOME): plain launch rendered Library on Kept with one window X and no page close; open-article rendered the prepared reader with source title, Notes/Keep/Ink/Original controls, notes and bundled serif/sans faces; appearance popover opened and selecting Ink applied to titlebar/reader and persisted in service settings; Settings rendered centered 720px card with five tabs and one X. Harness processes and browser tab cleaned up.
+
+Open concern: GTK emits a non-fatal `GtkGrid` height-measurement warning while scrolling the reader; no content overflow or missing controls observed.
