@@ -38,3 +38,14 @@ Commits reviewed: `b99c977` (standalone CLI parsing), `f8f740e` (keyboard action
 - `f8f740e`: adds `ReaderKeyAction` + `key_action`/`key_action_for_article` helpers in `app/reader/src/model.rs`; view key handler routes through them; N ignored without AI text, B/O ignored without article; tests cover j/k/n/b/o/slash/Escape/Ctrl+plus/minus and AI boundaries.
 - **Defect found on display verification:** a valid launch `./app/target/debug/sill-reader a_fixture0000 dev-a` still exits immediately with `GLib-GIO-CRITICAL: This application can not open files.` Root cause: `app/reader/src/main.rs:59` calls `app.run()`, which in gio-rs forwards the process argv (article id, profile) to `g_application_run`; GIO treats positional args as file operands and refuses. Fix belongs to reader: call `app.run_with_args(&["sill-reader"])` (args already parsed) or equivalent with only argv[0]. No-args and malformed-id CLI paths correctly exit 2 before GTK.
 - Verified on isolated private session bus + isolated headless mutter (`--headless --wayland-display=wayland-headless`) with `dev.put_article` fixture; no user GNOME session touched. Display window could not appear because of the CLI defect above; reader display verification remains blocked on reader fix.
+
+
+## Reader re-verification at `e7c853e` (2026-12-19 10:18)
+
+- `e7c853e`: `app/reader/src/main.rs` now calls `app.run_with_args(&["sill-reader"])`; `app/reader/tests/cli.rs` adds a documented-launch regression test. `cargo test -p sill-reader`: 25 unit + 4 integration tests pass.
+- On the isolated private bus + headless mutter, the previous `This application can not open files.` error is gone; no-args and malformed-id paths still exit 2.
+- **New defect on display launch:** `sill-reader a_fixture0000 dev-a` exits in 0.14s with rc 0 and:
+  `Gtk-CRITICAL: New application windows must be added after the GApplication::startup signal has been emitted.`
+- Root cause: in `app/reader/src/main.rs` `connect_activate`, `glib::spawn_future_local` awaits `bus::connect(...).await` before building/showing the `ApplicationWindow`. With `NON_UNIQUE`, the activate signal returns while no window exists, the GApplication use count drops to zero and it unregisters; the delayed window creation is then rejected and the process exits. A minimal Adw application that creates the window synchronously during activate works; scheduling window creation via idle reproduces the same critical.
+- Fix belongs to reader: call `app.hold()` before spawning the async task and `app.release()` after the window is presented (and on connect failure), or construct/present the window synchronously during activate and load data asynchronously.
+- Display verification still blocked on reader; one additional Adwaita warning noted: `AdwBreakpointBin ... does not have a minimum size`.
