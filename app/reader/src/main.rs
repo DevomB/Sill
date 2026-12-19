@@ -52,8 +52,15 @@ fn main() -> glib::ExitCode {
                 on_library: Rc::new(|| {}),
                 on_search: Rc::new(|| {}),
             };
-            let page = ReaderPage::new(client, callbacks);
+            let page = Rc::new(ReaderPage::new(client, callbacks));
             window.set_content(Some(page.widget()));
+            // The window owns the widget tree, not the Rust page around it.
+            // Keep the page alive until the window closes.
+            let kept = page.clone();
+            window.connect_close_request(move |_| {
+                let _keep = &kept;
+                glib::Propagation::Proceed
+            });
             window.present();
             drop(hold);
             page.open(Open::single(id, false));

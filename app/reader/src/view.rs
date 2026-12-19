@@ -15,6 +15,7 @@ use sill_client::doc::{Alternative, Appearance, Article, Block, Change, Deeper, 
 use sill_client::envelope::Code;
 use sill_client::{bus, Client};
 
+use crate::fonts;
 use crate::model::{self, Headline};
 use crate::prose::{self, Palette, Prose, TermMark};
 
@@ -104,6 +105,18 @@ pub struct ReaderPage {
 
 impl ReaderPage {
     pub fn new(client: Rc<Client<bus::Session>>, callbacks: Callbacks) -> Self {
+        Self::new_with_mode(client, callbacks, true)
+    }
+
+    /// A page embedded in the shell window, whose titlebar owns the single
+    /// window close control. The embedded header suppresses libadwaita's
+    /// window buttons and draws no close button of its own.
+    pub fn embedded(client: Rc<Client<bus::Session>>, callbacks: Callbacks) -> Self {
+        Self::new_with_mode(client, callbacks, false)
+    }
+
+    fn new_with_mode(client: Rc<Client<bus::Session>>, callbacks: Callbacks, standalone: bool) -> Self {
+        fonts::install();
         let root = adw::BreakpointBin::new();
         root.set_size_request(360, 400);
         root.set_hexpand(true);
@@ -113,6 +126,10 @@ impl ReaderPage {
 
         let header = adw::HeaderBar::new();
         header.add_css_class("rd-bar");
+        if !standalone {
+            header.set_show_start_title_buttons(false);
+            header.set_show_end_title_buttons(false);
+        }
 
         let back_btn = gtk::Button::new();
         let back_box = gtk::Box::new(Orientation::Horizontal, 4);
@@ -132,39 +149,55 @@ impl ReaderPage {
         header.set_title_widget(Some(&title));
 
         let notes_btn = gtk::ToggleButton::new();
-        notes_btn.set_label("Notes on");
         notes_btn.add_css_class("rd-toggle");
+        notes_btn.set_child(Some(&labeled_icon("view-list-symbolic", "Notes on")));
         notes_btn.set_tooltip_text(Some("Notes on or off (N)"));
+        notes_btn.update_property(&[gtk::accessible::Property::Label("Notes on or off (N)")]);
         notes_btn.set_visible(false);
 
         let keep_btn = gtk::ToggleButton::new();
-        keep_btn.set_label("Keep");
         keep_btn.add_css_class("rd-toggle");
         keep_btn.add_css_class("rd-keep");
+        keep_btn.set_child(Some(&labeled_icon("bookmark-new-symbolic", "Keep")));
         keep_btn.set_tooltip_text(Some("Keep or remove from Kept (B)"));
+        keep_btn.update_property(&[gtk::accessible::Property::Label("Keep or remove from Kept (B)")]);
         keep_btn.set_sensitive(false);
 
-        let appearance_btn = gtk::MenuButton::new();
-        appearance_btn.set_icon_name("preferences-desktop-appearance-symbolic");
-        appearance_btn.add_css_class("rd-icon");
+        // A plain Button plus a Popover keeps the palette menu working in
+        // minimal GTK/Broadway displays where MenuButton can be fragile.
+        let appearance_btn = gtk::Button::with_label("Paper");
+        appearance_btn.add_css_class("rd-ghost");
+        appearance_btn.add_css_class("rd-appearance");
         appearance_btn.set_tooltip_text(Some("Appearance"));
+        appearance_btn.update_property(&[gtk::accessible::Property::Label("Appearance")]);
         let appearance_popover = gtk::Popover::new();
+        appearance_popover.set_has_arrow(true);
+        appearance_popover.set_autohide(true);
+        appearance_popover.add_css_class("rd-root");
         appearance_popover.add_css_class("rd-popover");
-        let appearance_list = gtk::Box::new(Orientation::Vertical, 2);
+        let appearance_list = gtk::Box::new(Orientation::Vertical, 4);
+        appearance_list.set_hexpand(true);
+        appearance_list.set_width_request(184);
         appearance_popover.set_child(Some(&appearance_list));
-        appearance_btn.set_popover(Some(&appearance_popover));
+        appearance_popover.set_parent(&appearance_btn);
+        appearance_popover.set_pointing_to(Some(&gdk::Rectangle::new(0, 0, appearance_btn.width(), appearance_btn.height())));
 
-        let original_btn = gtk::Button::with_label("Original");
+        let original_btn = gtk::Button::new();
+        original_btn.set_child(Some(&labeled_icon_with_trailing("document-open-symbolic", "Original", true)));
         original_btn.add_css_class("rd-ghost");
         original_btn.set_tooltip_text(Some("Open the original in a browser (O)"));
+        original_btn.update_property(&[gtk::accessible::Property::Label("Open the original in a browser (O)")]);
         original_btn.set_sensitive(false);
 
+        // In standalone dev mode the application window owns the single OS
+        // close control; the embedded mode suppresses libadwaita's window
+        // buttons as well. Esc remains the reader's close/dismiss shortcut.
         let close_btn = icon_button("window-close-symbolic", "Close reader (Esc)");
+        close_btn.set_visible(false);
 
         header.pack_start(&back_btn);
         header.pack_start(&prev_btn);
         header.pack_start(&next_btn);
-        header.pack_end(&close_btn);
         header.pack_end(&original_btn);
         header.pack_end(&appearance_btn);
         header.pack_end(&keep_btn);
@@ -203,6 +236,7 @@ impl ReaderPage {
             title,
             notes_btn,
             keep_btn,
+            appearance_btn,
             appearance_popover,
             appearance_list,
             appearance_buttons: RefCell::new(Vec::new()),
@@ -231,8 +265,9 @@ impl ReaderPage {
         inner.apply_css();
         inner.wire();
 
-        inner.show_status(None, "No article open.");
+        inner.show_status(None, "Choose an article from the library to start reading.");
         inner.start_settings();
+        inner.apply_theme();
 
         let page = Self { inner };
         let breakpoint = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
@@ -286,6 +321,7 @@ struct Inner {
     title: gtk::Label,
     notes_btn: gtk::ToggleButton,
     keep_btn: gtk::ToggleButton,
+    appearance_btn: gtk::Button,
     appearance_popover: gtk::Popover,
     appearance_list: gtk::Box,
     appearance_buttons: RefCell<Vec<(Appearance, gtk::Button)>>,
@@ -364,7 +400,16 @@ impl Inner {
             }
         });
         let w = self.weak();
-        let popover = self.appearance_popover.clone();
+        self.appearance_btn.connect_clicked(move |_| {
+            if let Some(inner) = w.upgrade() {
+                if inner.appearance_popover.is_visible() {
+                    inner.appearance_popover.popdown();
+                } else {
+                    inner.appearance_popover.popup();
+                }
+            }
+        });
+        let w = self.weak();
         self.appearance_popover.connect_closed(move |_| {
             if let Some(inner) = w.upgrade() {
                 if inner.appearance_list.has_focus() {
@@ -372,7 +417,6 @@ impl Inner {
                 }
             }
         });
-        let _ = popover;
 
         // Keyboard shortcuts on the page root so the host window's own keys stay its own.
         let w = self.weak();
@@ -599,7 +643,8 @@ impl Inner {
     fn sync_keep_button(&self, kept: bool) {
         self.syncing.set(true);
         self.keep_btn.set_active(kept);
-        self.keep_btn.set_label(if kept { "Kept" } else { "Keep" });
+        self.keep_btn.set_child(Some(&labeled_icon("bookmark-new-symbolic", if kept { "Kept" } else { "Keep" })));
+        self.keep_btn.set_tooltip_text(Some(if kept { "Remove from Kept (B)" } else { "Keep (B)" }));
         self.syncing.set(false);
     }
 
@@ -607,7 +652,7 @@ impl Inner {
         let on = self.notes_on.get();
         self.syncing.set(true);
         self.notes_btn.set_active(on);
-        self.notes_btn.set_label(if on { "Notes on" } else { "Notes off" });
+        self.notes_btn.set_child(Some(&labeled_icon("view-list-symbolic", if on { "Notes on" } else { "Notes off" })));
         self.syncing.set(false);
     }
 
@@ -728,9 +773,42 @@ impl Inner {
             (Appearance::Paper, "Paper"),
         ];
         for (value, label) in choices {
-            let button = gtk::Button::with_label(&format!("{} {label}", if value == current { "✓" } else { " " }));
-            button.add_css_class("rd-ghost");
+            let button = gtk::Button::new();
+            button.add_css_class("rd-appearance-row");
             button.set_halign(Align::Fill);
+            let selected = value == current;
+            if selected {
+                button.add_css_class("is-selected");
+            }
+            let row = gtk::Box::new(Orientation::Horizontal, 8);
+            row.set_hexpand(true);
+            if let Some(theme) = match value {
+                Appearance::Ink => Some(Theme::Ink),
+                Appearance::Paper => Some(Theme::Paper),
+                Appearance::System => None,
+            } {
+                let swatch = gtk::Box::new(Orientation::Vertical, 0);
+                swatch.set_size_request(16, 16);
+                swatch.set_valign(Align::Center);
+                swatch.add_css_class("rd-swatch");
+                swatch.add_css_class(match theme {
+                    Theme::Ink => "rd-swatch-ink",
+                    Theme::Paper => "rd-swatch-paper",
+                });
+                row.append(&swatch);
+            }
+            let text = gtk::Label::new(Some(label));
+            text.set_xalign(0.0);
+            text.set_hexpand(true);
+            row.append(&text);
+            let mark = gtk::Label::new(Some(if selected { "●" } else { "" }));
+            mark.set_width_chars(1);
+            mark.set_xalign(1.0);
+            mark.add_css_class("rd-appearance-mark");
+            row.append(&mark);
+            button.set_child(Some(&row));
+            button.set_tooltip_text(Some(label));
+            button.update_property(&[gtk::accessible::Property::Label(label)]);
             let weak = self.weak();
             button.connect_clicked(move |_| {
                 if let Some(inner) = weak.upgrade() {
@@ -766,6 +844,7 @@ impl Inner {
             prose.set_palette(palette(theme));
         }
         self.update_orig_markup();
+        self.appearance_btn.set_label(appearance_label(self.prefs.borrow().appearance));
         self.rebuild_appearance_menu();
     }
 
@@ -1537,6 +1616,36 @@ fn icon_button(icon: &str, label: &'static str) -> gtk::Button {
     button
 }
 
+fn labeled_icon(icon: &str, label: &str) -> gtk::Box {
+    labeled_icon_with_trailing(icon, label, false)
+}
+
+fn labeled_icon_with_trailing(icon: &str, label: &str, trailing: bool) -> gtk::Box {
+    let row = gtk::Box::new(Orientation::Horizontal, 5);
+    row.set_valign(Align::Center);
+    let image = gtk::Image::from_icon_name(icon);
+    image.set_pixel_size(14);
+    let text = gtk::Label::new(Some(label));
+    text.set_use_markup(false);
+    text.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    if trailing {
+        row.append(&text);
+        row.append(&image);
+    } else {
+        row.append(&image);
+        row.append(&text);
+    }
+    row
+}
+
+fn appearance_label(appearance: Appearance) -> &'static str {
+    match appearance {
+        Appearance::System => "System",
+        Appearance::Ink => "Ink",
+        Appearance::Paper => "Paper",
+    }
+}
+
 struct Colors {
     ground: &'static str,
     plate: &'static str,
@@ -1569,6 +1678,7 @@ fn theme_css(theme: &str, c: &Colors, scale: f64) -> String {
 .rd-root.{theme} {{ background-color: {ground}; color: {text}; font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif; }}
 .rd-root.{theme} .rd-bar {{ background-color: {plate}; border-bottom: 1px solid {line}; min-height: 46px; }}
 .rd-root.{theme} .rd-bar-title {{ color: {muted}; font-size: {meta}; font-weight: 600; }}
+.rd-root.{theme} .rd-bar {{ min-height: 46px; padding: 0 10px; }}
 .rd-root.{theme} .rd-meta {{ font-family: "IBM Plex Mono", "Adwaita Mono", monospace; font-size: {meta}; color: {muted}; }}
 .rd-root.{theme} .rd-orig {{ font-size: {small}; color: {muted}; }}
 .rd-root.{theme} .rd-title {{ font-size: {title}; font-weight: 600; color: {text}; }}
@@ -1604,6 +1714,19 @@ fn theme_css(theme: &str, c: &Colors, scale: f64) -> String {
 .rd-root.{theme} .rd-toggle {{ background: transparent; border: none; padding: 6px 8px; min-height: 0; color: {muted}; font-size: {ui}; }}
 .rd-root.{theme} .rd-toggle:hover {{ background-color: {raised}; color: {text}; }}
 .rd-root.{theme} .rd-toggle:checked {{ background-color: {note_soft}; color: {note}; }}
+.rd-root.{theme} .rd-toggle {{ border-radius: 8px; }}
+.rd-root.{theme} .rd-toggle image {{ opacity: 0.85; }}
+.rd-root.{theme} .rd-appearance {{ border-radius: 8px; padding: 6px 8px; min-height: 0; font-size: {ui}; color: {muted}; }}
+.rd-root.{theme} .rd-bar button {{ min-height: 0; }}
+.rd-root.{theme} .rd-appearance-row {{ background: transparent; border: none; border-radius: 6px; padding: 7px 8px; min-height: 0; color: {text}; }}
+.rd-root.{theme} .rd-appearance-row:hover {{ background-color: {raised}; }}
+.rd-root.{theme} .rd-appearance-row.is-selected {{ background-color: {note_soft}; color: {text}; }}
+.rd-root.{theme} .rd-appearance-mark {{ color: {note}; }}
+.rd-root.{theme} .rd-swatch {{ border-radius: 4px; border: 1px solid {line_strong}; }}
+.rd-root.{theme} .rd-swatch-ink {{ background-color: #121418; }}
+.rd-root.{theme} .rd-swatch-paper {{ background-color: #f4efe6; }}
+.rd-root.{theme} .rd-popover {{ padding: 6px; min-width: 176px; }}
+.rd-root.{theme} .rd-popover > box {{ margin: 0; }}
 .rd-root.{theme} .rd-btn {{ background: transparent; border: 1px solid {line_strong}; border-radius: 8px; padding: 8px 12px; min-height: 0; color: {text}; font-size: {ui}; }}
 .rd-root.{theme} .rd-btn:hover {{ background-color: {raised}; }}
 .rd-root.{theme} .rd-alt {{ background: transparent; border: 1px solid {line_strong}; border-radius: 8px; padding: 12px; min-height: 0; }}

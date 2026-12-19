@@ -2,8 +2,10 @@
 //! [`ReaderPage`]; tests exercise the pure view model and prose renderer
 //! without a display.
 pub mod cli;
+pub mod fonts;
 pub mod model;
 pub mod prose;
 pub mod view;
 
+pub use fonts::install as install_fonts;
 pub use view::{Callbacks, Open, ReaderPage};
