@@ -23,9 +23,9 @@ when the user's conditions for live checks are met.
 | Worker | Commits | Notes |
 | --- | --- | --- |
 | `source` | `0d181f0`, `6362aa8`, `0737323`, `7198b73`, `b549c2c`, `5e0a267`, `4a744d3` | r13 source/article retrieval pipeline; update.request wiring; daemon worker thread via GLib pump; coverage alternatives for partial articles; explainer index fetch/parse and cross-feed same-story dedup; robots check on explainer index; cross-pass story dedup, refreshed coverage, block-page and attempt fixes. Local fixtures only. |
-| `model` | `90a47d4`, `0d3533e` | Cheaper Inference adapter (`service/sill/inference.py`, 18 tests); r13 model fields and call-ledger migration; why-lines/deeper work uncommitted. |
+| `model` | `90a47d4`, `0d3533e`, `27597e4` | Cheaper Inference adapter (`service/sill/inference.py`, 18 tests); r13 model fields and call-ledger migration; local ranker, why-lines, deeper links and selection sizing. |
 | `reader` | `7e6d870`, `5c9418d` | Phase-3 reader view, model, prose renderer, standalone window; r13 math, notes and boundary tests. |
-| `shelf` | `a4c684a` | Shelf window and pinned extension (`app/shelf/**`, `extension/`, `shelf/**`); further ui/extension changes pending. |
+| `shelf` | `a4c684a`, `5eb9184` | Shelf window and pinned extension (`app/shelf/**`, `extension/`, `shelf/**`); bare UI and extension lifecycle. |
 | `shell` | `458576f`, `862c4c1` | Application shell with settings, library and local search; window sizing to reader/settings designs. |
 | `prime` | `1584774`, `2119064`, `186b1bb`, `f833184`, `78d88ea`, `ebc171a`, `63cea9b`, `73242bb` | Contract r13, phase record, workspace members and lockfile, integration checks and gate records, this report. |
 
@@ -36,7 +36,15 @@ Integration checkpoints:
 - `ebc171a` — recorded `test_bus.LiveUpdate` timeout at HEAD `78d88ea`.
 - `63cea9b` — recorded green checks after source fix `0737323`/`7198b73`.
 
-## Final HEAD gate at `862c4c1` (2026-12-19 01:35)
+## Final HEAD gate at `27597e4` (2026-12-19 01:41)
+
+- Service suite (`service/tests`, unittest discover): **Ran 429 tests in 9.832s — OK** (429 pass, 0 fail).
+- Contract check: **11 vector files pass (158 cases) + 4 small-method bounds — exit 0**.
+- Workspace `cargo check --manifest-path app/Cargo.toml`: **exit 0**, no warnings emitted.
+- Commits covered: `73242bb` through `27597e4`; new at this gate: `27597e4` (model), `5eb9184` (shelf).
+- Working tree: only `shelf/dev/prelude.js` modified (shelf-owned, not in gate snapshot).
+
+## Previous HEAD gate at `862c4c1` (2026-12-19 01:35)
 
 - Service suite (`service/tests`, unittest discover): **Ran 421 tests in 10.112s — OK** (421 pass, 0 fail).
 - Contract check: **11 vector files pass (158 cases) + 4 small-method bounds — exit 0**.
@@ -65,8 +73,7 @@ Integration checkpoints:
    Claude/Codex config). Fixed by `model` in `0d3533e`.
 2. **Shell closure arity.** `app/shell/src/window.rs:80` passed a one-argument
    closure to `LibraryView::build` (`impl Fn(String, Vec<String>)`); fixed in the
-   working tree to `move |article, _headline|`. The file remains shell-owned and
-   untracked.
+   working tree and included in shell commit `458576f`.
 3. **LiveUpdate timeout.** At `78d88ea`, `test_bus.LiveUpdate` timed out polling
    `shelf.get` after `update.request` (`g-io-error-quark: Timeout was reached
    (24)`). `source` fixed the daemon to run the updater on its worker thread via
@@ -104,14 +111,13 @@ are ready; do not run them against the Cheaper Inference endpoint before that.
 
 ## Remaining items
 
-1. Rerun full gate after shelf ui/extension and model why-lines/deeper commits land
-   (currently uncommitted at `862c4c1`).
+1. `shelf` commit pending `shelf/dev/prelude.js` change; rerun gate after it lands.
 2. `model` owner: confirm no `provider` field leaks into contract-facing objects
    and validation type-checks `const`/`enum` (defect 4).
 3. `shell` owner: committed `458576f` and `862c4c1`; confirm shell tests pass.
 4. `source` owner: live/offline source checks clearly separated as deterministic
    fixtures; verify default source registry.
-5. `shelf` owner: commit pending ui/extension changes; provide extension/load steps for
+5. `shelf` owner: commit pending `shelf/dev/prelude.js` change; provide extension/load steps for
    the user's go-ahead.
 6. Live gate items: verified default sources, per-provider live proof, bare shelf
    on user's desktop, sample read — all require user go-ahead and/or credentials.
