@@ -15,9 +15,20 @@ TESTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SHELF="$(dirname "${TESTS}")"
 ROOT="$(dirname "${SHELF}")"
 # One nested session at a time: the runtime directory and systemd unit are shared.
-mkdir -p "${ROOT}/.git"
-exec 8>"${ROOT}/.git/sill-worker.lock"
-flock 8
+if [ "${SILL_SUITE_CHILD:-0}" != 1 ]; then
+    mkdir -p "${ROOT}/.git"
+    exec 8>"${ROOT}/.git/sill-worker.lock"
+    flock 8
+fi
+# Suites assume a fresh shell, shelf and client log (lifecycle intentionally
+# restarts/kills the shelf), so each requested suite gets its own invocation.
+if [ "${#SUITES[@]}" -gt 1 ] && [ "${SILL_SUITE_CHILD:-0}" != 1 ]; then
+    status=0
+    for suite in "${SUITES[@]}"; do
+        SILL_SUITE_CHILD=1 "${BASH_SOURCE[0]}" "${ROUTE}" "${suite}" || status=1
+    done
+    exit "${status}"
+fi
 DEV="${SHELF}/dev"
 OUT="${SHELF}/out"
 case "${ROUTE}" in
