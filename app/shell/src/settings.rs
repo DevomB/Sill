@@ -5,14 +5,18 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gtk::prelude::*;
-use gtk::{Align, Box as GtkBox, Button, CheckButton, Entry, Label, Orientation, PolicyType, ProgressBar, ScrolledWindow, SpinButton, Switch, ToggleButton};
 use gtk::glib::Propagation;
+use gtk::prelude::*;
+use gtk::{
+    Align, Box as GtkBox, Button, CheckButton, Entry, Label, Orientation, PolicyType, ProgressBar, ScrolledWindow,
+    SpinButton, Switch, ToggleButton,
+};
 use serde::Deserialize;
 use serde_json::json;
 use sill_client::client::Event;
 use sill_client::doc::{
-    Appearance, Change, Edge, Familiarity, MathSkill, ModelState, Neighbouring, Notes, Primers, Role, Settings, Summaries, Swap, Weight, INTERVALS,
+    Appearance, Change, Edge, Familiarity, INTERVALS, MathSkill, ModelState, Neighbouring, Notes, Primers, Role,
+    Settings, Summaries, Swap, Weight,
 };
 use sill_client::envelope::{Code, Failure};
 
@@ -32,7 +36,7 @@ impl Tab {
     pub fn from_name(name: &str) -> Option<Tab> {
         match name {
             "interests" => Some(Tab::Interests),
-            "level" => Some(Tab::ReadingLevel),
+            "level" | "reading level" | "reading-level" => Some(Tab::ReadingLevel),
             "updates" => Some(Tab::Updates),
             "general" => Some(Tab::General),
             "advanced" => Some(Tab::Advanced),
@@ -49,7 +53,6 @@ impl Tab {
             Tab::Advanced => "Advanced",
         }
     }
-
 }
 
 const TABS: [Tab; 5] = [Tab::Interests, Tab::ReadingLevel, Tab::Updates, Tab::General, Tab::Advanced];
@@ -145,11 +148,14 @@ impl SettingsView {
 
         let tab_bar = GtkBox::new(Orientation::Horizontal, 4);
         tab_bar.add_css_class("sill-st-tabs");
+        tab_bar.set_accessible_role(gtk::AccessibleRole::TabList);
+        tab_bar.update_property(&[gtk::accessible::Property::Label("Settings sections")]);
         let mut tabs = Vec::new();
         let mut first: Option<ToggleButton> = None;
         for tab in TABS {
             let button = ToggleButton::with_label(tab.label());
             button.add_css_class("sill-tab");
+            button.set_accessible_role(gtk::AccessibleRole::Tab);
             if let Some(first) = &first {
                 button.set_group(Some(first));
             } else {
@@ -172,13 +178,12 @@ impl SettingsView {
         close.set_valign(Align::Center);
         tab_bar.append(&close);
 
-        let scroller = ScrolledWindow::builder()
-            .hscrollbar_policy(PolicyType::Never)
-            .vexpand(true)
-            .hexpand(true)
-            .build();
+        let scroller =
+            ScrolledWindow::builder().hscrollbar_policy(PolicyType::Never).vexpand(true).hexpand(true).build();
         let body = GtkBox::new(Orientation::Vertical, 0);
         body.add_css_class("sill-st-body");
+        body.set_accessible_role(gtk::AccessibleRole::TabPanel);
+        body.update_property(&[gtk::accessible::Property::Label("Sill settings")]);
         body.set_halign(Align::Fill);
         scroller.set_child(Some(&body));
 
@@ -214,6 +219,71 @@ impl SettingsView {
             on_appearance: Rc::new(on_appearance),
             subscription: RefCell::new(None),
         });
+
+        {
+            // Esc closes Settings and returns focus to the page it came from.
+            // This bubbles, so the shortcut capture button can cancel capture
+            // with Escape in its capture handler first.
+            let keys = gtk::EventControllerKey::new();
+            keys.set_propagation_phase(gtk::PropagationPhase::Bubble);
+            let weak = Rc::downgrade(&ui);
+            keys.connect_key_pressed(move |_, key, _, modifiers| {
+                let Some(name) = key.name() else {
+                    return Propagation::Proceed;
+                };
+                if name.as_str() == "Escape"
+                    && !modifiers.intersects(
+                        gtk::gdk::ModifierType::CONTROL_MASK
+                            | gtk::gdk::ModifierType::ALT_MASK
+                            | gtk::gdk::ModifierType::SUPER_MASK,
+                    )
+                {
+                    if let Some(ui) = weak.upgrade() {
+                        (ui.on_close)();
+                    }
+                    return Propagation::Stop;
+                }
+                Propagation::Proceed
+            });
+            root_box.add_controller(keys);
+        }
+        {
+            // Arrow keys move between the five tabs when a tab has focus.
+            let keys = gtk::EventControllerKey::new();
+            keys.set_propagation_phase(gtk::PropagationPhase::Bubble);
+            let weak = Rc::downgrade(&ui);
+            keys.connect_key_pressed(move |_, key, _, modifiers| {
+                if modifiers.intersects(
+                    gtk::gdk::ModifierType::CONTROL_MASK
+                        | gtk::gdk::ModifierType::ALT_MASK
+                        | gtk::gdk::ModifierType::SUPER_MASK,
+                ) {
+                    return Propagation::Proceed;
+                }
+                let Some(name) = key.name() else {
+                    return Propagation::Proceed;
+                };
+                let Some(ui) = weak.upgrade() else { return Propagation::Proceed };
+                let len = ui.tabs.len();
+                let Some(index) = ui.tabs.iter().position(|(_, button)| button.has_focus()) else {
+                    return Propagation::Proceed;
+                };
+                let next = match name.as_str() {
+                    "Left" | "KP_Left" => (index + len - 1) % len,
+                    "Right" | "KP_Right" => (index + 1) % len,
+                    "Home" | "KP_Home" => 0,
+                    "End" | "KP_End" => len - 1,
+                    _ => return Propagation::Proceed,
+                };
+                if next != index {
+                    let (tab, button) = &ui.tabs[next];
+                    ui.select_tab(*tab);
+                    button.grab_focus();
+                }
+                Propagation::Stop
+            });
+            tab_bar.add_controller(keys);
+        }
 
         for (tab, button) in &tabs {
             let weak = Rc::downgrade(&ui);
@@ -309,14 +379,11 @@ impl Ui {
         self.generation.set(generation);
         let client = self.service.client();
         let weak = Rc::downgrade(self);
-        service::spawn(
-            async move { (generation, client.settings().await) },
-            move |(generation, result)| {
-                if let Some(ui) = weak.upgrade() {
-                    ui.finish_reload(generation, result);
-                }
-            },
-        );
+        service::spawn(async move { (generation, client.settings().await) }, move |(generation, result)| {
+            if let Some(ui) = weak.upgrade() {
+                ui.finish_reload(generation, result);
+            }
+        });
     }
 
     fn finish_reload(self: &Rc<Self>, generation: u64, result: Result<sill_client::Reply<Settings>, Failure>) {
@@ -344,14 +411,11 @@ impl Ui {
     fn apply(self: &Rc<Self>, change: Change) {
         let client = self.service.client();
         let weak = Rc::downgrade(self);
-        service::spawn(
-            async move { client.set(&[change]).await },
-            move |result| {
-                if let Some(ui) = weak.upgrade() {
-                    ui.finish_set(result);
-                }
-            },
-        );
+        service::spawn(async move { client.set(&[change]).await }, move |result| {
+            if let Some(ui) = weak.upgrade() {
+                ui.finish_set(result);
+            }
+        });
     }
 
     fn finish_set(self: &Rc<Self>, result: Result<sill_client::Reply<Settings>, Failure>) {
@@ -426,14 +490,11 @@ impl Ui {
     fn check_models(self: &Rc<Self>) {
         let client = self.service.client();
         let weak = Rc::downgrade(self);
-        service::spawn(
-            async move { client.call::<ModelsDoc>("models.check", json!({})).await },
-            move |result| {
-                if let Some(ui) = weak.upgrade() {
-                    ui.finish_check_models(result);
-                }
-            },
-        );
+        service::spawn(async move { client.call::<ModelsDoc>("models.check", json!({})).await }, move |result| {
+            if let Some(ui) = weak.upgrade() {
+                ui.finish_check_models(result);
+            }
+        });
     }
 
     fn finish_check_models(self: &Rc<Self>, result: Result<sill_client::Reply<ModelsDoc>, Failure>) {
@@ -459,23 +520,19 @@ impl Ui {
     fn clear_articles(self: &Rc<Self>) {
         let client = self.service.client();
         let weak = Rc::downgrade(self);
-        service::spawn(
-            async move { client.clear().await },
-            move |result| {
-                if let Some(ui) = weak.upgrade() {
-                    match result {
-                        Ok(_) => {
-                            ui.state.borrow_mut().notice =
-                                Some("Saved articles cleared. Kept articles stay.".to_owned());
-                        }
-                        Err(failure) => {
-                            ui.state.borrow_mut().notice = Some(service::explain(&failure));
-                        }
+        service::spawn(async move { client.clear().await }, move |result| {
+            if let Some(ui) = weak.upgrade() {
+                match result {
+                    Ok(_) => {
+                        ui.state.borrow_mut().notice = Some("Saved articles cleared. Kept articles stay.".to_owned());
                     }
-                    ui.render();
+                    Err(failure) => {
+                        ui.state.borrow_mut().notice = Some(service::explain(&failure));
+                    }
                 }
-            },
-        );
+                ui.render();
+            }
+        });
     }
 
     fn render(self: &Rc<Self>) {
@@ -487,13 +544,7 @@ impl Ui {
 
         let (tab, settings, status, notice, status_error) = {
             let state = self.state.borrow();
-            (
-                state.tab,
-                state.settings.clone(),
-                state.status.clone(),
-                state.notice.clone(),
-                state.status_error.clone(),
-            )
+            (state.tab, state.settings.clone(), state.status.clone(), state.notice.clone(), state.status_error.clone())
         };
         for (which, button) in &self.tabs {
             let active = *which == tab;
@@ -511,7 +562,8 @@ impl Ui {
             self.body.append(&label);
         }
         let Some(settings) = settings else {
-            let label = Label::new(Some(if notice.is_some() { "Settings could not be read." } else { "Loading settings…" }));
+            let label =
+                Label::new(Some(if notice.is_some() { "Settings could not be read." } else { "Loading settings…" }));
             label.add_css_class("sill-st-status");
             label.set_xalign(0.0);
             self.body.append(&label);
@@ -535,6 +587,7 @@ impl Ui {
             let control = segmented(
                 vec![(Weight::Less, "Less"), (Weight::Normal, "Normal"), (Weight::More, "More")],
                 *weight,
+                name,
                 move |picked| {
                     if let Some(ui) = weak.upgrade() {
                         ui.apply(Change::Topic(topic.clone(), picked));
@@ -548,13 +601,15 @@ impl Ui {
         let entry = Entry::builder().placeholder_text("Topic").build();
         entry.add_css_class("sill-st-txt");
         entry.set_width_chars(18);
+        entry.update_property(&[gtk::accessible::Property::Label("New topic")]);
         let add = Button::with_label("Add");
         add.add_css_class("sill-quiet-btn");
+        add.update_property(&[gtk::accessible::Property::Label("Add topic")]);
         {
             let weak = Rc::downgrade(self);
-            let entry = entry.clone();
-            add.connect_clicked(move |_| {
-                let topic = entry.text().trim().to_owned();
+            let entry_for_submit = entry.clone();
+            let submit: Rc<dyn Fn()> = Rc::new(move || {
+                let topic = entry_for_submit.text().trim().to_owned();
                 if topic.is_empty() {
                     return;
                 }
@@ -562,6 +617,9 @@ impl Ui {
                     ui.apply(Change::Topic(topic, Weight::Normal));
                 }
             });
+            let clicked = submit.clone();
+            add.connect_clicked(move |_| clicked());
+            entry.connect_activate(move |_| submit());
         }
         add_box.append(&entry);
         add_box.append(&add);
@@ -578,6 +636,7 @@ impl Ui {
             let control = segmented(
                 vec![(Neighbouring::Off, "Off"), (Neighbouring::Some, "Some"), (Neighbouring::More, "More")],
                 settings.interests.neighbouring,
+                "Neighbouring subjects",
                 move |picked| {
                     if let Some(ui) = weak.upgrade() {
                         ui.apply(Change::Neighbouring(picked));
@@ -588,7 +647,9 @@ impl Ui {
                 &self.body,
                 &mut first,
                 "Neighbouring subjects",
-                Some("Some: about one article per selection from a subject next to yours. The why-line names the neighbour."),
+                Some(
+                    "Some: about one article per selection from a subject next to yours. The why-line names the neighbour.",
+                ),
                 &control,
             );
         }
@@ -597,6 +658,7 @@ impl Ui {
             let control = segmented(
                 vec![(Primers::Off, "Off"), (Primers::Sometimes, "Sometimes"), (Primers::Often, "Often")],
                 settings.interests.primers,
+                "Evergreen primers",
                 move |picked| {
                     if let Some(ui) = weak.upgrade() {
                         ui.apply(Change::Primers(picked));
@@ -643,6 +705,7 @@ impl Ui {
                     (Familiarity::Confident, "Confident"),
                 ],
                 *familiarity,
+                area,
                 move |picked| {
                     if let Some(ui) = weak.upgrade() {
                         ui.apply(Change::Area(area_for_change.clone(), picked));
@@ -652,7 +715,7 @@ impl Ui {
             push_row(&self.body, &mut first, area.as_str(), None, &control);
         }
 
-        let math_box = GtkBox::new(Orientation::Horizontal, 8);
+        let math_box = GtkBox::new(Orientation::Horizontal, 6);
         math_box.set_halign(Align::End);
         for (skill, label) in [
             (MathSkill::Algebra, "Algebra"),
@@ -713,6 +776,7 @@ impl Ui {
             let control = segmented(
                 vec![(Notes::Off, "Off"), (Notes::KeyTerms, "Key terms"), (Notes::Detailed, "Detailed")],
                 settings.level.notes,
+                "Notes in the reader",
                 move |picked| {
                     if let Some(ui) = weak.upgrade() {
                         ui.apply(Change::Notes(picked));
@@ -733,17 +797,12 @@ impl Ui {
         let mut first = true;
         {
             let weak = Rc::downgrade(self);
-            let options: Vec<(u8, &'static str)> =
-                INTERVALS.into_iter().zip(["2 h", "4 h", "6 h", "8 h"]).collect();
-            let control = segmented(
-                options,
-                settings.updates.interval_hours,
-                move |picked| {
-                    if let Some(ui) = weak.upgrade() {
-                        ui.apply(Change::IntervalHours(picked));
-                    }
-                },
-            );
+            let options: Vec<(u8, &'static str)> = INTERVALS.into_iter().zip(["2 h", "4 h", "6 h", "8 h"]).collect();
+            let control = segmented(options, settings.updates.interval_hours, "Update every", move |picked| {
+                if let Some(ui) = weak.upgrade() {
+                    ui.apply(Change::IntervalHours(picked));
+                }
+            });
             push_row(&self.body, &mut first, "Update every", Some("While the computer is awake."), &control);
         }
         {
@@ -760,12 +819,8 @@ impl Ui {
                 }
                 let value = value as u32;
                 if let Some(ui) = weak.upgrade() {
-                    let same = ui
-                        .state
-                        .borrow()
-                        .settings
-                        .as_ref()
-                        .is_some_and(|settings| settings.updates.articles == value);
+                    let same =
+                        ui.state.borrow().settings.as_ref().is_some_and(|settings| settings.updates.articles == value);
                     if !same {
                         ui.apply(Change::Articles(value));
                     }
@@ -802,6 +857,7 @@ impl Ui {
             let control = segmented(
                 vec![(Swap::Away, "When I am away"), (Swap::Ask, "Only when I ask")],
                 settings.updates.swap,
+                "Refresh selection",
                 move |picked| {
                     if let Some(ui) = weak.upgrade() {
                         ui.apply(Change::Swap(picked));
@@ -837,6 +893,7 @@ impl Ui {
             let control = segmented(
                 vec![(Edge::Left, "Left"), (Edge::Right, "Right")],
                 settings.general.shelf_edge,
+                "Shelf edge",
                 move |picked| {
                     if let Some(ui) = weak.upgrade() {
                         ui.apply(Change::ShelfEdge(picked));
@@ -870,7 +927,7 @@ impl Ui {
             );
         }
         {
-            let control = GtkBox::new(Orientation::Horizontal, 10);
+            let control = GtkBox::new(Orientation::Horizontal, 8);
             control.set_halign(Align::End);
             let shortcut = Label::new(Some(&format::shortcut_label(&settings.general.shortcut)));
             shortcut.add_css_class("sill-meta");
@@ -960,8 +1017,11 @@ impl Ui {
             let control = GtkBox::new(Orientation::Vertical, 6);
             control.set_halign(Align::End);
             let used = status.map(|status| status.calls.used);
-            let limit = status.map(|status| status.calls.limit).filter(|limit| *limit > 0).unwrap_or(settings.advanced.call_limit);
-            let row = GtkBox::new(Orientation::Horizontal, 10);
+            let limit = status
+                .map(|status| status.calls.limit)
+                .filter(|limit| *limit > 0)
+                .unwrap_or(settings.advanced.call_limit);
+            let row = GtkBox::new(Orientation::Horizontal, 8);
             let meter = ProgressBar::new();
             meter.add_css_class("sill-meter");
             meter.set_show_text(false);
@@ -973,6 +1033,14 @@ impl Ui {
                 Some(used) => format!("{used} / {limit}"),
                 None => format!("— / {limit}"),
             };
+            let meter_text = match used {
+                Some(used) => format!("{used} of {limit} model calls used today"),
+                None => format!("Model calls used today unknown, limit {limit}"),
+            };
+            meter.update_property(&[
+                gtk::accessible::Property::Label("Used today"),
+                gtk::accessible::Property::ValueText(&meter_text),
+            ]);
             let value = Label::new(Some(&text));
             value.add_css_class("sill-meta");
             row.append(&meter);
@@ -991,7 +1059,9 @@ impl Ui {
                 &self.body,
                 &mut first,
                 "Used today",
-                Some("Sill's own count, with the split between the primary and fallback models. It cannot see the overall usage of your provider."),
+                Some(
+                    "Sill's own count, with the split between the primary and fallback models. It cannot see the overall usage of your provider.",
+                ),
                 &control,
             );
         }
@@ -1069,7 +1139,9 @@ impl Ui {
                 &self.body,
                 &mut first,
                 "Full-text retrieval",
-                Some("Sends the article's address to Wallhop to fetch the full text. Not every article can be retrieved. When it fails, Sill shows the excerpt and looks for readable coverage of the same story."),
+                Some(
+                    "Sends the article's address to Wallhop to fetch the full text. Not every article can be retrieved. When it fails, Sill shows the excerpt and looks for readable coverage of the same story.",
+                ),
                 &control,
             );
         }
@@ -1087,7 +1159,9 @@ impl Ui {
                 &self.body,
                 &mut first,
                 "Prefer freely readable sources",
-                Some("When Sill can choose between similar coverage, it picks an article you can open without a subscription."),
+                Some(
+                    "When Sill can choose between similar coverage, it picks an article you can open without a subscription.",
+                ),
                 &control,
             );
         }
@@ -1119,7 +1193,7 @@ fn push_row(
     help: Option<&str>,
     control: &(impl IsA<gtk::Widget> + Clone),
 ) {
-    let row = GtkBox::new(Orientation::Horizontal, 16);
+    let row = GtkBox::new(Orientation::Horizontal, 24);
     row.add_css_class("sill-st-row");
     if *first {
         row.add_css_class("sill-first");
@@ -1149,19 +1223,31 @@ fn push_row(
     } else if let Some(spin) = widget.downcast_ref::<SpinButton>() {
         spin.update_property(&[gtk::accessible::Property::Label(label)]);
     }
+    if let Some(help) = help {
+        widget.update_property(&[gtk::accessible::Property::Description(help)]);
+    }
     row.append(&widget);
     body.append(&row);
 }
 
-fn segmented<T: Clone + PartialEq + 'static>(options: Vec<(T, &'static str)>, selected: T, on_pick: impl Fn(T) + 'static) -> GtkBox {
+fn segmented<T: Clone + PartialEq + 'static>(
+    options: Vec<(T, &'static str)>,
+    selected: T,
+    context: &str,
+    on_pick: impl Fn(T) + 'static,
+) -> GtkBox {
     let boxed = GtkBox::new(Orientation::Horizontal, 0);
     boxed.add_css_class("sill-seg");
     boxed.set_halign(Align::End);
+    boxed.set_accessible_role(gtk::AccessibleRole::Group);
+    boxed.update_property(&[gtk::accessible::Property::Label(context)]);
     let on_pick = Rc::new(on_pick);
     let mut first: Option<ToggleButton> = None;
+    let mut buttons: Vec<ToggleButton> = Vec::new();
     for (value, label) in options {
         let button = ToggleButton::with_label(label);
         button.add_css_class("sill-seg-btn");
+        button.update_property(&[gtk::accessible::Property::Label(&format!("{context}: {label}"))]);
         if let Some(first) = &first {
             button.set_group(Some(first));
         } else {
@@ -1178,7 +1264,100 @@ fn segmented<T: Clone + PartialEq + 'static>(options: Vec<(T, &'static str)>, se
             }
         });
         boxed.append(&button);
+        buttons.push(button);
+    }
+    if buttons.len() > 1 {
+        // Radio-group behaviour: Left/Right/Home/End move focus and select.
+        let buttons = Rc::new(buttons);
+        let keys = gtk::EventControllerKey::new();
+        keys.set_propagation_phase(gtk::PropagationPhase::Bubble);
+        keys.connect_key_pressed(move |_, key, _, modifiers| {
+            if modifiers.intersects(
+                gtk::gdk::ModifierType::CONTROL_MASK
+                    | gtk::gdk::ModifierType::ALT_MASK
+                    | gtk::gdk::ModifierType::SUPER_MASK,
+            ) {
+                return Propagation::Proceed;
+            }
+            let Some(name) = key.name() else {
+                return Propagation::Proceed;
+            };
+            let Some(index) = buttons.iter().position(|button| button.has_focus()) else {
+                return Propagation::Proceed;
+            };
+            let len = buttons.len();
+            let next = match name.as_str() {
+                "Left" | "KP_Left" => (index + len - 1) % len,
+                "Right" | "KP_Right" => (index + 1) % len,
+                "Home" | "KP_Home" => 0,
+                "End" | "KP_End" => len - 1,
+                _ => return Propagation::Proceed,
+            };
+            if next != index {
+                buttons[next].set_active(true);
+                buttons[next].grab_focus();
+            }
+            Propagation::Stop
+        });
+        boxed.add_controller(keys);
     }
     boxed
 }
+#[cfg(test)]
+mod tests {
+    use super::*;
 
+    #[test]
+    fn settings_tab_names_round_trip_and_unknown_names_do_not_open_a_tab() {
+        for tab in TABS {
+            assert_eq!(Tab::from_name(&tab.label().to_ascii_lowercase()), Some(tab));
+        }
+        assert_eq!(Tab::from_name("interests"), Some(Tab::Interests));
+        assert_eq!(Tab::from_name("level"), Some(Tab::ReadingLevel));
+        assert_eq!(Tab::from_name("updates"), Some(Tab::Updates));
+        assert_eq!(Tab::from_name("general"), Some(Tab::General));
+        assert_eq!(Tab::from_name("advanced"), Some(Tab::Advanced));
+        assert_eq!(Tab::from_name("missing"), None);
+    }
+
+    #[test]
+    fn advanced_status_reads_r13_calls_and_models() {
+        let shelf: ShelfDoc = serde_json::from_value(json!({
+            "status": {
+                "state": "up_to_date",
+                "updating": false,
+                "offline": false,
+                "paused": false,
+                "summaries": "off",
+                "updated_at": null,
+                "checked_at": null,
+                "next_update_at": null,
+                "failed_update_at": null,
+                "preparing": null,
+                "calls": {
+                    "day": "2026-12-19",
+                    "used": 6,
+                    "limit": 40,
+                    "by_role": {"primary": 5, "fallback": 1},
+                    "recent_per_update": 3
+                },
+                "models": [
+                    {"model": "claude-sonnet", "role": "primary", "state": "signed_out", "checked_at": null},
+                    {"model": "gpt-6.1-terra", "role": "fallback", "state": "missing", "checked_at": null}
+                ]
+            }
+        }))
+        .expect("r13 shelf status parses");
+        assert_eq!(shelf.status.summaries, Some(Summaries::Off));
+        assert_eq!(shelf.status.calls.used, 6);
+        assert_eq!(shelf.status.calls.limit, 40);
+        assert_eq!(shelf.status.calls.by_role.primary, 5);
+        assert_eq!(shelf.status.calls.by_role.fallback, 1);
+        assert_eq!(shelf.status.calls.recent_per_update, Some(3));
+        assert_eq!(shelf.status.models.len(), 2);
+        assert_eq!(shelf.status.models[0].role, Some(Role::Primary));
+        assert_eq!(shelf.status.models[0].state, Some(ModelState::SignedOut));
+        assert_eq!(shelf.status.models[1].role, Some(Role::Fallback));
+        assert_eq!(shelf.status.models[1].state, Some(ModelState::Missing));
+    }
+}

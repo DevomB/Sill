@@ -9,9 +9,9 @@ use adw::prelude::*;
 use gtk::glib;
 use gtk::{gio, glib::VariantTy};
 use sill_client::bus;
+use sill_client::bus::Session;
 use sill_client::client::Client;
 use sill_client::doc::Id;
-use sill_client::bus::Session;
 use sill_reader::{Callbacks, Open, ReaderPage};
 
 use crate::service::{self, Service};
@@ -111,7 +111,11 @@ fn startup(app: &adw::Application, state: &Rc<RefCell<AppState>>, profile: &str)
         let state = state.clone();
         library.connect_activate(move |_, target| {
             if let Some(app) = weak.upgrade() {
-                dispatch(&app, &state, Intent::OpenLibrary(target.and_then(|target| target.get::<bool>()).unwrap_or(false)));
+                dispatch(
+                    &app,
+                    &state,
+                    Intent::OpenLibrary(target.and_then(|target| target.get::<bool>()).unwrap_or(false)),
+                );
             }
         });
     }
@@ -255,18 +259,15 @@ fn show_error(app: &adw::Application, state: &Rc<RefCell<AppState>>, message: &s
             return;
         }
     }
-    let label = gtk::Label::new(Some(&format!("{message}\n\nSill needs its background service to read saved articles.")));
+    let label =
+        gtk::Label::new(Some(&format!("{message}\n\nSill needs its background service to read saved articles.")));
     label.set_wrap(true);
     label.set_margin_top(24);
     label.set_margin_bottom(24);
     label.set_margin_start(24);
     label.set_margin_end(24);
-    let window = adw::ApplicationWindow::builder()
-        .application(app)
-        .title("Sill")
-        .default_width(460)
-        .default_height(200)
-        .build();
+    let window =
+        adw::ApplicationWindow::builder().application(app).title("Sill").default_width(460).default_height(200).build();
     window.set_content(Some(&label));
     window.present();
     state.borrow_mut().error_window = Some(window);

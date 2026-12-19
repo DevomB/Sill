@@ -6,13 +6,13 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gtk::glib;
+use gtk::glib::Propagation;
 use gtk::prelude::*;
 use gtk::{Align, Box as GtkBox, Button, Label, Orientation, PolicyType, ScrolledWindow, SearchEntry, ToggleButton};
-use gtk::glib::Propagation;
+use sill_client::Client;
 use sill_client::client::Event;
 use sill_client::doc::{Id, LibraryRow, View};
 use sill_client::envelope::Failure;
-use sill_client::Client;
 
 use crate::format;
 use crate::service::{self, Service, Subscription};
@@ -56,6 +56,7 @@ struct Ui {
     notice: Label,
     list: GtkBox,
     rows: RefCell<Vec<RowControls>>,
+    undo_button: RefCell<Option<Button>>,
     on_open: Rc<dyn Fn(String, Vec<String>)>,
     on_close: Rc<dyn Fn()>,
     subscription: RefCell<Option<Subscription>>,
@@ -87,11 +88,8 @@ impl LibraryView {
         close.set_valign(Align::Center);
         top.set_end_widget(Some(&close));
 
-        let scroller = ScrolledWindow::builder()
-            .hscrollbar_policy(PolicyType::Never)
-            .vexpand(true)
-            .hexpand(true)
-            .build();
+        let scroller =
+            ScrolledWindow::builder().hscrollbar_policy(PolicyType::Never).vexpand(true).hexpand(true).build();
         let content = GtkBox::new(Orientation::Vertical, 0);
         content.set_hexpand(true);
         content.set_margin_top(20);
@@ -111,6 +109,8 @@ impl LibraryView {
         seg.add_css_class("sill-seg");
         seg.set_halign(Align::End);
         seg.set_valign(Align::Center);
+        seg.set_accessible_role(gtk::AccessibleRole::Group);
+        seg.update_property(&[gtk::accessible::Property::Label("Show")]);
         let kept = ToggleButton::with_label("Kept");
         kept.add_css_class("sill-seg-btn");
         let all = ToggleButton::with_label("All saved");
@@ -184,6 +184,7 @@ impl LibraryView {
             notice: notice.clone(),
             list: list.clone(),
             rows: RefCell::new(Vec::new()),
+            undo_button: RefCell::new(None),
             on_open: Rc::new(on_open),
             on_close: Rc::new(on_close),
             subscription: RefCell::new(None),
@@ -238,7 +239,8 @@ impl LibraryView {
                 match event {
                     Event::Up => ui.reload(),
                     Event::Down => {
-                        ui.state.borrow_mut().notice = Some("The service stopped. The list shown is the last one it gave.".to_owned());
+                        ui.state.borrow_mut().notice =
+                            Some("The service stopped. The list shown is the last one it gave.".to_owned());
                         ui.render();
                     }
                     Event::Changed(changed) => {
@@ -351,7 +353,11 @@ impl Ui {
         );
     }
 
-    fn finish_reload(self: &Rc<Self>, generation: u64, result: Result<(Option<String>, u32, Vec<LibraryRow>), Failure>) {
+    fn finish_reload(
+        self: &Rc<Self>,
+        generation: u64,
+        result: Result<(Option<String>, u32, Vec<LibraryRow>), Failure>,
+    ) {
         if generation != self.generation.get() {
             return;
         }
@@ -364,7 +370,8 @@ impl Ui {
                 if let Some(removed) = state.removed.clone() {
                     let old: Vec<&str> = state.rows.iter().map(|row| row.article_id.as_str()).collect();
                     let new: Vec<&str> = rows.iter().map(|row| row.article_id.as_str()).collect();
-                    let mut expected: Vec<&str> = old.iter().copied().filter(|id| *id != removed.row.article_id.as_str()).collect();
+                    let mut expected: Vec<&str> =
+                        old.iter().copied().filter(|id| *id != removed.row.article_id.as_str()).collect();
                     expected.sort_unstable();
                     let mut actual = new.clone();
                     actual.sort_unstable();
@@ -460,16 +467,18 @@ impl Ui {
     }
 
     fn undo_removed(self: &Rc<Self>) {
-        let Some(id) = self.state.borrow().removed.as_ref().map(|removed| removed.row.article_id.clone()) else { return };
+        let Some(id) = self.state.borrow().removed.as_ref().map(|removed| removed.row.article_id.clone()) else {
+            return;
+        };
         self.request_keep(id, true);
     }
 
     fn render(self: &Rc<Self>) {
-        let focused = self.rows.borrow().iter().find_map(|controls| {
+        let focused = self.rows.borrow().iter().enumerate().find_map(|(index, controls)| {
             if controls.item.has_focus() {
-                Some((controls.id.clone(), false))
+                Some((controls.id.clone(), false, index))
             } else if controls.keep.has_focus() {
-                Some((controls.id.clone(), true))
+                Some((controls.id.clone(), true, index))
             } else {
                 None
             }
@@ -479,6 +488,7 @@ impl Ui {
             self.list.remove(&child);
         }
         self.rows.borrow_mut().clear();
+        *self.undo_button.borrow_mut() = None;
 
         let (view, active_query, count, loaded, notice, rows, removed) = {
             let state = self.state.borrow();
@@ -519,20 +529,33 @@ impl Ui {
                 return;
             }
             self.list.set_visible(true);
+            let text_color = theme::palette(adw::StyleManager::default().is_dark()).text;
+            let lead = |text: &str| {
+                format!(
+                    "<span weight=\"500\" foreground=\"{text_color}\">{}</span>",
+                    gtk::glib::markup_escape_text(text)
+                )
+            };
             let message = match (query, view) {
-                (Some(query), View::Kept) => {
-                    format!("No kept articles match “{query}”. Search covers articles on this computer, not the web.")
+                (Some(query), View::Kept) => format!(
+                    "{} Search covers articles on this computer, not the web.",
+                    lead(&format!("No kept articles match “{query}”."))
+                ),
+                (Some(query), View::All) => format!(
+                    "{} Search covers articles on this computer, not the web.",
+                    lead(&format!("No saved articles match “{query}”."))
+                ),
+                (None, View::Kept) => format!(
+                    "{} Press B on an article, or use Keep, and it stays here until you remove it.",
+                    lead("Nothing kept yet.")
+                ),
+                (None, View::All) => {
+                    format!("{} They appear here after the first update.", lead("No saved articles yet."))
                 }
-                (Some(query), View::All) => {
-                    format!("No saved articles match “{query}”. Search covers articles on this computer, not the web.")
-                }
-                (None, View::Kept) => {
-                    "Nothing kept yet. Press B on an article, or use Keep, and it stays here until you remove it.".to_owned()
-                }
-                (None, View::All) => "No saved articles yet. They appear here after the first update.".to_owned(),
             };
             let empty = GtkBox::new(Orientation::Vertical, 10);
-            let label = Label::new(Some(&message));
+            let label = Label::new(None);
+            label.set_markup(&message);
             label.add_css_class("sill-lib-message");
             label.set_wrap(true);
             label.set_xalign(0.0);
@@ -562,6 +585,9 @@ impl Ui {
                 empty.append(&action);
             }
             self.list.append(&empty);
+            if focused.is_some() {
+                self.search.grab_focus();
+            }
             return;
         }
 
@@ -579,13 +605,31 @@ impl Ui {
         if removed_at.is_some_and(|at| !inserted_removed && at >= rows.len()) {
             self.append_removed_line(&rows);
         }
-        if let Some((id, on_keep)) = focused {
-            let controls = self.rows.borrow();
-            if let Some(controls) = controls.iter().find(|controls| controls.id == id) {
-                if on_keep {
-                    controls.keep.grab_focus();
+        if let Some((id, on_keep, index)) = focused {
+            let mut restored = false;
+            {
+                let controls = self.rows.borrow();
+                if let Some(controls) = controls.iter().find(|controls| controls.id == id) {
+                    if on_keep {
+                        controls.keep.grab_focus();
+                    } else {
+                        controls.item.grab_focus();
+                    }
+                    restored = true;
+                }
+            }
+            if !restored {
+                if removed.is_some() {
+                    if let Some(undo) = self.undo_button.borrow().as_ref() {
+                        undo.grab_focus();
+                    }
                 } else {
-                    controls.item.grab_focus();
+                    let controls = self.rows.borrow();
+                    if let Some(controls) = controls.get(index).or_else(|| controls.last()) {
+                        controls.item.grab_focus();
+                    } else {
+                        self.search.grab_focus();
+                    }
                 }
             }
         }
@@ -594,12 +638,14 @@ impl Ui {
     fn append_removed_line(self: &Rc<Self>, _rows: &[LibraryRow]) {
         let line = GtkBox::new(Orientation::Horizontal, 8);
         line.add_css_class("sill-lib-row");
+        line.add_css_class("sill-gone");
         let label = Label::new(Some("Removed from Kept."));
-        label.add_css_class("sill-message");
+        label.add_css_class("sill-gone-text");
         label.set_xalign(0.0);
         let undo = Button::with_label("Undo");
         undo.add_css_class("sill-link-btn");
         undo.update_property(&[gtk::accessible::Property::Label("Undo removing from Kept")]);
+        self.undo_button.borrow_mut().replace(undo.clone());
         let weak = Rc::downgrade(self);
         undo.connect_clicked(move |_| {
             if let Some(ui) = weak.upgrade() {
@@ -621,7 +667,7 @@ impl Ui {
         item.set_hexpand(true);
         item.set_halign(Align::Fill);
 
-        let content = GtkBox::new(Orientation::Vertical, 4);
+        let content = GtkBox::new(Orientation::Vertical, 0);
         content.set_halign(Align::Fill);
         let meta_box = GtkBox::new(Orientation::Horizontal, 0);
         let parts = format::meta_line(row);
@@ -675,7 +721,7 @@ impl Ui {
         let keep = ToggleButton::new();
         keep.add_css_class("sill-keep-btn");
         keep.set_valign(Align::Start);
-        let keep_child = GtkBox::new(Orientation::Horizontal, 4);
+        let keep_child = GtkBox::new(Orientation::Horizontal, 6);
         keep_child.set_halign(Align::Center);
         let keep_icon = gtk::Image::from_icon_name("user-bookmarks-symbolic");
         let keep_text = Label::new(Some(if row.kept { "Kept" } else { "Keep" }));
@@ -686,11 +732,7 @@ impl Ui {
         keep.set_tooltip_text(Some(if row.kept { "Remove from Kept" } else { "Keep this article" }));
         let keep_label = row.headline.clone();
         let keep_accessible = |keep: bool| {
-            if keep {
-                format!("Remove “{keep_label}” from Kept")
-            } else {
-                format!("Keep “{keep_label}”")
-            }
+            if keep { format!("Remove “{keep_label}” from Kept") } else { format!("Keep “{keep_label}”") }
         };
         keep.update_property(&[gtk::accessible::Property::Label(&keep_accessible(row.kept))]);
 
@@ -815,11 +857,13 @@ impl Ui {
                 "Return" | "KP_Enter" => {
                     let rows = ui.rows.borrow();
                     if let Some(index) = ui.focused_row() {
-                        rows[index].item.emit_clicked();
-                        Propagation::Stop
-                    } else {
-                        Propagation::Proceed
+                        if rows[index].item.has_focus() {
+                            rows[index].item.emit_clicked();
+                            return Propagation::Stop;
+                        }
                     }
+                    // On the Keep toggle, Enter/Space stays with the toggle.
+                    Propagation::Proceed
                 }
                 "b" => {
                     if let Some(index) = ui.focused_row() {
@@ -859,7 +903,11 @@ fn focus_within(widget: &gtk::Widget) -> bool {
     false
 }
 
-async fn fetch_all(client: &Client<sill_client::bus::Session>, view: View, query: Option<&str>) -> Result<(Option<String>, u32, Vec<LibraryRow>), Failure> {
+async fn fetch_all(
+    client: &Client<sill_client::bus::Session>,
+    view: View,
+    query: Option<&str>,
+) -> Result<(Option<String>, u32, Vec<LibraryRow>), Failure> {
     let mut rows = Vec::new();
     let mut cursor: Option<String> = None;
     let mut count;

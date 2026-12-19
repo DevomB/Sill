@@ -82,11 +82,7 @@ impl Theme {
         let ink = ink_for(Appearance::System, manager.is_dark());
         provider.load_from_string(&stylesheet(palette(ink)));
         if let Some(display) = gtk::gdk::Display::default() {
-            gtk::style_context_add_provider_for_display(
-                &display,
-                &provider,
-                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-            );
+            gtk::style_context_add_provider_for_display(&display, &provider, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
         }
         let theme = Rc::new(Theme { provider, appearance: RefCell::new(Appearance::System), ink: Cell::new(ink) });
 
@@ -162,45 +158,68 @@ window.sill-window {{
   background-color: {raised};
   color: {text};
 }}
-button:focus-visible, entry:focus-visible, checkbutton:focus-visible, switch:focus-visible, spinbutton:focus-visible {{
-  outline: 2px solid {signal};
+
+/* :focus-visible: 2px ground gap, then 2px signal (tokens.css). */
+button:focus-visible,
+button.sill-tab:focus-visible,
+button.sill-seg-btn:focus-visible,
+button.sill-keep-btn:focus-visible,
+button.sill-quiet-btn:focus-visible,
+button.sill-link-btn:focus-visible,
+entry:focus-visible,
+spinbutton:focus-visible,
+checkbutton:focus-visible,
+switch:focus-visible {{
+  outline: 2px solid transparent;
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px {ground}, 0 0 0 4px {signal};
+  border-radius: 4px;
 }}
+switch:focus-visible {{
+  border-radius: 12px;
+}}
+
 .sill-meta {{
   font-family: "IBM Plex Mono", "Adwaita Mono", monospace;
   font-size: 12px;
+  line-height: 16px;
   font-weight: 400;
   letter-spacing: 0.01em;
   color: {text_muted};
 }}
 .sill-tag {{
   font-family: "IBM Plex Mono", "Adwaita Mono", monospace;
-  font-size: 12px;
+  font-size: 11px;
+  line-height: 15px;
   font-weight: 400;
-  color: {text_muted};
+  color: {text};
   border: 1px solid {line_strong};
   border-radius: 4px;
-  padding: 0 4px;
+  padding: 0 5px;
   margin-left: 6px;
 }}
 .sill-headline {{
   font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif;
   font-size: 17px;
+  line-height: 23px;
   font-weight: 600;
   color: {text};
+  margin-top: 2px;
 }}
 .sill-snip {{
   font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif;
   font-size: 14px;
+  line-height: 21px;
   color: {text_muted};
+  margin-top: 2px;
 }}
 .sill-snip.is-source {{
   font-family: "Newsreader", "Source Serif 4", Georgia, serif;
   font-size: 16px;
-  color: {text_muted};
+  line-height: 24px;
 }}
 .sill-quiet-btn {{
-  min-height: 30px;
+  min-height: 32px;
   padding: 0 12px;
   border: 1px solid {line_strong};
   border-radius: 8px;
@@ -209,7 +228,8 @@ button:focus-visible, entry:focus-visible, checkbutton:focus-visible, switch:foc
   box-shadow: none;
   color: {text};
   font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 20px;
   font-weight: 500;
 }}
 .sill-quiet-btn:hover {{
@@ -219,14 +239,22 @@ button:focus-visible, entry:focus-visible, checkbutton:focus-visible, switch:foc
   background-color: {text};
   color: {ground};
 }}
+.sill-quiet-btn:disabled {{
+  opacity: 0.45;
+  background: none;
+}}
 .sill-link-btn {{
   border: none;
   background: transparent;
   background-image: none;
   box-shadow: none;
-  padding: 0;
+  padding: 0 4px;
   min-height: 0;
+  border-radius: 4px;
   color: {text};
+  font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif;
+  font-size: 14px;
+  line-height: 20px;
   text-decoration: underline;
 }}
 .sill-link-btn:hover {{
@@ -247,8 +275,12 @@ button:focus-visible, entry:focus-visible, checkbutton:focus-visible, switch:foc
   font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif;
   font-size: 15px;
 }}
-.sill-search:focus-within {{
-  border-color: {signal};
+.sill-search placeholder {{
+  color: {text_muted};
+  opacity: 1;
+}}
+.sill-search image {{
+  color: {text_muted};
 }}
 .sill-seg {{
   border: 1px solid {line_strong};
@@ -267,7 +299,11 @@ button:focus-visible, entry:focus-visible, checkbutton:focus-visible, switch:foc
   color: {text_muted};
   font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif;
   font-size: 13px;
+  line-height: 20px;
   font-weight: 500;
+}}
+.sill-seg-btn:hover {{
+  color: {text};
 }}
 .sill-seg-btn:first-child {{
   border-left: none;
@@ -290,6 +326,19 @@ button:focus-visible, entry:focus-visible, checkbutton:focus-visible, switch:foc
   border-top: 1px solid {line};
   padding: 0;
 }}
+.sill-gone {{
+  padding: 12px;
+}}
+.sill-gone-text {{
+  font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif;
+  font-size: 13px;
+  line-height: 19px;
+  color: {text_muted};
+}}
+.sill-gone .sill-link-btn {{
+  font-size: 13px;
+  line-height: 19px;
+}}
 .sill-lib-item {{
   border: none;
   border-radius: 8px;
@@ -304,17 +353,18 @@ button:focus-visible, entry:focus-visible, checkbutton:focus-visible, switch:foc
   background-color: {raised};
 }}
 .sill-keep-btn {{
-  min-height: 36px;
+  min-height: 32px;
   padding: 0 8px;
   margin-top: 12px;
-  border: none;
+  border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
   background-image: none;
   box-shadow: none;
   color: {text_muted};
   font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 20px;
   font-weight: 500;
 }}
 .sill-keep-btn:hover {{
@@ -328,6 +378,7 @@ button:focus-visible, entry:focus-visible, checkbutton:focus-visible, switch:foc
 .sill-lib-message {{
   font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif;
   font-size: 15px;
+  line-height: 23px;
   color: {text_muted};
   margin-top: 16px;
 }}
@@ -349,7 +400,11 @@ button:focus-visible, entry:focus-visible, checkbutton:focus-visible, switch:foc
   color: {text_muted};
   font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif;
   font-size: 14px;
+  line-height: 20px;
   font-weight: 500;
+}}
+.sill-tab:hover {{
+  color: {text};
 }}
 .sill-tab:checked {{
   background-color: {raised};
@@ -369,21 +424,27 @@ button:focus-visible, entry:focus-visible, checkbutton:focus-visible, switch:foc
 .sill-st-label {{
   font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif;
   font-size: 15px;
+  line-height: 23px;
   font-weight: 500;
   color: {text};
 }}
 .sill-st-help {{
   font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif;
   font-size: 13px;
+  line-height: 19px;
   color: {text_muted};
   margin-top: 2px;
 }}
 .sill-st-num, .sill-st-txt {{
   min-height: 32px;
+  padding: 0 8px;
   border-radius: 8px;
   border: 1px solid {line_strong};
   background-color: {sunken};
   color: {text};
+  font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif;
+  font-size: 14px;
+  line-height: 20px;
 }}
 .sill-st-num {{
   min-width: 72px;
@@ -395,8 +456,12 @@ button:focus-visible, entry:focus-visible, checkbutton:focus-visible, switch:foc
   color: {text};
   font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif;
   font-size: 14px;
+  line-height: 20px;
 }}
 switch {{
+  min-width: 40px;
+  min-height: 24px;
+  border-radius: 12px;
   background-color: {sunken};
   border: 1px solid {line_strong};
   color: transparent;
@@ -407,6 +472,9 @@ switch:checked {{
 }}
 switch slider {{
   background-color: {text_muted};
+  min-width: 16px;
+  min-height: 16px;
+  border-radius: 999px;
 }}
 switch:checked slider {{
   background-color: {ground};
@@ -425,11 +493,13 @@ progressbar.sill-meter progress {{
 .sill-st-status {{
   font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif;
   font-size: 13px;
+  line-height: 19px;
   color: {text_muted};
 }}
 .sill-st-notice {{
   font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif;
   font-size: 13px;
+  line-height: 19px;
   color: {signal};
 }}
 "#,
@@ -444,4 +514,33 @@ progressbar.sill-meter progress {{
         note = p.note,
         signal = p.signal,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ink_and_paper_palettes_match_the_design_tokens() {
+        assert_eq!(INK.ground, "#121418");
+        assert_eq!(INK.plate, "#1a1d23");
+        assert_eq!(INK.text, "#ede8dd");
+        assert_eq!(INK.signal, "#ff9466");
+        assert_eq!(PAPER.ground, "#f4efe6");
+        assert_eq!(PAPER.plate, "#fbf8f1");
+        assert_eq!(PAPER.text, "#1d1b18");
+        assert_eq!(PAPER.signal, "#b8431a");
+        let css = stylesheet(INK);
+        assert!(css.contains("0 0 0 2px #121418, 0 0 0 4px #ff9466"));
+        assert!(css.contains("font-size: 11px"));
+        assert!(css.contains("line-height: 19px"));
+    }
+
+    #[test]
+    fn system_follows_the_desktop_colour_scheme() {
+        assert!(ink_for(Appearance::Ink, false));
+        assert!(!ink_for(Appearance::Paper, true));
+        assert!(ink_for(Appearance::System, true));
+        assert!(!ink_for(Appearance::System, false));
+    }
 }

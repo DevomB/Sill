@@ -6,10 +6,10 @@ use std::future::Future;
 use std::rc::{Rc, Weak};
 
 use gtk::glib;
+use sill_client::Client;
 use sill_client::bus::{self, Session, Watch};
 use sill_client::client::Event;
 use sill_client::envelope::{Code, Failure};
-use sill_client::Client;
 
 type Listener = Rc<dyn Fn(Event)>;
 
@@ -70,11 +70,7 @@ impl Service {
                 }
             })
         };
-        Ok(Rc::new(Service {
-            client: Rc::new(client),
-            hub,
-            _watch: RefCell::new(Some(watch)),
-        }))
+        Ok(Rc::new(Service { client: Rc::new(client), hub, _watch: RefCell::new(Some(watch)) }))
     }
 
     pub fn client(&self) -> Rc<Client<Session>> {

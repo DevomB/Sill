@@ -209,7 +209,18 @@ pub fn parse_accelerator(key: gtk::gdk::Key, modifiers: gtk::gdk::ModifierType) 
     // Ignore pure modifier presses.
     if matches!(
         base.as_str(),
-        "control_l" | "control_r" | "shift_l" | "shift_r" | "alt_l" | "alt_r" | "super_l" | "super_r" | "meta_l" | "meta_r" | "iso_level3_shift" | "iso_level5_shift"
+        "control_l"
+            | "control_r"
+            | "shift_l"
+            | "shift_r"
+            | "alt_l"
+            | "alt_r"
+            | "super_l"
+            | "super_r"
+            | "meta_l"
+            | "meta_r"
+            | "iso_level3_shift"
+            | "iso_level5_shift"
     ) {
         return None;
     }
@@ -237,17 +248,94 @@ pub fn parse_accelerator(key: gtk::gdk::Key, modifiers: gtk::gdk::ModifierType) 
 
 #[cfg(test)]
 mod tests {
+    use sill_client::doc::{Access, HeadlineIs, Id, Match, Source, Time};
+
     use super::*;
+
+    fn row() -> LibraryRow {
+        LibraryRow {
+            article_id: Id::parse("a_abcdef").expect("id"),
+            kind: Kind::News,
+            topic: "Bonds".to_owned(),
+            subject: "Markets".to_owned(),
+            source: Source { name: "FT".to_owned(), kind: SourceType::News },
+            published_at: Some(Time::parse("2026-11-13T19:10:00Z").expect("time")),
+            access: Access::Full,
+            prepared: Prepared::Ready,
+            headline: "Bond yields rise".to_owned(),
+            headline_is: HeadlineIs::Original,
+            kept: false,
+            found: None,
+        }
+    }
+
+    #[test]
+    fn meta_line_marks_shown_fields_and_omits_subject_hits() {
+        let mut hit = row();
+        hit.found = Some(Match { field: MatchField::Topic, text: "Bonds".to_owned(), spans: vec![(0, 4)] });
+        let parts = meta_line(&hit);
+        assert_eq!(parts.text, "BONDS · FT · 13 Nov 2026");
+        assert_eq!(parts.spans, vec![(0, 4)]);
+
+        let mut subject = row();
+        subject.found = Some(Match { field: MatchField::Subject, text: "Markets".to_owned(), spans: vec![(0, 7)] });
+        let parts = meta_line(&subject);
+        assert_eq!(parts.text, "BONDS · FT · 13 Nov 2026");
+        assert!(parts.spans.is_empty());
+    }
+
+    #[test]
+    fn row_text_chooses_snippet_and_source_type_by_match_field() {
+        let mut headline = row();
+        headline.found =
+            Some(Match { field: MatchField::Headline, text: "Bond yields rise".to_owned(), spans: vec![(0, 4)] });
+        let text = row_text(&headline);
+        assert_eq!(text.headline, "Bond yields rise");
+        assert_eq!(text.headline_spans, vec![(0, 4)]);
+        assert!(text.snippet.is_none());
+
+        let cases = [(MatchField::HeadlineOriginal, true), (MatchField::Summary, false), (MatchField::Text, true)];
+        for (field, is_source) in cases {
+            let mut hit = row();
+            hit.found = Some(Match { field, text: "found text".to_owned(), spans: vec![(0, 5)] });
+            let text = row_text(&hit);
+            assert_eq!(text.snippet, Some(("found text".to_owned(), vec![(0, 5)], is_source)));
+        }
+
+        let mut subject = row();
+        subject.found = Some(Match { field: MatchField::Subject, text: "Markets".to_owned(), spans: vec![(0, 7)] });
+        assert!(row_text(&subject).snippet.is_none());
+    }
+
+    #[test]
+    fn tags_follow_design_order_and_kept_only_in_all_saved() {
+        let mut row = row();
+        row.prepared = Prepared::Waiting;
+        row.kind = Kind::Primer;
+        row.access = Access::Partial;
+        row.kept = true;
+        assert_eq!(tags(&row, true), vec!["Preparing", "Primer", "Excerpt only", "Kept"]);
+        assert_eq!(tags(&row, false), vec!["Preparing", "Primer", "Excerpt only"]);
+    }
+
+    #[test]
+    fn match_field_and_source_names_are_honest_wording() {
+        assert_eq!(match_field_name(&MatchField::Headline), "headline");
+        assert_eq!(match_field_name(&MatchField::HeadlineOriginal), "original headline");
+        assert_eq!(match_field_name(&MatchField::Summary), "AI summary");
+        assert_eq!(match_field_name(&MatchField::Text), "article text");
+        assert_eq!(source_type_name(&SourceType::News), "news");
+        assert_eq!(source_type_name(&SourceType::Primary), "primary source");
+        assert_eq!(source_type_name(&SourceType::Research), "research");
+        assert_eq!(source_type_name(&SourceType::Opinion), "opinion");
+    }
 
     #[test]
     fn dates_and_counts_match_the_design() {
         assert_eq!(date("2026-11-13T19:10:00Z"), "13 Nov 2026");
         assert_eq!(count_line(View::Kept, 3, None), "3 kept");
         assert_eq!(count_line(View::All, 14, None), "14 saved on this computer");
-        assert_eq!(
-            count_line(View::All, 4, Some("bond")),
-            "4 saved on this computer · matching “bond”"
-        );
+        assert_eq!(count_line(View::All, 4, Some("bond")), "4 saved on this computer · matching “bond”");
     }
 
     #[test]

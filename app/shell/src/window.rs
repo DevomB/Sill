@@ -32,6 +32,7 @@ pub struct Shell {
     reader: Option<Rc<dyn ReaderHost>>,
     closed: Rc<Cell<bool>>,
     current: RefCell<View>,
+    settings_origin: Cell<View>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -117,7 +118,7 @@ impl Shell {
                 let shell_slot = shell_slot.clone();
                 move || {
                     if let Some(shell) = shell_slot.borrow().as_ref().and_then(Weak::upgrade) {
-                        shell.return_to_reader();
+                        shell.close_settings();
                     }
                 }
             },
@@ -136,6 +137,7 @@ impl Shell {
             reader,
             closed,
             current,
+            settings_origin: Cell::new(View::Reader),
         });
         *shell_slot.borrow_mut() = Some(Rc::downgrade(&shell));
         {
@@ -196,11 +198,23 @@ impl Shell {
     }
 
     pub fn show_settings(&self, tab: Tab) {
+        let origin = *self.current.borrow();
+        if origin != View::Settings {
+            self.settings_origin.set(origin);
+        }
         self.stack.set_visible_child_name("settings");
         *self.current.borrow_mut() = View::Settings;
         self.settings.select_tab(tab);
         self.settings.focus_tab();
         self.window.present();
+    }
+
+    /// Closes Settings back to the page it was opened from: Library or Reader.
+    pub fn close_settings(&self) {
+        match self.settings_origin.get() {
+            View::Library => self.show_library(false),
+            _ => self.return_to_reader(),
+        }
     }
 
     pub fn open_article(&self, selection: &str, article: &str) {
@@ -220,6 +234,8 @@ impl Shell {
             reader.open_article(None, article, nav);
             self.show_reader();
             self.window.present();
+        } else {
+            self.show_library(false);
         }
     }
 
