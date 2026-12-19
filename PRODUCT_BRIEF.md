@@ -6,7 +6,7 @@ These are the user's confirmed requirements, each stated once. Changing one need
 
 Sill is a personal reading tool for the user's Fedora 44, GNOME Shell 50, Wayland desktop. It is for learning about economics, finance, quantitative finance, AI and technology. The economics and finance side is meant broadly: macroeconomics, general finance, quantitative finance and the subjects next to them. The starting subjects are listed under Selection. The user is new to finance. The reading levels start at New to this for economics and finance and for quantitative finance, and at Confident for AI and technology. Their mathematics covers calculus through Calculus 3, linear algebra, ordinary differential equations and discrete mathematics, and their probability and statistics go up to AP Statistics. Explanations introduce unfamiliar concepts and assume no mathematics beyond that. There are no paid news subscriptions.
 
-The user may later open-source Sill. Leave room for that, and for offline AI, sync and other desktops, but build none of them. That means: generation behind a replaceable adapter, desktop-specific code behind one boundary, no user- or machine-specific paths, and stable ids and timestamps in stored state.
+The user may later open-source Sill. Offline AI is the leading future priority; leave room for it, sync and other desktops, but build none of them. That means: generation behind a replaceable adapter, desktop-specific code behind one boundary, no user- or machine-specific paths, and stable ids and timestamps in stored state.
 
 ## Experience
 
@@ -19,7 +19,7 @@ The user may later open-source Sill. Leave room for that, and for offline AI, sy
 - Updates run about every four hours while the computer is awake, with at most one catch-up after sleep. The shelf has a Refresh button for asking for other articles when nothing appeals; it uses unseen saved articles first and prepares new ones when none are left. For now no spare articles are written in advance for it; the user decides that again on real articles at the end of phase 3.
 - A scheduled selection appears only once its headlines and summaries are written, and never while the shelf is in use; the old one stays up meanwhile. Publishers' own headlines are shown only when nothing written exists: on first launch, for a Refresh the user asked for, or while summaries are off.
 - Reading keeps working while updating, offline, at the daily limit and with summaries off.
-- Starting at login is opt-in. Nothing starts by itself after installation.
+- The user wants login startup after opting in during an authorized installation. Installation itself does not launch Sill, and development does not enable startup or change the live session.
 
 ## Selection
 
@@ -34,10 +34,10 @@ The user may later open-source Sill. Leave room for that, and for offline AI, sy
 
 ## Sources and access
 
-- Sources are news reporting, primary sources, and research and opinion, which are always labelled. A company's own research posts are primary sources, labelled as the company's own account. Research published by asset managers and exchanges is research and opinion. Educational blogs are excluded, a vendor's teaching blog among them, so explainers come from the allowed types too. The starter list is the one the workers proposed in phase 1 with these lines applied. Only real sources ship.
+- Sources are news reporting, primary sources, and research and opinion, which are always labelled. A company's own research posts are primary sources, labelled as the company's own account. Research published by asset managers and exchanges is research and opinion. Educational blogs are excluded, a vendor's teaching blog among them, so explainers come from the allowed types too. The user requests The Wall Street Journal, the Financial Times and comparable major financial publications as preferred publishers; availability remains subject to retrieval and the access rule below. The starter list is the one the workers proposed in phase 1 with these lines applied. Only real sources ship.
 - Every request says honestly what Sill is, and Sill never presents itself as a browser. A source that refuses it is left out unless it offers a route meant for programs. A feed is published for programs to read, so Sill reads one even where the site's `robots.txt` disallows the feed's address.
-- An article whose full text cannot be retrieved is shown with the "Excerpt only" label, at most one in a selection of up to five articles and two in a larger one, and never as the explainer. Fully readable articles are preferred.
-- When direct retrieval fails, Sill tries Wallhop automatically. Wallhop is a third-party paywall-bypass service, and each such article's address is sent to it. The settings switch turns it off and defaults to on. Keep the provider replaceable, never store a block page as article text, and on failure show the excerpt and readable coverage of the same story.
+- Select only articles whose full source text has been retrieved. If the configured retrieval routes cannot obtain it, omit the article from new selections instead of offering its headline and public preview as a substitute. This replaces the earlier excerpt-only allowance; retrieval states must still be recorded accurately.
+- When direct retrieval fails, Sill tries Wallhop automatically. Wallhop is a third-party paywall-bypass service, and each such article's address is sent to it. The settings switch turns it off and defaults to on. Keep the provider replaceable, never store a block page as article text, and on failure look for readable coverage of the same story under the selection rule above.
 - Never promise access to paid publications. Never put generated text where source text is missing. Keep full, partial and unavailable access distinct.
 
 ## Model processing
@@ -53,7 +53,7 @@ The user may later open-source Sill. Leave room for that, and for offline AI, sy
 
 ## Data
 
-- Saved articles expire after one week. Explainers are exempt so Go deeper links keep resolving, kept articles stay until removed, and feedback and hidden-article records never expire. A read-to-the-end record outlives its article as the article's id, topic and subject, and stays until Reset learning.
+- Saved articles expire after 14 days. Explainers are exempt so Go deeper links keep resolving, kept articles stay until removed, and feedback and hidden-article records never expire. A read-to-the-end record outlives its article as the article's id, topic and subject, and stays until Reset learning.
 - Settings, articles, AI text, selections, feedback, reading state and the call ledger persist locally in versioned storage. After a restart with no network, the last selection, its summaries and its articles still open.
 - Reset and export are commands of the service, with no interface in the first release. Reset learning removes feedback and the read-to-the-end records and returns interests and levels to their defaults. Reset everything writes an export and then removes all of Sill's data. An export is one new file holding the settings, feedback, hidden-article records, reading state, kept articles with their AI text and who wrote it, and the daily call counts; it holds no credential and never overwrites a file.
 - The service's interface is private to the user. If it is loopback HTTP: 127.0.0.1, an OS-chosen port, a 0600 discovery file in a 0700 runtime directory, authentication for user-data operations, and Host and Origin checks. Session D-Bus needs equivalent validation. No credentials go in URLs, logs or the repository.

@@ -12,7 +12,7 @@ The advisor removes a row when the package answers it.
 | # | The package says | The brief says | Where in the package |
 | --- | --- | --- | --- |
 | 1 | A new selection appears as soon as its articles are fetched and ranked; rows fill in one by one. | A scheduled update swaps in only once its headlines and summaries are written, and the old selection stays up meanwhile. Preparing rows appear only when there is nothing written to show: first launch, a Refresh the user asked for, or after summaries come back. | Behaviour: Refresh, Different selection, the "Some articles not yet prepared" state. Handoff: Processing. |
-| 2 | Saved articles expire after 30 days. | One week. Explainers are exempt so Go deeper links keep resolving. Kept articles never expire. | Behaviour: Keeping articles. Handoff: Library, keeping and search; the final checks. |
+| 2 | Saved articles expire after 30 days. | Use the current retention rule and exemptions in `PRODUCT_BRIEF.md`, Data; the user revised it on 2026-11-20. | Behaviour: Keeping articles. Handoff: Library, keeping and search; the final checks. |
 | 3 | Codex takes over when the Claude CLI "is signed out, missing or fails". | Codex takes over when the Claude CLI is missing, signed out or reports its plan limit reached. A one-off error or timeout retries at the next update and does not fall back. | Behaviour: Which model wrote it. Handoff: Processing. |
 | 4 | Evergreen primers default to Sometimes. | Often: one explainer in every selection. | Handoff: Settings and defaults. Settings preview. |
 | 21 | "Articles per update" sets how many articles a selection has, 3 to 8, default 5. | Sill chooses the number. The control stays, 3 to 8, as the most a selection may hold, and defaults to eight. It needs a label that says so. | Handoff: Settings and defaults. Settings preview: Updates. |
@@ -23,6 +23,7 @@ The advisor removes a row when the package answers it.
 | 32 | The daily processing ceiling defaults to 16 calls. | Forty. The range stays 2 to 64. | Handoff: Settings and defaults. Settings preview: Advanced. |
 | 34 | Hidden articles are "not offered again for at least three selections". | A hidden article is never offered again. | Behaviour: Different selection. |
 | 35 | The Level row for economics and finance starts at Comfortable. | It starts at New to this. The other two rows start as the package has them. | Settings preview: Reading level. |
+| 39 | Excerpt-only articles can appear in a selection, with a label and a reader that ends at the retrieved excerpt. | Apply the full-source-text eligibility rule in `PRODUCT_BRIEF.md`, Sources and access, revised by the user on 2026-11-20. Excerpt-only rows are no longer offered as substitutes in new selections. Keep access/provenance handling truthful for extraction failures and stored records. | Behaviour: The shelf, Different selection, The reader. Handoff: Processing and access. |
 
 ## Undefined cases
 
@@ -40,7 +41,7 @@ The advisor removes a row when the package answers it.
 | 14 | Show the desktop | The focus shortcut is said to show the desktop, which the workers found an extension cannot ask Mutter to do. Say which windows move aside and what brings them back. Suggested: only the windows covering the shelf. |
 | 15 | Opening Sill from the application grid | Nothing says what the application window shows when it is opened without an article. Suggested: the Library on Kept. |
 | 16 | The hidden row's Undo line | Hide collapses the row to a line with Undo, and nothing says when the line goes. Say how long it stays, including across a restart of the shelf. Suggested: while its selection is the one shown, through a restart, because that an article is hidden is stored. |
-| 17 | "Show fewer excerpt-only articles" | The reader offers this under an excerpt-only article. Say what it changes, whether it confirms with Undo as More and Less do, and what it does when nothing lower is possible. |
+| 17 | "Show fewer excerpt-only articles" | Superseded for new selections by the brief's updated access rule (override 39). Do not implement this as a normal-flow preference while those articles are ineligible. If a stored-record case later needs the action, Claude Design must define that case first. |
 | 18 | Reader appearance and text size | Both are in the header bar and the key map but not in the settings table. Say whether each is remembered and whether Settings shows it. |
 | 19 | A model without a display name | The written-by line and the Models row name the two models known today. Say what is shown for a model the design has no name for. Suggested: the identifier as the CLI reported it. |
 | 20 | Focus after the reader closes | Esc closes the reader and "focus returns to where it came from". When the reader was opened from the shelf, focus goes to the most recently used ordinary window on both shelf routes. Say whether that is right, or what should happen. |

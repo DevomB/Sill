@@ -18,7 +18,7 @@ What must be shown before Sill is called done. The requirements themselves are i
 | A12 | A ready selection waits while the pointer, focus or an open disclosure is on the shelf; only the shelf commits it; the reader keeps the selection it was opened from | 3/5 | End-to-end pending and commit tests; reader navigation across a swap |
 | A13 | Every designed state, one footer line at a time in the designed order | 3/4/5 | Honest-state and preserved-reading tests |
 | A14 | Offline cold restart keeps the selection, summaries and article text | 2/6 | Restart test with no network and no model CLI |
-| A15 | Full, partial and unavailable access; explicit boundary; real alternatives; the excerpt-only cap | 3/4 | Extraction, selector and reader checks |
+| A15 | Accurate retrieval states and the brief's source-access eligibility rule; real alternatives and truthful source boundaries | 3/4 | Extraction and selector checks, including full-text retrieval failure; reader provenance checks |
 | A16 | No generated text in place of source text; no executable source HTML; source text treated as untrusted; no unprocessed headline labeled AI | 3/4 | Provenance, sanitization and injection tests |
 | A17 | At most two context points, correct term notes that assume no mathematics beyond the brief's level, narrow-window popovers, Notes off | 3/4 | Input/output and UI checks, and the user's reading of live samples |
 | A18 | At most two Go deeper links, each to a real available article | 3/4 | Referential-integrity and rendering tests |
@@ -44,6 +44,8 @@ What must be shown before Sill is called done. The requirements themselves are i
 | A38 | Room left for open-sourcing: generation behind a replaceable adapter, desktop-specific code behind one boundary, stable ids and timestamps in stored state | 2/6 | Review of the two boundaries; inspection of stored records and an export |
 
 A requirement not tested on the real desktop or with a real model stays unverified. Do not mark it done because the code compiles.
+
+Review update, 2026-11-20: the user revised selection access and retention in the brief. Workers must reconcile the active phase-2 defaults, storage and contract checks with that revision, and test selection eligibility in phase 3. Earlier evidence remains historical and does not verify the revised requirements. This update changes planning references only; no worker implementation was edited or exercised.
 
 ## Evidence recorded
 

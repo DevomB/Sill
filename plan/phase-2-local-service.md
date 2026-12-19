@@ -14,6 +14,24 @@ Not in this phase: live model requests, shell code in the live session, sources 
 
 Design cases that bear on stored state: rows 5, 6, 10, 16 and 33 in `plan/DESIGN_REQUESTS.md`. Where one cannot be left unbuilt, build the row's suggestion in one place and name it in the handoff.
 
+## Current three-worker dispatch: 2026-11-20
+
+The user explicitly asked the advisor to allocate work to the three existing standby Claude Code agents and get them working. This resumes phase 2 only; it does not authorize phase 3, new agents, live model requests, live Wallhop calls, model downloads or live-shell activation. The original cohort's record below is historical context. Preserve and adopt all existing uncommitted work; do not reset, regenerate or overwrite it.
+
+| Worker | Existing terminal | Ownership and task |
+| --- | --- | --- |
+| Claude A | tmux pane `%10` (`2:1.2`) | Adopt and finish `service/**`; integration owner for `contract/**` and this phase record. Finish C2/C3 persistence, feedback/Undo, selections, Library/search, retention, reset/export and negative cases. Own shared-contract changes only after peer acknowledgment. |
+| Claude B | tmux pane `%11` (`2:1.3`) | Adopt and finish `app/client/**` and its tests; review `shelf/**` only as phase-2 consumer integration requires. Reconcile Rust types/methods with the acknowledged contract, complete private-bus cross-language checks and fix client defects. Do not begin phase-4 UI work. |
+| Claude C | tmux pane `%12` (`2:1.4`) | Independently verify the integrated phase-2 behavior and requirements. Own new cross-component checks under `checks/phase-2/**` if necessary; otherwise use existing verification commands. Report reproducible defects and exact evidence to A/B. Do not edit their production code or the shared contract; A records the joint results here. |
+
+Before any application edits, exchange a three-way ownership/contract handshake. A confirms adoption of the existing work and the current contract revision; B and C acknowledge. Confirm the older cohort is not writing the same paths, and coordinate an explicit handoff if it resumes. Do not send keys to the older manager pane (`0:1.1`), which held unsent user input at dispatch discovery.
+
+Use existing intersession tools when available. These existing Claude terminals are also reachable through tmux; messages must target the stable pane IDs above, preserve any user draft and use literal/bracketed paste. Do not interrupt a peer, switch models or build a chat service. Keep detailed handoffs in this phase record and send short notifications.
+
+Serialize Git operations and builds with the existing `flock .git/sill-worker.lock` convention. Commit only acknowledged, owned paths. Tests use isolated data/profiles and private buses; never the user's live session. The advisor remains read-only on application code. No merge to `main` or phase advancement without the user's acceptance.
+
+The current brief and acceptance/design-request updates supersede obsolete phase-1 proposals. Reconcile them before claiming completion. A/B fix their own implementation defects; C verifies fixes and cross-reviews. Report completion or a precise blocker to the advisor; do not self-advance.
+
 ## Phase record
 
 Kept by the integration owner.
