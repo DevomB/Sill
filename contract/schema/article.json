@@ -494,22 +494,7 @@
         "terms"
       ],
       "properties": {
-        "written_by": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "provider",
-            "model"
-          ],
-          "properties": {
-            "provider": {
-              "$ref": "common.json#/$defs/provider"
-            },
-            "model": {
-              "$ref": "common.json#/$defs/model_id"
-            }
-          }
-        },
+        "written_by": {"type":"object","additionalProperties":false,"required":["model"],"properties":{"model":{"$ref":"common.json#/$defs/model_id"}}},
         "written_at": {
           "$ref": "common.json#/$defs/time"
         },

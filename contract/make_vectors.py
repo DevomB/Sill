@@ -37,15 +37,14 @@ def row(pos: int, **kw):
 
 
 MODELS_OK = [
-    {"provider": "claude", "model": "sonnet", "role": "primary", "state": "ready", "checked_at": T1},
-    {"provider": "codex", "model": "gpt-6.1-terra", "role": "fallback", "state": "ready", "checked_at": T1}]
+    {"model": "ci/deepseek-v4.1-flash-1214", "role": "primary", "state": "ready", "checked_at": T1},
+    {"model": "ci/gemini-3.8-flash", "role": "fallback", "state": "ready", "checked_at": T1}]
 
 
 def status(state_name: str = "up_to_date", **kw):
     s = {"state": state_name, "updating": False, "offline": False, "paused": False, "summaries": "on",
          "updated_at": T1, "checked_at": None, "next_update_at": T2, "failed_update_at": None, "preparing": None,
-         "calls": {"day": "2026-11-15", "used": 5, "limit": 40, "by_provider": {"claude": 5, "codex": 0},
-                   "recent_per_update": 5},
+         "calls": {"day":"2026-11-15","used":5,"limit":40,"by_role":{"primary":5,"fallback":0},"recent_per_update":5},
          "models": copy.deepcopy(MODELS_OK)}
     s.update(kw)
     return s
@@ -106,15 +105,15 @@ shelf = {"exchanges": [
     {"name": "first launch, nothing cached", "request": req(2, "shelf.get"),
      "response": ok(2, {"status": status("first_launch", updating=True, updated_at=None, next_update_at=None,
                                          calls={"day": "2026-11-15", "used": 0, "limit": 40,
-                                                "by_provider": {"claude": 0, "codex": 0}, "recent_per_update": None}),
+                                                "by_role": {"primary": 0, "fallback": 0}, "recent_per_update": None}),
                         "selection": None, "pending": None,
                         "first_launch": {"interests": FIRST_INTERESTS,
                                          "start_at_login": False},
                         "different": {"shown": False, "enabled": False, "hint": "none", "saved_unread": 0}}, rev=1)},
     {"name": "summaries off: only the source's words", "request": req(3, "shelf.get"),
      "response": ok(3, {"status": status("summaries_off", summaries="off", models=[
-         {"provider": "claude", "model": "sonnet", "role": "primary", "state": "signed_out", "checked_at": T1},
-         {"provider": "codex", "model": "gpt-6.1-terra", "role": "fallback", "state": "missing", "checked_at": T1}]),
+         {"model": "ci/deepseek-v4.1-flash-1214", "role": "primary", "state": "signed_out", "checked_at": T1},
+         {"model": "ci/gemini-3.8-flash", "role": "fallback", "state": "missing", "checked_at": T1}]),
          "selection": selection(rows_plain), "pending": None, "first_launch": None, "different": DIFF})},
     {"name": "some rows still preparing", "request": req(4, "shelf.get"),
      "response": ok(4, {"status": status("preparing", preparing={"ready": 2, "total": 5}),
@@ -143,7 +142,7 @@ shelf = {"exchanges": [
     {"name": "first launch with no connection", "request": req(12, "shelf.get"),
      "response": ok(12, {"status": status("first_launch_offline", offline=True, updated_at=None, next_update_at=None,
                                           calls={"day": "2026-11-15", "used": 0, "limit": 40,
-                                                 "by_provider": {"claude": 0, "codex": 0}, "recent_per_update": None}),
+                                                 "by_role": {"primary": 0, "fallback": 0}, "recent_per_update": None}),
                          "selection": None, "pending": None,
                          "first_launch": {"interests": FIRST_INTERESTS,
                                           "start_at_login": False},
@@ -169,8 +168,7 @@ shelf = {"exchanges": [
                          "different": {"shown": True, "enabled": True, "hint": "saved_unread", "saved_unread": 2}}, rev=62)},
     {"name": "limit reached", "request": req(8, "shelf.get"),
      "response": ok(8, {"status": status("processing_limit", next_update_at=None,
-                                         calls={"day": "2026-11-15", "used": 40, "limit": 40,
-                                                "by_provider": {"claude": 37, "codex": 3}, "recent_per_update": 5}),
+                                         calls={"day":"2026-11-15","used":40,"limit":40,"by_role":{"primary":37,"fallback":3},"recent_per_update":5}),
                         "selection": selection(rows_ready), "pending": None, "first_launch": None, "different": DIFF})},
 ]}
 
@@ -195,7 +193,7 @@ body = [
     {"type": "omitted", "what": "interactive"},
     {"type": "correction", "text": "Fixture correction: an earlier version gave the wrong quarter.", "dated": T2},
 ]
-ai = {"written_by": {"provider": "codex", "model": "gpt-6.1-terra"}, "written_at": T1,
+ai = {"written_by": {"model": "ci/gemini-3.8-flash"}, "written_at": T1,
       "headline_rewritten": "Fixture rewritten headline 0", "summary": "Fixture summary 0.", "summary_basis": "full",
       "context": ["Fixture context point one.", "Fixture context point two."],
       "notes": [{"key": "basis-point", "term": "Basis point", "text": "One hundredth of a percentage point."},
@@ -451,7 +449,7 @@ errors_doc = {"exchanges": [
     {"name": "display wording where a source type code belongs", "schema": "common.json#/$defs/source",
      "value": {"name": "Fixture Source", "type": "Primary source"}},
     {"name": "display wording where the reported model identifier belongs", "schema": "article.json#/$defs/ai",
-     "value": dict(ai, written_by={"provider": "codex", "model": "GPT-6.1 Terra via Codex"})},
+     "value": dict(ai, written_by={"model": "DeepSeek V4.1 Flash (ci)"})},
     {"name": "three context points", "schema": "article.json#/$defs/ai", "value": dict(ai, context=["a", "b", "c"])},
     {"name": "an id that is a fraction", "schema": "envelope.json#/$defs/id", "value": 1.5},
     {"name": "an id that is true or false", "schema": "envelope.json#/$defs/id", "value": True},
@@ -491,6 +489,30 @@ service = {"exchanges": [
      "value": dict(HELLO, contract=2)},
     {"name": "hello without the profile", "schema": "envelope.json#/$defs/hello",
      "value": {"contract": 1, "service": "0.0.0-fixture"}},
+]}
+
+MODELS_CHECKED = [
+    {"model": "ci/deepseek-v4.1-flash-1214", "role": "primary", "state": "ready", "checked_at": T2},
+    {"model": "ci/gemini-3.8-flash", "role": "fallback", "state": "signed_out", "checked_at": T2}]
+pipeline = {"exchanges": [
+    {"name": "Try now starts an update", "request": req(1, "update.request"), "response": ok(1, {}, rev=42)},
+    {"name": "Try now while an update is already running", "request": req(2, "update.request"),
+     "response": err(2, "busy", "An update is already running.")},
+    {"name": "Try now while offline", "request": req(3, "update.request"),
+     "response": err(3, "offline", "Sill is offline.")},
+    {"name": "Try now at today's call limit", "request": req(4, "update.request"),
+     "response": err(4, "limit_reached", "Today's call limit is reached.")},
+    {"name": "Check again: one CLI is ready and the other is signed out",
+     "request": req(5, "models.check"), "response": ok(5, {"models": MODELS_CHECKED}, rev=43)},
+    {"name": "models.check takes no parameter", "request": req(6, "models.check", full=True),
+     "response": err(6, "invalid_params", "The method has no such parameter.")},
+], "invalid": [
+    {"name": "a Try now answer with content", "schema": "methods.json#/result/update.request", "value": {"started": True}},
+    {"name": "a Check again answer without its list", "schema": "methods.json#/result/models.check", "value": {}},
+    {"name": "a Check again answer with one CLI", "schema": "methods.json#/result/models.check",
+     "value": {"models": MODELS_CHECKED[:1]}},
+    {"name": "a model with a state the contract does not name", "schema": "shelf.json#/$defs/model",
+     "value": dict(MODELS_CHECKED[0], state="expired")},
 ]}
 
 events = {"note": "An event holds at most 16 topics. One that holds 16 may have left articles out, and a client "
@@ -575,6 +597,6 @@ offsets = {"note": "Spans are half-open [start, end) and count Unicode code poin
 OUT.mkdir(exist_ok=True)
 for name, doc in (("shelf", shelf), ("article", articles), ("library", library), ("settings", settings),
                   ("service", service), ("errors", errors_doc), ("events", events), ("offsets", offsets),
-                  ("feedback", feedback), ("data", data)):
+                  ("feedback", feedback), ("data", data), ("pipeline", pipeline)):
     (OUT / f"{name}.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
 print("wrote", len(list(OUT.glob("*.json"))), "vector files")

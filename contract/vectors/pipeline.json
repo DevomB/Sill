@@ -1,0 +1,163 @@
+{
+ "exchanges": [
+  {
+   "name": "Try now starts an update",
+   "request": {
+    "v": 1,
+    "id": 1,
+    "method": "update.request",
+    "params": {}
+   },
+   "response": {
+    "v": 1,
+    "id": 1,
+    "ok": true,
+    "rev": 42,
+    "result": {}
+   }
+  },
+  {
+   "name": "Try now while an update is already running",
+   "request": {
+    "v": 1,
+    "id": 2,
+    "method": "update.request",
+    "params": {}
+   },
+   "response": {
+    "v": 1,
+    "id": 2,
+    "ok": false,
+    "error": {
+     "code": "busy",
+     "message": "An update is already running."
+    }
+   }
+  },
+  {
+   "name": "Try now while offline",
+   "request": {
+    "v": 1,
+    "id": 3,
+    "method": "update.request",
+    "params": {}
+   },
+   "response": {
+    "v": 1,
+    "id": 3,
+    "ok": false,
+    "error": {
+     "code": "offline",
+     "message": "Sill is offline."
+    }
+   }
+  },
+  {
+   "name": "Try now at today's call limit",
+   "request": {
+    "v": 1,
+    "id": 4,
+    "method": "update.request",
+    "params": {}
+   },
+   "response": {
+    "v": 1,
+    "id": 4,
+    "ok": false,
+    "error": {
+     "code": "limit_reached",
+     "message": "Today's call limit is reached."
+    }
+   }
+  },
+  {
+   "name": "Check again: one CLI is ready and the other is signed out",
+   "request": {
+    "v": 1,
+    "id": 5,
+    "method": "models.check",
+    "params": {}
+   },
+   "response": {
+    "v": 1,
+    "id": 5,
+    "ok": true,
+    "rev": 43,
+    "result": {
+     "models": [
+      {
+       "model": "ci/deepseek-v4.1-flash-1214",
+       "role": "primary",
+       "state": "ready",
+       "checked_at": "2026-11-15T18:10:00Z"
+      },
+      {
+       "model": "ci/gemini-3.8-flash",
+       "role": "fallback",
+       "state": "signed_out",
+       "checked_at": "2026-11-15T18:10:00Z"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "models.check takes no parameter",
+   "request": {
+    "v": 1,
+    "id": 6,
+    "method": "models.check",
+    "params": {
+     "full": true
+    }
+   },
+   "response": {
+    "v": 1,
+    "id": 6,
+    "ok": false,
+    "error": {
+     "code": "invalid_params",
+     "message": "The method has no such parameter."
+    }
+   }
+  }
+ ],
+ "invalid": [
+  {
+   "name": "a Try now answer with content",
+   "schema": "methods.json#/result/update.request",
+   "value": {
+    "started": true
+   }
+  },
+  {
+   "name": "a Check again answer without its list",
+   "schema": "methods.json#/result/models.check",
+   "value": {}
+  },
+  {
+   "name": "a Check again answer with one CLI",
+   "schema": "methods.json#/result/models.check",
+   "value": {
+    "models": [
+     {
+      "model": "ci/deepseek-v4.1-flash-1214",
+      "role": "primary",
+      "state": "ready",
+      "checked_at": "2026-11-15T18:10:00Z"
+     }
+    ]
+   }
+  },
+  {
+   "name": "a model with a state the contract does not name",
+   "schema": "shelf.json#/$defs/model",
+   "value": {
+    "model": "ci/deepseek-v4.1-flash-1214",
+    "role": "primary",
+    "state": "expired",
+    "checked_at": "2026-11-15T18:10:00Z"
+   }
+  }
+ ]
+}

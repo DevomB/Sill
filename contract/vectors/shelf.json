@@ -29,23 +29,21 @@
        "day": "2026-11-15",
        "used": 5,
        "limit": 40,
-       "by_provider": {
-        "claude": 5,
-        "codex": 0
+       "by_role": {
+        "primary": 5,
+        "fallback": 0
        },
        "recent_per_update": 5
       },
       "models": [
        {
-        "provider": "claude",
-        "model": "sonnet",
+        "model": "ci/deepseek-v4.1-flash-1214",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "provider": "codex",
-        "model": "gpt-6.1-terra",
+        "model": "ci/gemini-3.8-flash",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -260,23 +258,21 @@
        "day": "2026-11-15",
        "used": 0,
        "limit": 40,
-       "by_provider": {
-        "claude": 0,
-        "codex": 0
+       "by_role": {
+        "primary": 0,
+        "fallback": 0
        },
        "recent_per_update": null
       },
       "models": [
        {
-        "provider": "claude",
-        "model": "sonnet",
+        "model": "ci/deepseek-v4.1-flash-1214",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "provider": "codex",
-        "model": "gpt-6.1-terra",
+        "model": "ci/gemini-3.8-flash",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -333,23 +329,21 @@
        "day": "2026-11-15",
        "used": 5,
        "limit": 40,
-       "by_provider": {
-        "claude": 5,
-        "codex": 0
+       "by_role": {
+        "primary": 5,
+        "fallback": 0
        },
        "recent_per_update": 5
       },
       "models": [
        {
-        "provider": "claude",
-        "model": "sonnet",
+        "model": "ci/deepseek-v4.1-flash-1214",
         "role": "primary",
         "state": "signed_out",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "provider": "codex",
-        "model": "gpt-6.1-terra",
+        "model": "ci/gemini-3.8-flash",
         "role": "fallback",
         "state": "missing",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -567,23 +561,21 @@
        "day": "2026-11-15",
        "used": 5,
        "limit": 40,
-       "by_provider": {
-        "claude": 5,
-        "codex": 0
+       "by_role": {
+        "primary": 5,
+        "fallback": 0
        },
        "recent_per_update": 5
       },
       "models": [
        {
-        "provider": "claude",
-        "model": "sonnet",
+        "model": "ci/deepseek-v4.1-flash-1214",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "provider": "codex",
-        "model": "gpt-6.1-terra",
+        "model": "ci/gemini-3.8-flash",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -798,23 +790,21 @@
        "day": "2026-11-15",
        "used": 5,
        "limit": 40,
-       "by_provider": {
-        "claude": 5,
-        "codex": 0
+       "by_role": {
+        "primary": 5,
+        "fallback": 0
        },
        "recent_per_update": 5
       },
       "models": [
        {
-        "provider": "claude",
-        "model": "sonnet",
+        "model": "ci/deepseek-v4.1-flash-1214",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "provider": "codex",
-        "model": "gpt-6.1-terra",
+        "model": "ci/gemini-3.8-flash",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -1034,23 +1024,21 @@
        "day": "2026-11-15",
        "used": 5,
        "limit": 40,
-       "by_provider": {
-        "claude": 5,
-        "codex": 0
+       "by_role": {
+        "primary": 5,
+        "fallback": 0
        },
        "recent_per_update": 5
       },
       "models": [
        {
-        "provider": "claude",
-        "model": "sonnet",
+        "model": "ci/deepseek-v4.1-flash-1214",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "provider": "codex",
-        "model": "gpt-6.1-terra",
+        "model": "ci/gemini-3.8-flash",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -1285,23 +1273,21 @@
        "day": "2026-11-15",
        "used": 5,
        "limit": 40,
-       "by_provider": {
-        "claude": 5,
-        "codex": 0
+       "by_role": {
+        "primary": 5,
+        "fallback": 0
        },
        "recent_per_update": 5
       },
       "models": [
        {
-        "provider": "claude",
-        "model": "sonnet",
+        "model": "ci/deepseek-v4.1-flash-1214",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "provider": "codex",
-        "model": "gpt-6.1-terra",
+        "model": "ci/gemini-3.8-flash",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -1516,23 +1502,21 @@
        "day": "2026-11-15",
        "used": 5,
        "limit": 40,
-       "by_provider": {
-        "claude": 5,
-        "codex": 0
+       "by_role": {
+        "primary": 5,
+        "fallback": 0
        },
        "recent_per_update": 5
       },
       "models": [
        {
-        "provider": "claude",
-        "model": "sonnet",
+        "model": "ci/deepseek-v4.1-flash-1214",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "provider": "codex",
-        "model": "gpt-6.1-terra",
+        "model": "ci/gemini-3.8-flash",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -1747,23 +1731,21 @@
        "day": "2026-11-15",
        "used": 5,
        "limit": 40,
-       "by_provider": {
-        "claude": 5,
-        "codex": 0
+       "by_role": {
+        "primary": 5,
+        "fallback": 0
        },
        "recent_per_update": 5
       },
       "models": [
        {
-        "provider": "claude",
-        "model": "sonnet",
+        "model": "ci/deepseek-v4.1-flash-1214",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "provider": "codex",
-        "model": "gpt-6.1-terra",
+        "model": "ci/gemini-3.8-flash",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -1978,23 +1960,21 @@
        "day": "2026-11-15",
        "used": 0,
        "limit": 40,
-       "by_provider": {
-        "claude": 0,
-        "codex": 0
+       "by_role": {
+        "primary": 0,
+        "fallback": 0
        },
        "recent_per_update": null
       },
       "models": [
        {
-        "provider": "claude",
-        "model": "sonnet",
+        "model": "ci/deepseek-v4.1-flash-1214",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "provider": "codex",
-        "model": "gpt-6.1-terra",
+        "model": "ci/gemini-3.8-flash",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -2110,23 +2090,21 @@
        "day": "2026-11-15",
        "used": 5,
        "limit": 40,
-       "by_provider": {
-        "claude": 5,
-        "codex": 0
+       "by_role": {
+        "primary": 5,
+        "fallback": 0
        },
        "recent_per_update": 5
       },
       "models": [
        {
-        "provider": "claude",
-        "model": "sonnet",
+        "model": "ci/deepseek-v4.1-flash-1214",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "provider": "codex",
-        "model": "gpt-6.1-terra",
+        "model": "ci/gemini-3.8-flash",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -2341,23 +2319,21 @@
        "day": "2026-11-15",
        "used": 5,
        "limit": 40,
-       "by_provider": {
-        "claude": 5,
-        "codex": 0
+       "by_role": {
+        "primary": 5,
+        "fallback": 0
        },
        "recent_per_update": 5
       },
       "models": [
        {
-        "provider": "claude",
-        "model": "sonnet",
+        "model": "ci/deepseek-v4.1-flash-1214",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "provider": "codex",
-        "model": "gpt-6.1-terra",
+        "model": "ci/gemini-3.8-flash",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
@@ -2508,23 +2484,21 @@
        "day": "2026-11-15",
        "used": 40,
        "limit": 40,
-       "by_provider": {
-        "claude": 37,
-        "codex": 3
+       "by_role": {
+        "primary": 37,
+        "fallback": 3
        },
        "recent_per_update": 5
       },
       "models": [
        {
-        "provider": "claude",
-        "model": "sonnet",
+        "model": "ci/deepseek-v4.1-flash-1214",
         "role": "primary",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
        },
        {
-        "provider": "codex",
-        "model": "gpt-6.1-terra",
+        "model": "ci/gemini-3.8-flash",
         "role": "fallback",
         "state": "ready",
         "checked_at": "2026-11-15T14:10:00Z"
