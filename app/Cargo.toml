@@ -2,7 +2,7 @@
 # lockfile and target directory until the application replaces it.
 [workspace]
 resolver = "3"
-members = ["client", "reader", "shell"]
+members = ["client", "reader", "shell", "shelf"]
 exclude = ["spike"]
 
 [workspace.package]
