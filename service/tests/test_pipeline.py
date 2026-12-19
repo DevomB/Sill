@@ -1,0 +1,276 @@
+"""The update pipeline on local fixtures: source candidates -> fetched articles -> ranker.
+
+No live network, model or GNOME call is made: every request answers from a fixture table and
+the model boundary is a `Ranker` stub.
+"""
+
+from __future__ import annotations
+
+import json
+import unittest
+
+from support import NOW, StoreCase, problems
+
+from sill import addresses, articles, http, ingest, pipeline, retrieval, settings, source_registry as registry
+from test_sources import FakeTransport, PARA, page, response, rss
+
+FEED = "https://example.com/feed.xml"
+STORY = "https://example.com/story"
+DATE = "Wed, 18 Nov 2026 10:00:00 GMT"
+STORY_ID = addresses.article_id(STORY)
+
+def fixture_tables(pages: dict | None = None, items: list | None = None) -> dict:
+    table = {
+        "https://example.com/robots.txt": response("https://example.com/robots.txt", "", headers={"content-type": "text/plain"}),
+        FEED: response(FEED, rss(items or [("Rates cut", STORY, DATE)])),
+    }
+    for url, body in (pages or {STORY: page("Rates cut", [PARA] * 5)}).items():
+        table[url] = response(url, body)
+    return table
+
+class StubRanker(pipeline.Ranker):
+    needs_model_calls = True
+
+    def __init__(self) -> None:
+        self.calls: list[list[str]] = []
+
+    def select(self, store, now, candidates, current):
+        self.calls.append(list(candidates))
+        return {"id": "s_test0001", "candidates": list(candidates)}
+
+class PipelineCase(StoreCase):
+    def make(self, table: dict, *, offline: bool = False, ranker=None, provider=None, start_thread: bool = True,
+             sources=None):
+        # The fixture feed stands in for the verified source list: only this one feed is chosen.
+        feed_source = registry.Source(id="fixture", name="Fixture News", type="news", kind="news",
+                                      label="News", areas=("macro",), url=FEED, role="feed")
+        transport = FakeTransport(table)
+        fetcher = http.Fetcher(transport, clock=lambda: NOW)
+        retriever = retrieval.Retriever(fetcher, provider=provider)
+        ranker = ranker if ranker is not None else StubRanker()
+        pipe = pipeline.Pipeline(self.store, self.clock, fetcher=fetcher, retriever=retriever,
+                                 ranker=ranker, offline_probe=pipeline.OfflineProbe(offline),
+                                 start_thread=start_thread, sources=lambda: (feed_source,))
+        self.service.set_updater(pipe)
+        self._feed = feed_source
+        self._transport = transport
+        self._pipe = pipe
+        return pipe, ranker, transport
+
+    def run_update(self):
+        response_ = self.ask("update.request", {})
+        self.assertTrue(response_["ok"], response_)
+        pipe = self._pipe
+        pipe.join(5)
+        return response_
+
+    def shelf(self) -> dict:
+        result = self.ask("shelf.get", {})["result"]
+        self.assertEqual(problems(result, "shelf.json"), [])
+        return result
+
+class UpdateRequestTests(PipelineCase):
+    def test_update_request_runs_pass_and_reports_status(self):
+        pipe, ranker, transport = self.make(fixture_tables())
+        self.assertEqual(self.shelf()["status"]["checked_at"], None)
+        result = self.run_update()
+        self.assertEqual(result["result"], {})
+        status = self.shelf()["status"]
+        self.assertIn(status["state"], ("up_to_date", "new_selection_ready", "first_launch"))
+        self.assertFalse(status["updating"])
+        self.assertFalse(status["offline"])
+        self.assertEqual(status["checked_at"], NOW)
+        self.assertIsNone(status["failed_update_at"])
+        # the feed was read and the article fetched: both requests recorded in the store
+        log = json.loads(self.store.note("requests"))
+        urls = [entry["url"] for entry in log]
+        self.assertIn(FEED, urls)
+        self.assertIn(STORY, urls)
+        self.assertEqual(len(ranker.calls), 1)
+        # the article was stored as fetched, waiting for the model
+        rows = self.store.db.execute("select id, access, prepared, ai from article").fetchall()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][1], "full")
+        self.assertEqual(rows[0][2], "waiting")
+        self.assertIsNone(rows[0][3])
+
+    def test_refuses_offline_busy_and_limit(self):
+        pipe, ranker, transport = self.make(fixture_tables(), offline=True)
+        refusal = self.ask("update.request", {})
+        self.assertFalse(refusal["ok"])
+        self.assertEqual(refusal["error"]["code"], "offline")
+        self.assertEqual(self.shelf()["status"]["offline"], True)
+        pipe.offline_probe.set_offline(False)
+        pipe._state.running = True
+        refusal = self.ask("update.request", {})
+        self.assertEqual(refusal["error"]["code"], "busy")
+        pipe._state.running = False
+        # at the call limit a ranker that spends calls is refused; today's used == limit
+        current = settings.read(self.store)
+        limit = current["advanced"]["call_limit"]
+        self.store.run(lambda: [(self.store.db.execute(
+            "insert into call_ledger (local_day, started_at, role, purpose, input_bytes) values (?, ?, 'primary', 'rank', 1)",
+            (self.clock.local_day(), NOW))) for _ in range(limit)])
+        refusal = self.ask("update.request", {})
+        self.assertEqual(refusal["error"]["code"], "limit_reached")
+        pipe.ranker.needs_model_calls = False  # a pass with no calls is not refused
+        self.assertTrue(self.ask("update.request", {})["ok"])
+        pipe.join(5)
+
+    def test_background_thread_serves_steps_from_the_service_thread(self):
+        pipe, ranker, transport = self.make(fixture_tables(), start_thread=True)
+        self.assertTrue(self.ask("update.request", {})["ok"])
+        events = []
+        # the main loop stands in for D-Bus: pump the worker's steps and collect events
+        import time
+        deadline = time.monotonic() + 5
+        while pipe.running and time.monotonic() < deadline:
+            events.extend(self.service.pump())
+            time.sleep(0.001)
+        self.assertFalse(pipe.running, "update did not finish")
+        events.extend(self.service.pump())
+        pipe.join(5)
+        # the stored article is there; the events raised by the steps are structured per the contract
+        for _rev, event in events:
+            self.assertEqual(problems(event, "envelope.json#/$defs/event"), [])
+        rows = self.store.db.execute("select count(*) from article").fetchone()[0]
+        self.assertEqual(rows, 1)
+        self.assertEqual(len(pipe.last_outcome.fetched), 1)
+        # once done, a second request starts a new pass and is accepted
+        again = self.ask("update.request", {})
+        self.assertTrue(again["ok"], again)
+        pipe.join(5)
+
+class PipelineBehaviourTests(PipelineCase):
+    def test_unverified_feeds_do_not_ship_in_the_default_registry(self):
+        # only the fixture's own feed is used here; the real registry holds verified sources only
+        self.assertTrue(all(s.role in ("feed", "explainer") for s in registry.sources()))
+
+    def test_no_new_articles_when_everything_is_already_stored(self):
+        pipe, ranker, transport = self.make(fixture_tables())
+        self.run_update()
+        self.assertTrue(pipe.last_outcome.fetched)
+        first_calls = list(ranker.calls)
+        transport.calls.clear()
+        self.run_update()
+        self.assertEqual(pipe.last_outcome.fetched, [])
+        self.assertEqual(ranker.calls, first_calls)  # nothing new -> ranker not asked
+        self.assertNotIn(STORY, transport.calls)  # stored article not fetched again
+
+    def test_block_page_is_never_stored(self):
+        table = fixture_tables({STORY: "<html><title>Access denied</title></html>"})
+        pipe, ranker, transport = self.make(table)
+        self.run_update()
+        self.assertEqual(self.store.db.execute("select count(*) from article").fetchone()[0], 0)
+        self.assertEqual(len(pipe.last_outcome.unavailable), 1)
+        self.assertEqual(pipe.last_outcome.unavailable[0][1], "block_page")
+        self.assertEqual(ranker.calls, [])
+
+    def test_provider_fallback_fills_direct_failure(self):
+        table = fixture_tables({STORY: "<html><title>Access denied</title></html>"})
+        from sill.http import HttpResponse
+        class FakeProvider:
+            def __init__(self):
+                self.calls = []
+            name = "wallhop"
+            def address(self, url):
+                return "https://wallhop.io/raw/" + url
+            def fetch(self, address, fetcher):
+                self.calls.append(address)
+                body = page("Rates cut", [PARA] * 5).encode()
+                return HttpResponse(status=200, url=self.address(address),
+                                    headers={"content-type": "text/html"}, body=body)
+        provider = FakeProvider()
+        pipe, ranker, transport = self.make(table, provider=provider)
+        self.run_update()
+        self.assertEqual(provider.calls, [STORY])
+        self.assertEqual(pipe.last_outcome.fetched, [STORY_ID])
+        rows = self.store.db.execute("select id, url, fetched_at from article").fetchall()
+        self.assertEqual(len(rows), 1)
+        self.assertNotIn("denied", rows[0][1])
+        self.assertEqual(rows[0][2], NOW)
+
+    def test_provider_switch_off_does_not_call_wallhop(self):
+        table = fixture_tables({STORY: "<html><title>Access denied</title></html>"})
+        calls = []
+        class FakeProvider:
+            name = "wallhop"
+            def address(self, url):
+                return "https://wallhop.io/raw/" + url
+            def fetch(self, address, fetcher):
+                calls.append(address)
+                return None
+        pipe, ranker, transport = self.make(table, provider=FakeProvider())
+        current = settings.read(self.store)
+        current["advanced"]["full_text_retrieval"] = False
+        self.store.run(lambda: settings.write(self.store, current, NOW))
+        self.run_update()
+        self.assertEqual(calls, [])
+        self.assertEqual(self.store.db.execute("select count(*) from article").fetchone()[0], 0)
+
+    def test_offline_found_mid_pass_is_reported_and_not_failed_at(self):
+        broken = registry.Source(id="broken", name="Broken", type="news", kind="news", label="News",
+                                 areas=(), url="https://example.com/broken.xml", role="feed")
+        pipe, ranker, transport = self.make({}, sources=lambda: (self._feed, broken))
+        self.run_update()
+        self.assertTrue(pipe.last_outcome.failed)
+        self.assertEqual(pipe.last_outcome.reason, "offline")
+        status = self.shelf()["status"]
+        self.assertTrue(status["offline"])
+        self.assertIsNone(status["failed_update_at"])  # offline is not a failed update
+        self.assertEqual(status["checked_at"], NOW)
+        self.assertNotEqual(status["state"], "update_failed")
+        self.assertEqual(self.store.db.execute("select count(*) from article").fetchone()[0], 0)
+
+    def test_sources_unavailable_is_a_failed_update(self):
+        # the feed answers 500 (an HTTP error, not a network failure): sources are unavailable
+        table = fixture_tables()
+        table[FEED] = response(FEED, "upstream error", status=500)
+        pipe, ranker, transport = self.make(table)
+        self.run_update()
+        self.assertTrue(pipe.last_outcome.failed)
+        self.assertEqual(pipe.last_outcome.reason, "sources_unavailable")
+        status = self.shelf()["status"]
+        self.assertEqual(status["failed_update_at"], NOW)
+        self.assertEqual(status["state"], "update_failed")
+
+    def test_user_records_survive_an_update_pass(self):
+        pipe, ranker, transport = self.make(fixture_tables())
+        self.run_update()
+        aid = pipe.last_outcome.fetched[0]
+        self.assertIsNotNone(articles.find(self.store, aid))
+        articles.set_state(self.store, aid, kept=True, hidden=False, now=NOW)
+        articles.reading(self.store, aid, reached_end=True, now=NOW)
+        articles.set_state(self.store, aid, kept=False, hidden=True, now=NOW)
+        self.run_update()
+        self.assertIsNotNone(articles.find(self.store, aid))
+        self.assertTrue(articles.is_read(self.store, aid))
+        self.assertTrue(articles.is_hidden(self.store, aid))
+
+    def test_malformed_feed_is_skipped_and_other_feed_still_runs(self):
+        table = fixture_tables()
+        table["https://example.com/broken.xml"] = response("https://example.com/broken.xml", "<rss><channel><item>")
+        broken = registry.Source(id="broken", name="Broken", type="news", kind="news", label="News",
+                                 areas=(), url="https://example.com/broken.xml", role="feed")
+        pipe, ranker, transport = self.make(table, sources=lambda: (broken, self._feed))
+        self.run_update()
+        self.assertEqual(pipe.last_outcome.fetched, [STORY_ID])
+        self.assertFalse(pipe.last_outcome.failed)
+
+    def test_ranker_receives_only_new_ids_and_receives_nothing_when_none(self):
+        pipe, ranker, transport = self.make(fixture_tables())
+        self.run_update()
+        self.assertEqual(len(ranker.calls), 1)
+        self.assertEqual(ranker.calls[0], pipe.last_outcome.fetched)
+        self.assertEqual(pipe.last_outcome.selection, "s_test0001")
+        # a pass with no ranker wired writes nothing and invents no selection
+        pipe.ranker = pipeline.Ranker()
+        table = fixture_tables(items=[("Second story", "https://example.com/second", DATE)],
+                               pages={"https://example.com/second": page("Second", [PARA] * 5)})
+        transport.table = table
+        self.run_update()
+        self.assertEqual(len(pipe.last_outcome.fetched), 1)
+        self.assertIsNone(pipe.last_outcome.selection)
+
+if __name__ == "__main__":
+    unittest.main()

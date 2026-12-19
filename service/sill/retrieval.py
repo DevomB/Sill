@@ -44,6 +44,7 @@ class Outcome:
     summary_hint: str | None = None
     reason: str = ""
     attempts: list = field(default_factory=list)
+    blocked: bool = False
 
 class FullTextProvider:
     """Interface for a full-text service: given an address, return a page or raise FetchError."""
@@ -70,7 +71,7 @@ class WallhopProvider(FullTextProvider):
 def _classify(status: int, body: str, *, content_type: str = "") -> tuple[bool, str]:
     """(ok, reason) for a direct or provider page response."""
     if extract.is_block_page(status, body):
-        return False, "block_page" if status not in (401, 402, 403, 407, 429, 451, 503) or status in (403, 429, 503) else f"http_{status}"
+        return False, "block_page"
     if status in (401, 402, 403, 407, 429, 451, 503):
         return False, f"http_{status}"
     if status >= 400:
@@ -111,7 +112,7 @@ class Retriever:
         if direct is not None and direct.access == "full":
             return direct
         try_wallhop = try_provider and full_text_retrieval and (
-            direct is None or direct.access == "partial")
+            direct is None or direct.access == "partial" or direct.blocked)
         if try_wallhop and self.provider is not None:
             provided = self._provider(address, attempts)
             if provided is not None and provided.access == "full":
@@ -120,9 +121,14 @@ class Retriever:
                 direct = provided
         if direct is not None:
             direct.attempts = attempts
+            if direct.access == "none" and any(item.get("reason") == "block_page" or item.get("outcome") == "block_page" for item in attempts):
+                direct.reason = "block_page"
             return direct
-        return Outcome(access="none", route="none", url=address, reason=attempts[-1]["reason"] if attempts else "not_checked",
-                       attempts=attempts)
+        reason = attempts[-1]["reason"] if attempts else "not_checked"
+        # A block page on any route is the honest reason for refusing the article.
+        if any(item.get("reason") == "block_page" or item.get("outcome") == "block_page" for item in attempts):
+            reason = "block_page"
+        return Outcome(access="none", route="none", url=address, reason=reason, attempts=attempts)
 
 
     def _direct(self, address: str, attempts: list) -> Outcome | None:
@@ -141,7 +147,8 @@ class Retriever:
             return None
         if not ok:
             attempts.append({"route": "direct", "outcome": "failed", "reason": reason, "status": response.status})
-            return None
+            return Outcome(access="none", route="none", url=address, reason=reason,
+                           blocked=reason == "block_page")
         page = extract.extract(html_text, url=response.url)
         access, why = self._quality(page)
         attempts.append({"route": "direct", "outcome": "ok" if access == "full" else "partial" if access == "partial" else "failed",

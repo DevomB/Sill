@@ -14,8 +14,8 @@ import sys
 import traceback
 
 from . import (
-    CONTRACT, VERSION, articles, export, feedback, ledger, library, reset, retention, seed, selections,
-    settings, shelf,
+    CONTRACT, VERSION, articles, export, feedback, ledger, library, pipeline, reset, retention, seed,
+    selections, settings, shelf,
 )
 from .errors import ContractError
 
@@ -97,10 +97,14 @@ def encode(document: dict) -> str:
 
 
 class Service:
-    def __init__(self, store, clock, profile: str, dev: bool = False):
+    def __init__(self, store, clock, profile: str, dev: bool = False, updater=None):
         self.store = store
         self.clock = clock
         self.profile = profile
+        # Phase 3: `update.request` runs through `pipeline.Pipeline`. Tests inject an updater
+        # (a `pipeline.Pipeline`) whose fetcher/retriever/ranker answer offline; the daemon
+        # worker wires the real one (see `set_updater`).
+        self.updater = updater if updater is not None else pipeline.Pipeline(store, clock, start_thread=False)
         self.methods = {
             "service.hello": self.hello,
             "settings.get": self.settings_get,
@@ -121,6 +125,7 @@ class Service:
             "data.reset": self.data_reset,
         }
         if dev:
+            self.methods["dev.update_states"] = self.dev_update_states
             self.methods["dev.set_clock"] = self.dev_set_clock
             self.methods["dev.count_call"] = self.dev_count_call
             self.methods["dev.sweep"] = self.dev_sweep
@@ -164,6 +169,33 @@ class Service:
         except sqlite3.Error as error:   # what was asked is stored; only the files are larger than need be
             self._log_defect(error)
         return outcome
+
+    def set_updater(self, updater) -> None:
+        """Install the update pipeline (model side or tests), or None to refuse the method."""
+        self.updater = updater
+        if updater is None:
+            self.methods.pop("update.request", None)
+        else:
+            self.methods["update.request"] = self.update_request
+
+    def update_request(self, params: dict) -> dict:
+        only(params)
+        result = self.updater.request()
+        if not self.updater._start_thread:
+            # No worker thread for this service (tests, embedded use): run the pass in place.
+            self.updater.run_blocking()
+        return result
+
+    def pump(self) -> list[tuple[int, dict]]:
+        """Run the update step waiting for the service thread and return pending events."""
+        if self.updater is not None:
+            self.updater.run_step(0)
+            return self.updater.drain_events()
+        return []
+
+    def take_events(self) -> list[dict]:
+        """Events raised by background work (the update worker) since the last call."""
+        return [event for _rev, event in self.pump()]
 
     def sweep(self) -> dict | None:
         """Remove the articles that have expired. Returns the event to raise, or None when none went."""
@@ -248,7 +280,7 @@ class Service:
 
     def shelf_get(self, params: dict) -> dict:
         only(params)
-        return shelf.document(self.store, self.clock, settings.read(self.store))
+        return shelf.document(self.store, self.clock, settings.read(self.store), self.updater)
 
     def shelf_commit(self, params: dict) -> dict:
         only(params, "selection_id", "asked")
@@ -381,6 +413,16 @@ class Service:
     def dev_sweep(self, params: dict) -> dict:
         only(params)
         return {"expired": retention.sweep(self.store, self.clock)}
+
+    def dev_update_states(self, params: dict) -> dict:
+        """Dev only: set the offline probe, or report the update pipeline's state."""
+        only(params, "offline")
+        if "offline" in params:
+            if not isinstance(params["offline"], bool):
+                raise ContractError("invalid_params", "offline is true or false.")
+            self.updater.offline_probe.set_offline(params["offline"])
+            self.store.touch("status")
+        return {"offline": self.updater.offline, "updating": self.updater.running}
 
     def dev_set_clock(self, params: dict) -> dict:
         only(params, "now")

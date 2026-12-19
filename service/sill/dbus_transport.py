@@ -30,6 +30,7 @@ ACCESS_DENIED = "org.freedesktop.DBus.Error.AccessDenied"
 _FRAMING_BYTES = 16
 _BUS_TIMEOUT_MS = 1000
 _KNOWN_CALLERS = 64
+PUMP_MS = 10
 SWEEP_SECONDS = 3600    # how often a running service looks for articles that have expired
 
 
@@ -103,6 +104,18 @@ class Endpoint:
             self.conn.emit_signal(
                 None, config.object_path(), config.interface(), "Changed",
                 GLib.Variant("(ts)", (event["rev"], core.encode(event))))
+
+    def pump(self) -> bool:
+        """Hand the update worker its next store step, then announce anything that changed."""
+        try:
+            for rev, event in self.service.pump():
+                if event is not None:
+                    self.conn.emit_signal(
+                        None, config.object_path(), config.interface(), "Changed",
+                        GLib.Variant("(ts)", (rev, core.encode(event))))
+        except Exception as error: # a step defect is logged; the pump goes on
+            core.Service._log_defect(error)
+        return GLib.SOURCE_CONTINUE
 
     def sweep(self) -> bool:
         """The hourly look for articles that have expired. A failure is logged and the timer goes on."""
@@ -186,6 +199,8 @@ def serve(dev: bool, environ=os.environ) -> int:
     for number in (signal.SIGTERM, signal.SIGINT):
         GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, number, stop, EXIT_OK)
     GLib.timeout_add_seconds(SWEEP_SECONDS, endpoint.sweep)
+    if service.updater is not None and service.updater._start_thread:
+        GLib.timeout_add(PUMP_MS, endpoint.pump)
 
     try:
         loop.run()

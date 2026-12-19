@@ -33,10 +33,11 @@ TEXT_ACCEPT = "text/plain, text/html;q=0.8, */*;q=0.5"
 class FetchError(Exception):
     """A request that could not produce a bounded response. `kind` is a stable short name."""
 
-    def __init__(self, kind: str, message: str):
+    def __init__(self, kind: str, message: str, status: int | None = None):
         super().__init__(message)
         self.kind = kind
         self.message = message
+        self.status = status
 
     def __str__(self) -> str:
         return f"{self.kind}: {self.message}"

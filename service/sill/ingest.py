@@ -27,7 +27,9 @@ from .textnorm import clean_inline, clip, plain_markup, words
 
 # A feed item older than this is not fetched. Saved articles expire after 14 days anyway; the
 # window only keeps an update from fetching history.
+OFFLINE_FEEDS = 2
 MAX_ITEM_AGE_DAYS = 14
+FUTURE_DAYS = 7
 # Items per feed read in one pass.
 MAX_ITEMS_PER_FEED = 60
 # A fetched article is stored with access full or partial; none is not stored as an article.
@@ -45,6 +47,9 @@ class Candidate:
     headline: str
     published_at: str | None
     summary: str = ""
+
+class Offline(Exception):
+    """The connection is gone: every request fails at the network, nothing can be fetched."""
 
 @dataclass
 class IngestReport:
@@ -158,8 +163,9 @@ class Ingester:
     """Fetch sources and store retrieved articles as `fetched` state."""
 
     def __init__(self, store, fetcher: Fetcher | None = None, retriever: Retriever | None = None,
-                 settings: dict | None = None) -> None:
+                 settings: dict | None = None, sources=None) -> None:
         self.store = store
+        self.sources = sources
         self.fetcher = fetcher or Fetcher()
         self.retriever = retriever or Retriever(self.fetcher)
         self.settings = settings if settings is not None else settings_module.read(store)
@@ -176,22 +182,31 @@ class Ingester:
     def run(self, now: str, source_ids: list[str] | None = None, *, limit: int | None = None) -> IngestReport:
         """One ingest pass. Only new items are fetched; stored articles are left alone."""
         report = IngestReport()
-        chosen = [s for s in sources() if s.role == "feed" and (source_ids is None or s.id in source_ids)]
+        listed = self.sources() if self.sources is not None else sources()
+        chosen = [s for s in listed if s.role == "feed" and (source_ids is None or s.id in source_ids)]
         candidates: dict[str, Candidate] = {}
+        offline = 0
+        attempted = 0
         for source in chosen:
             report.feeds_checked += 1
             try:
                 items = read_feed(self.fetcher, source, now)
             except (FetchError, feeds.FeedError) as error:
                 report.feeds_failed.append({"source": source.id, "reason": getattr(error, "kind", "malformed")})
+                attempted += 1
+                if getattr(error, "kind", None) == "offline" and offline + 1 == attempted:
+                    offline += 1
+                    if offline >= OFFLINE_FEEDS:
+                        raise Offline() from error
                 continue
+            attempted += 1
             for item in items:
                 report.items_seen += 1
                 age = _age_days(item.published_at, now)
                 if age is not None and age > MAX_ITEM_AGE_DAYS:
                     continue
-                if age is not None and age < -1:
-                    continue  # dated in the future by more than a day: a broken clock or feed
+                if age is not None and age < -FUTURE_DAYS:
+                    continue  # dated in the future by more than FUTURE_DAYS: a broken clock or feed
                 if item.id in candidates:
                     continue  # the same address in another feed: the first source keeps it
                 candidates[item.id] = item
