@@ -277,19 +277,36 @@ class DaemonGuardWiringTests(unittest.TestCase):
     """A30: the live daemon updater samples its own memory (real Guard default in _daemon_updater)."""
 
     def test_daemon_updater_pipeline_has_a_real_memory_guard(self):
+        import os
         from sill import memory
         from sill.clock import Clock
         from sill.store import Store
         import tempfile
-        with tempfile.TemporaryDirectory() as directory:
-            store = Store(Path(directory), Clock(NOW).stamp())
-            try:
-                pipe = dbus_transport._daemon_updater(store, Clock(NOW))
-                guard = getattr(pipe, "guard", None)
-                self.assertIsInstance(guard, memory.Guard)
-                self.assertEqual(guard.soft_mb, memory.DEFAULT_SOFT_MB)
-                self.assertGreater(guard.soft_mb, 0)
-                self.assertIs(guard._read, memory.pss_mb)
-                self.assertFalse(pipe.running)
-            finally:
-                store.close()
+        old = os.environ.get("SILL_MEMORY_SOFT_MB")
+        try:
+            os.environ.pop("SILL_MEMORY_SOFT_MB", None)
+            with tempfile.TemporaryDirectory() as directory:
+                store = Store(Path(directory), Clock(NOW).stamp())
+                try:
+                    pipe = dbus_transport._daemon_updater(store, Clock(NOW))
+                    guard = getattr(pipe, "guard", None)
+                    self.assertIsInstance(guard, memory.Guard)
+                    self.assertEqual(guard.soft_mb, memory.DEFAULT_SOFT_MB)
+                    self.assertGreater(guard.soft_mb, 0)
+                    self.assertIs(guard._read, memory.pss_mb)
+                    self.assertFalse(pipe.running)
+                    # The live daemon guard follows the soft-threshold override.
+                    os.environ["SILL_MEMORY_SOFT_MB"] = "37.5"
+                    self.assertEqual(memory.limit_mb(), 37.5)
+                    overridden = dbus_transport._daemon_updater(store, Clock(NOW))
+                    self.assertEqual(overridden.guard.soft_mb, 37.5)
+                    os.environ["SILL_MEMORY_SOFT_MB"] = "0"
+                    disabled = dbus_transport._daemon_updater(store, Clock(NOW))
+                    self.assertIsNone(disabled.guard.soft_mb)
+                finally:
+                    store.close()
+        finally:
+            if old is None:
+                os.environ.pop("SILL_MEMORY_SOFT_MB", None)
+            else:
+                os.environ["SILL_MEMORY_SOFT_MB"] = old

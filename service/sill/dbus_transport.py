@@ -150,11 +150,12 @@ def stop_updater(service) -> bool:
 
 def _daemon_updater(store, clock) -> "pipeline.Pipeline":
     """The live update pipeline: verified feeds, bounded fetch, bounded request log, model writing."""
-    from . import inference, memory, pipeline
+    from . import inference, pipeline
 
+    # Pipeline's default guard is a real memory.Guard built from memory.limit_mb()
+    # (SILL_MEMORY_SOFT_MB override), so the live daemon samples its own PSS and sheds work.
     return pipeline.Pipeline(store, clock, ranker=pipeline.LocalRanker(),
-                             client=inference.Inference(), start_thread=True,
-                             guard=memory.Guard())
+                             client=inference.Inference(), start_thread=True)
 
 def _daemon_call(conn, method: str, argument: str, reply: str):
     return conn.call_sync(
