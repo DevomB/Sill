@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import articles, clusters, config, inference, ledger, models, prompts, settings, textnorm
+from . import articles, clusters, config, inference, ledger, memory, models, prompts, settings, textnorm
 
 _KEY = re.compile(r"^[a-z0-9-]{1,40}$")
 
@@ -154,10 +154,13 @@ def validate_output(data: object, doc: dict, basis: str, written_at: str,
     }
 
 def _begin_attempt(store, clock, client, article_id: str, model: str, role: str, now: str,
-                   settings_doc: dict | None, limit: int | None, purpose: str) -> dict:
+                    settings_doc: dict | None, limit: int | None, purpose: str,
+                    guard: memory.Guard | None = None) -> dict:
     row = articles.find(store, article_id)
     if row is None:
         return {"status": "not_found"}
+    if guard is not None and guard.over():
+        return {"status": "memory_shed"}
     if row["prepared"] == "ready" and row["ai"] is not None:
         return {"status": "ready", "outcome": "ok", "skipped": True}
     current = settings_doc if settings_doc is not None else settings.read(store)
@@ -240,7 +243,8 @@ def _finish_attempt(store, clock, article_id: str, attempt: dict, result: infere
 
 def write_article(store, clock, client, article_id: str, now: str | None = None, *,
                   settings_doc: dict | None = None, limit: int | None = None,
-                  store_call=None, purpose: str = "write") -> dict:
+                  store_call=None, purpose: str = "write",
+                  guard: memory.Guard | None = None) -> dict:
     """Run the bounded model chain for one stored article.
 
     `store_call` wraps each store transaction (the pipeline's service-thread step) while the
@@ -268,12 +272,16 @@ def write_article(store, clock, client, article_id: str, now: str | None = None,
                 "article_id": article_id, "attempts": []}
     attempts = []
     for model, role in config.MODELS:
+        if guard is not None and guard.over():
+            return {"status": "memory_shed", "outcome": "memory_shed",
+                    "article_id": article_id, "attempts": attempts}
         started = run(lambda m=model, r=role: _begin_attempt(
-            store, clock, client, article_id, m, r, timestamp, settings_doc, limit, purpose))
+            store, clock, client, article_id, m, r, timestamp, settings_doc, limit, purpose,
+            guard))
         if started.get("status") == "ready":
             return {"status": "ready", "outcome": "ok", "article_id": article_id,
                     "skipped": True, "attempts": attempts}
-        if started.get("status") in ("not_found", "limit_reached", "too_large"):
+        if started.get("status") in ("not_found", "limit_reached", "too_large", "memory_shed"):
             return {"status": started["status"], "outcome": started["status"],
                     "article_id": article_id, "attempts": attempts}
         result = _call_client(client, model, started["system"], started["user"])

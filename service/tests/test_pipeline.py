@@ -49,7 +49,7 @@ class StubRanker(pipeline.Ranker):
 
 class PipelineCase(StoreCase):
     def make(self, table: dict, *, offline: bool = False, ranker=None, provider=None, start_thread: bool = True,
-             sources=None, client=None):
+             sources=None, client=None, guard=None):
         # The fixture feed stands in for the verified source list: only this one feed is chosen.
         feed_source = registry.Source(id="fixture", name="Fixture News", type="news", kind="news",
                                       label="News", areas=("macro",), url=FEED, role="feed")
@@ -60,7 +60,7 @@ class PipelineCase(StoreCase):
         pipe = pipeline.Pipeline(self.store, self.clock, fetcher=fetcher, retriever=retriever,
                                  ranker=ranker, offline_probe=pipeline.OfflineProbe(offline),
                                  start_thread=start_thread, sources=lambda: (feed_source,),
-                                 client=client)
+                                 client=client, guard=guard)
         self.service.set_updater(pipe)
         self._feed = feed_source
         self._transport = transport
@@ -480,6 +480,36 @@ class ShutdownTests(PipelineCase):
         self.assertFalse(worker.is_alive())
         self.assertFalse(pipe.running)
         self.assertIsNone(self.store.note("failed_update_at"))
+
+    def test_memory_guard_sheds_before_ingestion_and_never_offers_a_selection(self):
+        from sill import memory
+        guard = memory.Guard(soft_mb=100.0, read=lambda: 150.0)
+        pipe, ranker, transport = self.make(fixture_tables(), start_thread=False, guard=guard)
+        result = self.ask("update.request", {})
+        self.assertTrue(result["ok"], result)
+        self.assertTrue(pipe.last_outcome.failed)
+        self.assertEqual(pipe.last_outcome.reason, "memory_shed")
+        self.assertIsNone(self.store.note("pending"))
+        self.assertEqual(ranker.calls, [])
+        self.assertIsNotNone(self.store.note("failed_update_at"))
+        shelf = self.shelf()
+        self.assertFalse(shelf["status"]["updating"])
+        self.assertIsNotNone(self.store.note("checked_at"))
+
+    def test_memory_guard_sheds_after_ingestion_before_model_call(self):
+        from sill import memory
+        # Guard trips only after ingestion: the mock read is checked at start, after
+        # ingestion and before ranking; start returns 50 MB once, then 150 MB.
+        guard = memory.Guard(soft_mb=100.0, read=lambda: 50.0)
+        table = fixture_tables()
+        values = iter([50.0, 150.0, 150.0, 150.0])
+        guard._read = lambda: next(values, 150.0)
+        pipe, ranker, transport = self.make(table, start_thread=False, guard=guard)
+        result = self.ask("update.request", {})
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(pipe.last_outcome.reason, "memory_shed")
+        self.assertEqual(ranker.calls, [])
+        self.assertIsNone(self.store.note("pending"))
 
 class PumpLoopTests(unittest.TestCase):
     def test_threaded_pipeline_progresses_under_a_pumping_loop(self):

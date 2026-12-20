@@ -53,10 +53,11 @@ class WriterCase(StoreCase):
         self.current = settings.read(self.store)
         self.put(article(1, prepared="waiting", ai=None, body=BODY))
 
-    def write(self, client, *, article_id="a_test0001", now=NOW, settings_doc=None, limit=None):
+    def write(self, client, *, article_id="a_test0001", now=NOW, settings_doc=None, limit=None,
+              guard=None):
         return writer.write_article(
             self.store, self.clock, client, article_id, now,
-            settings_doc=settings_doc or self.current, limit=limit)
+            settings_doc=settings_doc or self.current, limit=limit, guard=guard)
 
     def row(self, article_id="a_test0001"):
         return articles.find(self.store, article_id)
@@ -65,6 +66,18 @@ class WriterCase(StoreCase):
         return self.store.db.execute("select * from call_ledger order by id").fetchall()
 
 class WriterChainTests(WriterCase):
+    def test_memory_guard_stops_before_reserving_or_calling(self):
+        from sill import memory
+        guard = memory.Guard(soft_mb=100.0, read=lambda: 150.0)
+        client = FakeClient(lambda model, n: output())
+        result = self.write(client, guard=guard)
+        self.assertEqual(result["status"], "memory_shed")
+        self.assertEqual(result["outcome"], "memory_shed")
+        self.assertEqual(client.calls, [])
+        self.assertEqual(self.ledger_rows(), [])
+        self.assertEqual(ledger.used(self.store, self.clock.local_day()), 0)
+        self.assertEqual(self.row()["prepared"], "waiting")
+
     def test_primary_success_writes_ready_ai_and_counts_one_attempt(self):
         client = FakeClient(lambda model, n: output(), reported=lambda model, n: "beam-actual")
         result = self.write(client)

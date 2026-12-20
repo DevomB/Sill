@@ -26,7 +26,7 @@ import queue
 import threading
 from dataclasses import dataclass, field
 
-from . import articles, ingest, ledger, ranker, selections, settings as settings_module, writer
+from . import articles, ingest, ledger, memory, ranker, selections, settings as settings_module, writer
 from .errors import ContractError
 from .http import Fetcher, HttpResponse
 
@@ -38,6 +38,9 @@ class _Offline(Exception):
 
 class _Stopped(Exception):
     """The service is stopping; the pass must unwind without touching the store."""
+
+class _MemoryShed(Exception):
+    """The service is past its soft memory threshold; the pass sheds its work."""
 
 class OfflineProbe:
     """Whether Sill has a working connection. Injected; the default never reaches the network."""
@@ -108,7 +111,7 @@ class Pipeline:
     def __init__(self, store, clock, *, fetcher: Fetcher | None = None,
                  retriever=None, ranker: Ranker | None = None,
                  offline_probe: OfflineProbe | None = None, start_thread: bool = True,
-                 sources=None, recorder=None, client=None) -> None:
+                 sources=None, recorder=None, client=None, guard: memory.Guard | None = None) -> None:
         self.store = store
         self.clock = clock
         self.sources = sources
@@ -116,6 +119,7 @@ class Pipeline:
         self.retriever = retriever
         self.ranker = ranker or Ranker()
         self.client = client
+        self.guard = guard
         self.offline_probe = offline_probe or OfflineProbe()
         self.recorder = recorder
         self._start_thread = start_thread
@@ -284,6 +288,8 @@ class Pipeline:
         except _Stopped:
             stopped = True
             outcome.failed, outcome.reason = True, "stopped"
+        except _MemoryShed:
+            outcome.failed, outcome.reason = True, "memory_shed"
         except _Offline as error:
             outcome.failed, outcome.reason = True, "offline"
             with self._lock:
@@ -294,7 +300,23 @@ class Pipeline:
             outcome.reason = outcome.reason or type(error).__name__
             outcome.requests = list(getattr(self.fetcher, "record", []))
         self.last_outcome = outcome
-        if not stopped:
+        if outcome.reason == "memory_shed":
+            def mark_shed():
+                now = self.clock.stamp()
+                with self._lock:
+                    self._state.checked_at = now
+                    self._checking = False
+                self.store.keep("checked_at", now)
+                self.store.keep("failed_update_at", now)
+                self.store.touch("status")
+            try:
+                if self._start_thread:
+                    self._call(lambda: self._run_transaction(mark_shed))
+                else:
+                    mark_shed()
+            except Exception:
+                pass
+        elif not stopped:
             with self._lock:
                 self._state.last_report = {
                     "fetched": len(outcome.fetched), "partial": len(outcome.partial),
@@ -330,9 +352,14 @@ class Pipeline:
             self.store.touch("status")
         self._run_transaction(write)
 
+    def _check_memory(self) -> None:
+        if self.guard is not None and self.guard.over():
+            raise _MemoryShed()
+
     def _run_worker(self) -> UpdateOutcome:
         outcome = UpdateOutcome()
         now = self.clock.stamp()
+        self._check_memory()
         if self.offline:
             outcome.failed, outcome.reason = True, "offline"
             return outcome
@@ -362,7 +389,9 @@ class Pipeline:
                 self._offline_seen = True
         elif report.feeds_failed and not report.fetched and not report.partial:
             outcome.failed, outcome.reason = True, "sources_unavailable"
+        self._check_memory()
         if not outcome.failed and (report.fetched or isinstance(self.ranker, LocalRanker)):
+            self._check_memory()
             def pick():
                 return self.ranker.select(self.store, now, list(report.fetched), current)
             picked = self._call(pick)
@@ -372,6 +401,7 @@ class Pipeline:
                 else:
                     outcome.selection = picked.get("id")
         if not outcome.failed and isinstance(self.ranker, LocalRanker) and self.client is not None:
+            self._check_memory()
             self._prepare_shown(now, current)
         return outcome
 
@@ -383,7 +413,7 @@ class Pipeline:
         return writer.write_article(
             self.store, self.clock, self.client, article_id, now,
             settings_doc=current, limit=limit, store_call=self._store_call(),
-            purpose="write")
+            purpose="write", guard=self.guard)
 
     def _offer_selection(self, picked: dict, now: str, current: dict) -> str | None:
         """Write every selected row, then offer the pending selection only when all are ready."""
@@ -397,6 +427,7 @@ class Pipeline:
             if row.get("access") != "full":
                 continue
             selected_ids.append(row["article_id"])
+            self._check_memory()
             result = self._write(row["article_id"], now, current)
             if result.get("status") == "ready":
                 chosen.append(row)
@@ -414,6 +445,7 @@ class Pipeline:
                     if failed <= 0:
                         break
                     selected_ids.append(row["article_id"])
+                    self._check_memory()
                     result = self._write(row["article_id"], now, current)
                     if result.get("status") == "ready":
                         chosen.append(row)
@@ -452,6 +484,7 @@ class Pipeline:
                 " and article.ai is null and article.access = 'full'"
                 " order by selection_item.position", (shown_id,)).fetchall()]
         for article_id in self._call(waiting_ids):
+            self._check_memory()
             self._write(article_id, now, current)
 
 def _record_requests(store, entries: list[dict]) -> None:
