@@ -42,6 +42,8 @@ class _Stopped(Exception):
 class _MemoryShed(Exception):
     """The service is past its soft memory threshold; the pass sheds its work."""
 
+_DEFAULT_GUARD = object()
+
 class OfflineProbe:
     """Whether Sill has a working connection. Injected; the default never reaches the network."""
 
@@ -111,7 +113,7 @@ class Pipeline:
     def __init__(self, store, clock, *, fetcher: Fetcher | None = None,
                  retriever=None, ranker: Ranker | None = None,
                  offline_probe: OfflineProbe | None = None, start_thread: bool = True,
-                 sources=None, recorder=None, client=None, guard: memory.Guard | None = None) -> None:
+                 sources=None, recorder=None, client=None, guard= _DEFAULT_GUARD) -> None:
         self.store = store
         self.clock = clock
         self.sources = sources
@@ -119,6 +121,8 @@ class Pipeline:
         self.retriever = retriever
         self.ranker = ranker or Ranker()
         self.client = client
+        if guard is _DEFAULT_GUARD:
+            guard = memory.Guard(soft_mb=memory.limit_mb() or None)
         self.guard = guard
         self.offline_probe = offline_probe or OfflineProbe()
         self.recorder = recorder

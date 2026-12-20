@@ -465,6 +465,15 @@ class ModelWritingPipelineTests(PipelineCase):
         self.assertEqual(found["count"], 0)
 
 class ShutdownTests(PipelineCase):
+    def test_pipeline_default_guard_samples_process_memory(self):
+        from sill import memory
+        pipe = pipeline.Pipeline(self.store, self.clock, start_thread=False)
+        self.assertIsInstance(pipe.guard, memory.Guard)
+        self.assertEqual(pipe.guard.soft_mb, memory.DEFAULT_SOFT_MB)
+        self.assertIs(pipe.guard._read, memory.pss_mb)
+        disabled = pipeline.Pipeline(self.store, self.clock, start_thread=False, guard=None)
+        self.assertIsNone(disabled.guard)
+
     def test_stop_unblocks_worker_waiting_for_a_service_step(self):
         pipe, _ranker, _transport = self.make(fixture_tables(), start_thread=True)
         response = self.ask("update.request", {})
