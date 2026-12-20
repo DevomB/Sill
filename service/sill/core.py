@@ -14,8 +14,8 @@ import sys
 import traceback
 
 from . import (
-    CONTRACT, VERSION, articles, export, feedback, inference, ledger, library, models, pipeline, reset,
-    retention, scheduler, seed, selections, settings, shelf,
+    CONTRACT, VERSION, articles, autostart, export, feedback, inference, ledger, library, models,
+    pipeline, reset, retention, scheduler, seed, selections, settings, shelf,
 )
 from .errors import ContractError
 
@@ -305,6 +305,15 @@ class Service:
                 or after["interests"]["topics"] != before["interests"]["topics"]):
             # The first-launch block shows both.
             self.store.touch("shelf")
+        if (self.profile == ""
+                and after["general"]["start_at_login"] != before["general"]["start_at_login"]):
+            # Only the installed product owns the OS autostart entry; development profiles
+            # never change the live session. The setting stays saved if the OS write fails.
+            try:
+                if not autostart.sync(after["general"]["start_at_login"]):
+                    log("autostart: login startup unchanged (service launcher absent or entry not ours)")
+            except OSError as error:
+                log(f"autostart: could not update login startup ({error.strerror})")
         return after
 
     def shelf_get(self, params: dict) -> dict:

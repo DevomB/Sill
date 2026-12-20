@@ -1,0 +1,9 @@
+# Sill login startup entry (managed by sill-service)
+[Desktop Entry]
+Type=Application
+Name=Sill
+Comment=Start Sill's reading service at login
+Exec=@SERVICE_LAUNCHER@
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
