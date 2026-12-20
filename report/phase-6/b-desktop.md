@@ -1,6 +1,6 @@
 # Phase 6 — Agent B desktop lead report (in progress)
 
-Status as of 2026-12-19 17:27 UTC: slice 1 landed at `187cac01895baa304b6f3a55e72286fa94b27a45`. Palette captures are complete for shell/library/settings; reader token wiring and recapture are pending reader. Live GNOME rows have not been run. This report is committed separately after the code commit.
+Status as of 2026-12-19 18:05 UTC: Blue Hour is the selected palette (`77c18f0`), reader shared-token recapture and evidence landed at `e193280`, shelf Blue Hour and disabled-lifecycle fix landed at `169032c`, and shell reader/library/settings close routing landed at `07aaf64` and `b73467e`. Slice 1 remains `187cac01895baa304b6f3a55e72286fa94b27a45`. Live GNOME rows have not been run. Final clean-HEAD nested suite rerun is pending prime.
 
 ## Scope and owners
 
@@ -26,21 +26,26 @@ Agent B covers the shell/desktop surface with reader and shelf: `app/shell/**`, 
    - Verification: `cargo test -p sill-shell --quiet` 12 passed; focus suite twice 17/17 after commit.
    - Commit: `187cac01895baa304b6f3a55e72286fa94b27a45` (`Shelf: make test event log reads race-safe`).
 
-2. **Reader palette token gap (open, reader).**
+2. **Reader palette token gap (fixed, reader `da12a6e`; verified `e193280`).**
    - During nested captures the reader pane kept fixed old grounds (`#121418` / `#f4efe6`) while shell, Library and Settings reflected candidate palettes.
    - Observed locations: `app/reader/src/view.rs` hardcoded reader palettes (around lines 1904–1924 at time of report).
-   - Agreed with coordinator 144660: do not mirror the palette in shell only; reader owns the shared token/current-palette fix. Reader 190983 reports replacing the hardcoded palette hex and will ping for recapture. Reader reader-area palette screenshots are therefore pending.
+   - Agreed with coordinator 144660: do not mirror the palette in shell only; reader owns the shared token/current-palette fix. Reader 190983 replaced the hardcoded palette hex with shared tokens (`da12a6e`) and recaptured Blue Hour Ink/Paper after `77c18f0` (`e193280`).
 
-3. **Lifecycle observation failure (open, shelf lifecycle owner).**
-   - `shelf/out/sill-lifecycle.json` currently has one false entry: observation `with the extension disabled the product shelf is not a running application` (`pass: false`, detail `null`). The other 19 checks pass, including enable/disable, lock/unlock, crash restart and desktop-layer/focus assertions.
-   - Not fixed in this slice; reported so the final gate does not treat the lifecycle artifact as fully green.
+3. **Lifecycle observation failure (fixed, shelf `169032c`; rerun pending prime).**
+   - `shelf/out/sill-lifecycle.json` had one false entry: observation `with the extension disabled the product shelf is not a running application` (`pass: false`, detail `null`). The other 19 checks pass, including enable/disable, lock/unlock, crash restart and desktop-layer/focus assertions.
+   - Fixed in `169032c`; regenerate the lifecycle artifact at final HEAD.
 
 4. **Reader WIP compile break (transient).**
    - Reader WIP briefly broke the shared build (missing term API and duplicate `title` field in `app/reader/src/view.rs`); reader repaired it before capture runs. No shell/extension change was needed.
 
-## Colour pass — candidates captured, user pick pending
+5. **Shell reader/Library close semantics (fixed, `07aaf64`; Settings Esc follow-up `b73467e`).**
+   - Reader opened from Library previously closed the whole application; it now returns to Library with focus on the originating row. Reader opened from the shelf still closes the window so focus returns to the shelf. Library opened from reader closes back to reader; Settings closes back to its page and closes the window only when nothing is beneath it.
+6. **Blue Hour palette applied (fixed, `77c18f0`).**
+   - `design/sill-design/tokens/{tokens.css,tokens.json}` and `app/shell/src/theme.rs` now carry Blue Hour; shelf follows at `169032c`.
 
-Three palettes were rendered through the real shell and reader host using temporary `app/shell/src/theme.rs` values, with the temporary theme file restored afterwards (original sha256 `d641622ae6317a54a21fb217996eb6503881042b0043672e294ce99089185223`; `git diff app/shell/src/theme.rs` clean). No palette choice or token change is committed; `theme.rs` remains on the current palette until the user picks.
+## Colour pass — Blue Hour selected and landed
+
+Three palettes were rendered through the real shell and reader host using temporary `app/shell/src/theme.rs` values, with the temporary theme file restored afterwards (original sha256 `d641622ae6317a54a21fb217996eb6503881042b0043672e294ce99089185223`). Blue Hour was then selected and committed at `77c18f0`; `theme.rs`, `tokens.css` and `tokens.json` now carry Blue Hour.
 
 - Candidate source values:
 
@@ -52,14 +57,15 @@ Three palettes were rendered through the real shell and reader host using tempor
 
 - Derived shell paper sunken/shadow values were checked; Orchard paper needed a lighter sunken surface to keep muted text legible on fields. Proposed Orchard paper sunken `#eae9d8`: muted 5.66, line_strong 3.23, text 13.53, note 6.42. Original `#e6e5d0` failed muted on sunken (5.45 < 5.6).
 - Contrast results (WCAG ratio, minimum text/muted on the worst surface checked): Warm ink text 11.8 / muted 6.32 / line_strong 4.28 / note 8.9; Warm paper text 12.47 / muted 5.75 / line_strong 3.02 / note 5.7; Blue ink 11.14 / 6.19 / 4.57 / 8.05; Blue paper 13.29 / 5.68 / 3.13 / 6.39; Orchard ink 11.02 / 6.31 / 4.48 / 7.97; Orchard paper with adjusted sunken 13.53 / 5.66 / 3.23 / 6.42. Signal/on ratios were checked for each pair (roughly 5.7–9.3).
-- Captures: 6 palettes/schemes × 3 views = 18 PNGs under ignored `shelf/out/palette-app/`:
+- Palette choice: the user selected **Blue Hour**; `design/sill-design/tokens/tokens.css` and `tokens.json` plus `app/shell/src/theme.rs` were updated and committed at `77c18f0` (Ink ground `#0d131d`, Paper ground `#edf2ef`).
+- Captures: 6 candidates/schemes × 3 views = 18 PNGs under ignored `shelf/out/palette-app/` (candidate captures retained for comparison):
   - `warm-ember-{ink,paper}-{01-reader-opened,03-library,04-settings}.png`
   - `blue-hour-{ink,paper}-{01-reader-opened,03-library,04-settings}.png`
   - `orchard-{ink,paper}-{01-reader-opened,03-library,04-settings}.png`
 - All were captured at 1920×1200 and cropped to the application window bounds `(440, 236, 1480, 996)` = 1040×760. Ground checks: Warm Ink `(23,18,14)`, Warm Paper `(245,235,219)`, Blue Ink `(13,19,29)`, Blue Paper `(237,242,239)`, Orchard Ink `(16,24,17)`, Orchard Paper `(241,240,223)`.
-- Reader-area screenshots currently show the old reader ground, so they are **not** valid evidence of the unified palette until reader's shared-token fix lands and the six reader captures are repeated. Shell/library/settings captures demonstrate candidate surfaces, controls, focus and contrast.
+- Reader-area screenshots in that candidate set show the old pre-`77c18f0` reader ground; use the reader Blue Hour recapture evidence below (`e193280`) for the selected palette. Shell/library/settings captures demonstrate surfaces, controls, focus and contrast.
 - These PNGs are ignored build/output artifacts, not committed; they can be regenerated with the nested focus harness (`bash shelf/tests/run.sh sill focus`) and temporary candidate theme values.
-- User choice of palette is pending; no visual colours changed in committed shell code.
+- Blue Hour is committed in shell and shelf (`77c18f0`, `169032c`); reader consumes the shared tokens through `app/reader/src/tokens.rs`.
 
 ## Acceptance matrix — Agent B rows/evidence so far
 
@@ -67,12 +73,12 @@ Full rows are in `plan/ACCEPTANCE.md`; this table records only evidence gathered
 
 | Row | Area | Evidence gathered so far | Gaps / status |
 | --- | --- | --- | --- |
-| A01 | Extension installs/loads and works | Nested layering 41/41 pass; product shelf + extension harness used; focus/service suites run against product binaries. | Live GNOME install row pending; lifecycle disabled-observation failure open. Partial. |
+| A01 | Extension installs/loads and works | Nested layering 41/41 pass; product shelf + extension harness used; focus/service suites run against product binaries; disabled-lifecycle observation fixed in shelf `169032c`. | Live GNOME install row pending; final nested lifecycle rerun pending prime. Partial. |
 | A02 | Live GNOME scale/font/save/restore | None. | Pending live GNOME measurement; scale 100/125/150, two fonts, restore after hard kill. Not tested. |
 | A03 | Stacking | Nested layering 41/41 checks pass. | Live shell stacking pending. Partial. |
-| A04 | Pointer/keyboard focus | Nested focus suite 17/17 after race fix. | Live shell focus/row-return pending. Partial. |
+| A04 | Pointer/keyboard focus | Nested focus suite 17/17 after race fix; shell reader/library close returns to the originating Library row or closes to shelf (`07aaf64`), and Settings Esc closes back to its page/origin. | Live shell focus/row-return pending; product reader close-from-Library not yet exercised by nested focus. Partial. |
 | A05 | Extended scale/fit | None. | Pending live GNOME 125/150% + scale change; no-owned live change possible here. |
-| A06 | Palette/theme correctness | Candidate palette captures and contrast checks above; settings Ink/Paper controls wired in shell. | Reader shared-token wiring + recapture pending; user palette pick pending; no final-theme visual proof yet. Partial. |
+| A06 | Palette/theme correctness | Blue Hour selected and committed (`77c18f0`), shell/shelf Blue Hour applied, reader shared-token recapture verified (`e193280`); candidate contrast checks above. | Live GNOME palette row pending. Partial. |
 | A07 | Error/empty/offline states | Existing shell/library/settings states; nested suites cover no-service/missing settings cases. | No phase-6 dedicated capture of every historical state (no choices, expired/offline, unavailable, failure). Partial. |
 | A08 | Settings state and controls | Five tabs and controls wired to `settings.get/set`; shell unit tests 12 passed; focus suite exercises Settings tab state layout. | Need fresh per-tab state/control evidence after final palette/token wiring. Partial. |
 | A09 | Theme switching (Ink/Paper) | Settings/theme code and prior nested flows; candidate captures prove shell/library/settings palettes render. | Re-run explicit settings-driven switch in final theme after user pick. Partial. |
@@ -88,7 +94,7 @@ Full rows are in `plan/ACCEPTANCE.md`; this table records only evidence gathered
 | A25 | Real GNOME scale + AT-SPI | None. | Pending live desktop measurement; cannot touch user's live GNOME from this worker. |
 | A26 | Live keyboard-only navigation | Nested focus 17/17 only. | Pending live GNOME keyboard-only row. |
 | A30 | Memory guard | `shelf/out/sill-memory.json` 3/3 checks; service 463 tests recorded at baseline. | Service-side evidence in Agent A/service report; live GNOME memory guard not run here. Partial. |
-| A32 | Product harness and nested suites | `shelf/tests/run.sh` drives product `app/shelf` + `extension/`; layering 41/41, service 44/44, focus 17/17, memory 3/3. | Current lifecycle observation false; rerun all suites clean at final HEAD; live row pending. Partial. |
+| A32 | Product harness and nested suites | `shelf/tests/run.sh` drives product `app/shelf` + `extension/`; layering 41/41, service 44/44, focus 17/17, memory 3/3; disabled-lifecycle observation fixed at `169032c`. | Rerun all suites clean at final HEAD (prime); live row pending. Partial. |
 | A34 | Permanent tests for fixes | Shell 12 tests; focus suite 17; log race fix has no dedicated new unit test but focus suite repeatedly exercises it. | Add/confirm permanent regression coverage for palette/contrast/state transitions where applicable; palette capture method is temporary and not a committed test. Gap. |
 | A35 | Launch without extra env | Nested runs launch without extra env via harness; shell tests 12 pass. | Live GNOME launch row pending. Partial. |
 
@@ -96,17 +102,19 @@ Rows not directly evidenced here (for example privacy/read/marks/service-only ro
 
 ## Open defects and concerns
 
-- **Lifecycle artifact not green:** the disabled-extension observation in `shelf/out/sill-lifecycle.json` is false (see above); shelf lifecycle owner needs to fix/re-run so the artifact is green.
-- **Reader token recapture pending:** all six reader screenshots use the old reader ground; do not treat them as final palette evidence. Reader will ping when shared-token fix is ready. Then recapture reader for Warm/Blue/Orchard in Ink/Paper and replace the reader files in `shelf/out/palette-app/` (ignored).
-- **User pick pending:** no candidate palette is committed or selected.
+- **Lifecycle artifact fixed, rerun pending:** the disabled-extension observation was fixed in `169032c`; final artifact must be regenerated clean at final HEAD.
+- **Reader recapture complete:** Blue Hour Ink/Paper reader evidence is in the reader section below (`e193280`); the earlier candidate reader PNGs under `shelf/out/palette-app/` are pre-fix and retained only for comparison.
+- **Blue Hour selected:** committed at `77c18f0`; no further candidate pick is pending.
 - **Live GNOME rows pending:** A02, A05, A25, A26 and live versions of A01/A03/A04/A13/A14/A15/A16/A17/A18/A19/A30/A32/A35 require a real GNOME session/coordinated user run; this worker did not load or alter the user's live session.
-- **Full nested suite re-run pending after final HEAD:** post-fix I ran focus twice and shell tests; I have not re-run layering/lifecycle/service/memory since `187cac0` and since reader/shelf WIP changed files. Final clean-HEAD gate needs all suites at their final commit.
+- **Shortcut map gap:** the Settings `shortcut` control stores the service setting via `settings.set`, but the GNOME Shell extension keybinding is still the static schema default `<Super><Shift>r`; wiring the setting to the extension keybinding is a cross-component gap for prime.
+- **Palette regression test gap:** Blue Hour is pinned in `app/shell/src/theme.rs` and `app/shell` tests check token consistency, but there is no permanent contrast/palette regression test (A34).
+- **Final nested suite rerun pending after final HEAD:** must run layering/lifecycle/service/focus/memory on final HEAD; prime owns the final gate run.
 - **Other workers' WIP:** at report time `app/reader/src/{prose.rs,view.rs}` and `app/shelf/src/ui.rs` were modified and uncommitted by their owners. They are deliberately not staged in this slice. `.sill-cohort/` is untracked scratch state, not app content.
 - **Process cleanup:** stopped idle eval worker PID 302693 (`__omp_worker_js_eval_process`) at 17:24 at coordinator request; it was owned by this shell process and had no active test command attached.
 
 ## Artifacts and reproduction
 
-- Code commit: `187cac01895baa304b6f3a55e72286fa94b27a45` — `app/shelf/src/log.rs`, `shelf/dev/prelude.js`.
+- Shell commits: `187cac01895baa304b6f3a55e72286fa94b27a45` (phase-5 slice: `app/shelf/src/log.rs`, `shelf/dev/prelude.js`), `77c18f0` (Blue Hour palette), `07aaf64` (reader/library close routing), and `b73467e` (Settings Esc close routing; `app/shell/src/{app,window,settings}.rs`).
 - Report path: `report/phase-6/b-desktop.md` (this file).
 - Palette captures: ignored `shelf/out/palette-app/` — 18 PNGs, 1040×760 as described above.
 - Current suite outputs: `shelf/out/sill-{layering,service,focus,memory,lifecycle}.json` and `shelf/out/sill-focus-*.png` (nested harness artifacts, not committed).
@@ -162,6 +170,6 @@ Status as of 2026-12-19 17:55 UTC. Reader paths landed at `da12a6e` (shared desi
 
 ### Open / gated
 
-- Integrated shell open/close/focus return after `e9ab5db` is still pending shell's close-semantics commit and a product-window run; this worker did not alter shell-owned close behavior (`app/shell/src/app.rs` `make_reader` still quit the app at inspection time).
+- Integrated shell open/close/focus return after `e9ab5db` is implemented in shell `07aaf64` (reader close returns to Library on the originating row or closes to shelf; Settings Esc closes back to its page/origin); product-window nested exercise remains pending.
 - Live GNOME rows, live sample reading, narrow popover interaction and product AT-SPI tree were not run by this worker.
 - Reader commit list: `da12a6e`, `dbd20c2`, `e9ab5db`. Blue Hour token commit: `77c18f0`.
