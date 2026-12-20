@@ -180,6 +180,7 @@ if (ROUTE === 'sill') {
         events('keep-result').at(-1));
     const kept = await waitFor(() => button('Kept'), 'the Kept state');
     check('Keep toggles the button to Kept', Boolean(kept));
+    await screenshot(`${out}-service-07-kept.png`);
     const hide = await waitFor(() => button('Hide'), 'the Hide control');
     await click(...hide);
     await reported(() => events('hide-asked').length > 0, 'the Hide request');
