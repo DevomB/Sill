@@ -26,35 +26,35 @@ pub struct Palette {
 }
 
 pub const INK: Palette = Palette {
-    ground: "#121418",
-    plate: "#1a1d23",
-    raised: "#23272f",
-    sunken: "#0e1013",
-    line: "#2f343d",
-    line_strong: "#7a8494",
-    text: "#ede8dd",
-    text_muted: "#a8a498",
-    note: "#7fd6c2",
-    note_soft: "#16302c",
-    signal: "#ff9466",
+    ground: "#0d131d",
+    plate: "#162230",
+    raised: "#203143",
+    sunken: "#090e15",
+    line: "#2f4358",
+    line_strong: "#829ab3",
+    text: "#eef3f8",
+    text_muted: "#adb8c6",
+    note: "#86dfdb",
+    note_soft: "#103a3a",
+    signal: "#ff9d6a",
     on_signal: "#1a0d06",
-    shadow_window: "0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px #2f343d",
+    shadow_window: "0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px #2f4358",
 };
 
 pub const PAPER: Palette = Palette {
-    ground: "#f4efe6",
-    plate: "#fbf8f1",
+    ground: "#edf2ef",
+    plate: "#f8fbf7",
     raised: "#ffffff",
-    sunken: "#ebe5d8",
-    line: "#dcd4c4",
-    line_strong: "#857c6a",
-    text: "#1d1b18",
-    text_muted: "#5a554b",
-    note: "#0b6253",
-    note_soft: "#dcefe9",
-    signal: "#b8431a",
+    sunken: "#e1e8e4",
+    line: "#d3dcd6",
+    line_strong: "#77847d",
+    text: "#15211f",
+    text_muted: "#4b5c57",
+    note: "#075b56",
+    note_soft: "#d2efee",
+    signal: "#b34018",
     on_signal: "#ffffff",
-    shadow_window: "0 24px 64px rgba(40, 30, 10, 0.28), 0 0 0 1px #dcd4c4",
+    shadow_window: "0 24px 64px rgba(40, 30, 10, 0.28), 0 0 0 1px #d3dcd6",
 };
 
 /// The palette currently drawn, for markup that cannot take a CSS class.
@@ -562,16 +562,16 @@ mod tests {
 
     #[test]
     fn ink_and_paper_palettes_match_the_design_tokens() {
-        assert_eq!(INK.ground, "#121418");
-        assert_eq!(INK.plate, "#1a1d23");
-        assert_eq!(INK.text, "#ede8dd");
-        assert_eq!(INK.signal, "#ff9466");
-        assert_eq!(PAPER.ground, "#f4efe6");
-        assert_eq!(PAPER.plate, "#fbf8f1");
-        assert_eq!(PAPER.text, "#1d1b18");
-        assert_eq!(PAPER.signal, "#b8431a");
+        assert_eq!(INK.ground, "#0d131d");
+        assert_eq!(INK.plate, "#162230");
+        assert_eq!(INK.text, "#eef3f8");
+        assert_eq!(INK.signal, "#ff9d6a");
+        assert_eq!(PAPER.ground, "#edf2ef");
+        assert_eq!(PAPER.plate, "#f8fbf7");
+        assert_eq!(PAPER.text, "#15211f");
+        assert_eq!(PAPER.signal, "#b34018");
         let css = stylesheet(INK);
-        assert!(css.contains("0 0 0 2px #121418, 0 0 0 4px #ff9466"));
+        assert!(css.contains("0 0 0 2px #0d131d, 0 0 0 4px #ff9d6a"));
         assert!(css.contains("font-size: 11px"));
         assert!(css.contains("line-height: 19px"));
     }
