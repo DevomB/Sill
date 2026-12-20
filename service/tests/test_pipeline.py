@@ -7,6 +7,7 @@ the model boundary is a `Ranker` stub.
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 import unittest
@@ -473,6 +474,16 @@ class ShutdownTests(PipelineCase):
         self.assertIs(pipe.guard._read, memory.pss_mb)
         disabled = pipeline.Pipeline(self.store, self.clock, start_thread=False, guard=None)
         self.assertIsNone(disabled.guard)
+        old = os.environ.get("SILL_MEMORY_SOFT_MB")
+        os.environ["SILL_MEMORY_SOFT_MB"] = "123.5"
+        try:
+            configured = pipeline.Pipeline(self.store, self.clock, start_thread=False)
+            self.assertEqual(configured.guard.soft_mb, 123.5)
+        finally:
+            if old is None:
+                os.environ.pop("SILL_MEMORY_SOFT_MB", None)
+            else:
+                os.environ["SILL_MEMORY_SOFT_MB"] = old
 
     def test_stop_unblocks_worker_waiting_for_a_service_step(self):
         pipe, _ranker, _transport = self.make(fixture_tables(), start_thread=True)
