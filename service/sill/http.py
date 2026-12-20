@@ -12,6 +12,7 @@ from __future__ import annotations
 import gzip
 import re
 import socket
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -159,12 +160,19 @@ class Fetcher:
         self.user_agent = user_agent
         self.clock = clock
         self.record: list[dict] = []
-        self.recorder = None  # optional callable(dict), called for every request
+        self._record_lock = threading.Lock()
+        self.recorder = None # optional callable(dict), called for every request
 
     def _log(self, entry: dict) -> None:
-        self.record.append(entry)
+        with self._record_lock:
+            self.record.append(entry)
         if self.recorder is not None:
             self.recorder(entry)
+
+    def requests(self) -> list[dict]:
+        """A consistent snapshot of every request made so far (thread-safe)."""
+        with self._record_lock:
+            return list(self.record)
 
     def get(self, url: str, *, limit: int = PAGE_MAX, accept: str = PAGE_ACCEPT,
             purpose: str = "page", timeout: float | None = None) -> HttpResponse:

@@ -50,7 +50,7 @@ class StubRanker(pipeline.Ranker):
 
 class PipelineCase(StoreCase):
     def make(self, table: dict, *, offline: bool = False, ranker=None, provider=None, start_thread: bool = True,
-             sources=None, client=None, guard=None):
+             sources=None, client=None, guard=None, ingest_budget=None, ingest_workers=None):
         # The fixture feed stands in for the verified source list: only this one feed is chosen.
         feed_source = registry.Source(id="fixture", name="Fixture News", type="news", kind="news",
                                       label="News", areas=("macro",), url=FEED, role="feed")
@@ -61,7 +61,8 @@ class PipelineCase(StoreCase):
         pipe = pipeline.Pipeline(self.store, self.clock, fetcher=fetcher, retriever=retriever,
                                  ranker=ranker, offline_probe=pipeline.OfflineProbe(offline),
                                  start_thread=start_thread, sources=lambda: (feed_source,),
-                                 client=client, guard=guard)
+                                 client=client, guard=guard, ingest_budget=ingest_budget,
+                                 ingest_workers=ingest_workers)
         self.service.set_updater(pipe)
         self._feed = feed_source
         self._transport = transport
@@ -299,6 +300,43 @@ class PipelineBehaviourTests(PipelineCase):
         self.assertIsNone(pipe.last_outcome.selection)
 
 class ModelWritingPipelineTests(PipelineCase):
+    def test_feed_time_budget_is_visible_and_still_prepares_shown_rows(self):
+        old = article(1, prepared="waiting", ai=None)
+        old_id = selections.new_id()
+        def seed():
+            n = articles.put(self.store, old, NOW, state=old["state"])
+            selections.create(self.store, old_id, "scheduled", NOW, [
+                {"position": 0, "article_n": n, "why_code": old["why"]["code"],
+                 "why_text": old["why"]["text"], "new": 0}])
+            selections.show(self.store, old_id, NOW)
+        self.store.run(seed)
+        gate = threading.Event()
+        def slow(url, headers):
+            gate.wait(2)
+            return response(FEED, rss([("Rates cut", STORY, DATE)]))
+        table = fixture_tables()
+        table[FEED] = slow
+        client = FakeClient(lambda model, call: output(notes=[], terms=[]))
+        pipe, ranker, transport = self.make(
+            table, ranker=pipeline.LocalRanker(), client=client, start_thread=True,
+            ingest_budget=0.05)
+        try:
+            self.run_update()
+        finally:
+            gate.set()
+        self.assertTrue(pipe.last_outcome.failed)
+        self.assertEqual(pipe.last_outcome.reason, "time_budget")
+        status = self.shelf()["status"]
+        self.assertEqual(status["failed_update_at"], NOW)
+        self.assertEqual(status["state"], "update_failed")
+        old_row = articles.find(self.store, "a_test0001")
+        self.assertEqual(old_row["prepared"], "ready")
+        self.assertIsNotNone(old_row["ai"])
+        shown = self.shelf()["selection"]
+        self.assertEqual(shown["id"], old_id)
+        self.assertEqual(shown["rows"][0]["prepared"], "ready")
+        self.assertIsNotNone(shown["rows"][0]["summary"])
+
     def test_selection_is_offered_only_after_selected_rows_are_written(self):
         client = FakeClient(lambda model, n: output(notes=[], terms=[]))
         pipe, ranker, transport = self.make(
