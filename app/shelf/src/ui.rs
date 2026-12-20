@@ -88,6 +88,7 @@ fn stylesheet(ink: bool) -> String {
 .sill-shelf:backdrop .sill-button.sill-primary:hover {{ background-color: {signal}; }}
 .sill-shelf:backdrop .sill-button.sill-keep-on {{ background-color: transparent; border-color: {line_strong}; color: {text}; }}
 .sill-shelf:backdrop .sill-button.sill-keep-on:hover {{ background-color: {raised}; }}
+.sill-shelf:backdrop .sill-button.sill-keep-on .sill-keep-image {{ color: {signal}; }}
 .sill-shelf:backdrop .sill-chip {{ color: {text}; border-color: {line_strong}; }}
 .sill-shelf:backdrop .sill-chip:hover {{ background-color: {raised}; }}
 .sill-shelf:backdrop .sill-ai {{ color: {note}; }}
@@ -105,6 +106,7 @@ fn stylesheet(ink: bool) -> String {
 .sill-button.sill-keep-on {{ background-color: transparent; border-color: {line_strong}; color: {text}; }}
 .sill-button.sill-keep-on:hover {{ background-color: {raised}; }}
 .sill-button .sill-keep-image {{ color: {text}; -gtk-icon-style: symbolic; }}
+.sill-button.sill-keep-on .sill-keep-image {{ color: {signal}; }}
 .sill-header-button {{ font-size: 11px; padding: 3px 7px; min-height: 20px; }}
 .sill-link {{
     background: none; background-image: none; border: none; box-shadow: none; padding: 2px 0;
@@ -3149,7 +3151,11 @@ fn build_summary(
         .orientation(gtk::Orientation::Horizontal)
         .spacing(6)
         .build();
-    let keep_icon = gtk::Image::from_icon_name("user-bookmarks-symbolic");
+    let keep_icon = gtk::Image::from_icon_name(if row.state.kept {
+        "starred-symbolic"
+    } else {
+        "non-starred-symbolic"
+    });
     keep_icon.add_css_class("sill-keep-image");
     let keep_label = gtk::Label::new(Some(if row.state.kept { "Kept" } else { "Keep" }));
     keep_child.append(&keep_icon);
