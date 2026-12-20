@@ -168,3 +168,19 @@ class BoundaryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MemoryGuardTests(unittest.TestCase):
+    """A30: the service reads its own PSS and sheds update work at a soft threshold."""
+
+    def test_pss_is_read_from_proc_and_unavailable_reads_zero(self):
+        from sill import memory
+        self.assertGreaterEqual(memory.pss_mb(), 0.0)
+        self.assertEqual(memory.pss_mb(pid=2 ** 30), 0.0)
+
+    def test_guard_sheds_only_above_its_soft_threshold(self):
+        from sill import memory
+        self.assertFalse(memory.Guard(soft_mb=None, read=lambda: 9999.0).over())
+        self.assertFalse(memory.Guard(soft_mb=0, read=lambda: 9999.0).over())
+        self.assertTrue(memory.Guard(soft_mb=50.0, read=lambda: 50.1).over())
+        self.assertFalse(memory.Guard(soft_mb=50.0, read=lambda: 49.9).over())
