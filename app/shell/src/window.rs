@@ -119,14 +119,14 @@ impl Shell {
                     }
                 }
             },
-        {
-            let shell_slot = shell_slot.clone();
-            move || {
-                if let Some(shell) = shell_slot.borrow().as_ref().and_then(Weak::upgrade) {
-                    shell.close_library();
+            {
+                let shell_slot = shell_slot.clone();
+                move || {
+                    if let Some(shell) = shell_slot.borrow().as_ref().and_then(Weak::upgrade) {
+                        shell.close_library();
+                    }
                 }
-            }
-        },
+            },
         );
         stack.add_named(&library.root, Some("library"));
 
@@ -137,7 +137,7 @@ impl Shell {
                 let shell_slot = shell_slot.clone();
                 move || {
                     if let Some(shell) = shell_slot.borrow().as_ref().and_then(Weak::upgrade) {
-                        shell.close_settings();
+                        shell.settings_closed();
                     }
                 }
             },
@@ -160,12 +160,12 @@ impl Shell {
             library,
             settings,
             reader,
-        closed,
-        current,
-        settings_origin: Cell::new(View::Reader),
-        library_from_reader: Cell::new(false),
-        reader_return_article: RefCell::new(None),
-    });
+            closed,
+            current,
+            settings_origin: Cell::new(View::Reader),
+            library_from_reader: Cell::new(false),
+            reader_return_article: RefCell::new(None),
+        });
         *shell_slot.borrow_mut() = Some(Rc::downgrade(&shell));
         {
             // Library rows use Pango markup for search hits; redraw them
@@ -211,12 +211,6 @@ impl Shell {
             true
         } else {
             false
-        }
-    }
-
-    fn return_to_reader(&self) {
-        if !self.show_reader() {
-            self.window.close();
         }
     }
 
@@ -278,11 +272,13 @@ impl Shell {
         self.window.present();
     }
 
-    /// Closes Settings back to the page it was opened from: Library or Reader.
-    pub fn close_settings(&self) {
+    /// Closes Settings back to the page it was opened from, closing the
+    /// window when there is no page beneath it so focus returns to the shelf.
+    pub fn settings_closed(&self) {
         match self.settings_origin.get() {
             View::Library => self.show_library(false),
-            _ => self.return_to_reader(),
+            View::Reader if self.show_reader() => self.window.present(),
+            _ => self.window.close(),
         }
     }
 

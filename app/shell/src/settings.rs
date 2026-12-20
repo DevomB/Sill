@@ -181,12 +181,8 @@ impl SettingsView {
         root_box.append(&body);
         root_box.set_hexpand(true);
         root_box.add_css_class("sill-st-panel");
-        let panel = adw::Clamp::builder()
-            .maximum_size(720)
-            .tightening_threshold(720)
-            .hexpand(true)
-            .child(&root_box)
-            .build();
+        let panel =
+            adw::Clamp::builder().maximum_size(720).tightening_threshold(720).hexpand(true).child(&root_box).build();
         let frame = gtk::Box::new(Orientation::Vertical, 0);
         frame.set_margin_top(24);
         frame.set_margin_bottom(24);
