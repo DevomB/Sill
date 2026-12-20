@@ -36,8 +36,8 @@ pub const INK: Palette = Palette {
     text_muted: "#adb8c6",
     note: "#86dfdb",
     note_soft: "#103a3a",
-    signal: "#ff9d6a",
-    on_signal: "#1a0d06",
+    signal: "#b9a8e6",
+    on_signal: "#17122b",
     shadow_window: "0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px #2f4358",
 };
 
@@ -52,7 +52,7 @@ pub const PAPER: Palette = Palette {
     text_muted: "#4b5c57",
     note: "#075b56",
     note_soft: "#d2efee",
-    signal: "#b34018",
+    signal: "#5a4aa0",
     on_signal: "#ffffff",
     shadow_window: "0 24px 64px rgba(40, 30, 10, 0.28), 0 0 0 1px #d3dcd6",
 };
@@ -565,13 +565,13 @@ mod tests {
         assert_eq!(INK.ground, "#0d131d");
         assert_eq!(INK.plate, "#162230");
         assert_eq!(INK.text, "#eef3f8");
-        assert_eq!(INK.signal, "#ff9d6a");
+        assert_eq!(INK.signal, "#b9a8e6");
         assert_eq!(PAPER.ground, "#edf2ef");
         assert_eq!(PAPER.plate, "#f8fbf7");
         assert_eq!(PAPER.text, "#15211f");
-        assert_eq!(PAPER.signal, "#b34018");
+        assert_eq!(PAPER.signal, "#5a4aa0");
         let css = stylesheet(INK);
-        assert!(css.contains("0 0 0 2px #0d131d, 0 0 0 4px #ff9d6a"));
+        assert!(css.contains("0 0 0 2px #0d131d, 0 0 0 4px #b9a8e6"));
         assert!(css.contains("font-size: 11px"));
         assert!(css.contains("line-height: 19px"));
     }

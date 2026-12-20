@@ -40,8 +40,8 @@ const INK: Palette = Palette {
     muted: "#adb8c6",
     note: "#86dfdb",
     note_soft: "#103a3a",
-    signal: "#ff9d6a",
-    on_signal: "#1a0d06",
+    signal: "#b9a8e6",
+    on_signal: "#17122b",
 };
 
 const PAPER: Palette = Palette {
@@ -54,7 +54,7 @@ const PAPER: Palette = Palette {
     muted: "#4b5c57",
     note: "#075b56",
     note_soft: "#d2efee",
-    signal: "#b34018",
+    signal: "#5a4aa0",
     on_signal: "#ffffff",
 };
 
@@ -112,8 +112,8 @@ fn stylesheet(ink: bool) -> String {
 }}
 .sill-link:hover {{ background-color: {raised}; }}
 .sill-chip {{
-    background-color: transparent; color: {text}; border: 1px solid {line_strong};
-    border-radius: 14px; padding: 3px 10px; font-size: 13px; min-height: 22px;
+    background-image: none; background-color: transparent; box-shadow: none; color: {text};
+    border: 1px solid {line_strong}; border-radius: 14px; padding: 3px 10px; font-size: 13px; min-height: 22px;
 }}
 .sill-chip:hover {{ background-color: {raised}; }}
 .sill-row {{ margin-bottom: 0; border-radius: 0; background-color: transparent; border-top: 1px solid {line}; }}
