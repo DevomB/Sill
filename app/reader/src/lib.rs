@@ -5,6 +5,7 @@ pub mod cli;
 pub mod fonts;
 pub mod model;
 pub mod prose;
+pub mod tokens;
 pub mod view;
 
 pub use fonts::install as install_fonts;

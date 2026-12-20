@@ -17,7 +17,8 @@ use sill_client::{bus, Client};
 
 use crate::fonts;
 use crate::model::{self, Headline};
-use crate::prose::{self, Palette, Prose, TermMark};
+use crate::prose::{self, Palette, Prose, TermEvent, TermMark};
+use crate::tokens::{self, Colors};
 
 /// What the host asks the reader to open. `nav` is the current selection (or
 /// library list) the previous and next buttons walk; `index` is where
@@ -91,10 +92,11 @@ impl Theme {
 }
 
 fn palette(theme: Theme) -> Palette {
-    match theme {
-        Theme::Ink => Palette { note: (127.0 / 255.0, 214.0 / 255.0, 194.0 / 255.0), note_soft: (22.0 / 255.0, 48.0 / 255.0, 44.0 / 255.0) },
-        Theme::Paper => Palette { note: (11.0 / 255.0, 98.0 / 255.0, 83.0 / 255.0), note_soft: (220.0 / 255.0, 239.0 / 255.0, 233.0 / 255.0) },
-    }
+    let c = match theme {
+        Theme::Ink => tokens::ink(),
+        Theme::Paper => tokens::paper(),
+    };
+    Palette { note: tokens::rgb(c.note), note_soft: tokens::rgb(c.note_soft) }
 }
 
 /// The public handle to the reader view.
@@ -129,15 +131,21 @@ impl ReaderPage {
         if !standalone {
             header.set_show_start_title_buttons(false);
             header.set_show_end_title_buttons(false);
+        } else {
+            // The standalone window carries one OS close control; the
+            // embedded window suppresses window buttons entirely.
+            header.set_decoration_layout(Some(":close"));
         }
 
         let back_btn = gtk::Button::new();
         let back_box = gtk::Box::new(Orientation::Horizontal, 4);
         back_box.append(&gtk::Image::from_icon_name("go-previous-symbolic"));
-        back_box.append(&gtk::Label::new(Some("Library")));
+        let back_label = gtk::Label::new(Some("Library"));
+        back_box.append(&back_label);
         back_btn.set_child(Some(&back_box));
         back_btn.add_css_class("rd-ghost");
         back_btn.set_tooltip_text(Some("Back to the library"));
+        back_btn.update_property(&[gtk::accessible::Property::Label("Back to the library")]);
         back_btn.set_visible(false);
 
         let prev_btn = icon_button("go-previous-symbolic", "Previous article (K)");
@@ -165,7 +173,8 @@ impl ReaderPage {
 
         // A plain Button plus a Popover keeps the palette menu working in
         // minimal GTK/Broadway displays where MenuButton can be fragile.
-        let appearance_btn = gtk::Button::with_label("Paper");
+        let appearance_btn = gtk::Button::new();
+        appearance_btn.set_child(Some(&appearance_child("Paper", false)));
         appearance_btn.add_css_class("rd-ghost");
         appearance_btn.add_css_class("rd-appearance");
         appearance_btn.set_tooltip_text(Some("Appearance"));
@@ -228,9 +237,11 @@ impl ReaderPage {
             client,
             callbacks,
             root: root.clone(),
+            bar: header.clone(),
             clamp,
             scroller,
             back_btn,
+            back_label,
             prev_btn,
             next_btn,
             title,
@@ -249,9 +260,12 @@ impl ReaderPage {
             generation: Cell::new(0),
             reached: Cell::new(false),
             narrow: Cell::new(false),
+            compact: Cell::new(false),
             syncing: Cell::new(false),
             notes_on: Cell::new(true),
             active_term: RefCell::new(None),
+            focused_prose: RefCell::new(None),
+            focused_term: RefCell::new(None),
             proses: RefCell::new(Vec::new()),
             cards: RefCell::new(HashMap::new()),
             notes_cells: RefCell::new(Vec::new()),
@@ -278,16 +292,38 @@ impl ReaderPage {
         let weak = Rc::downgrade(&page.inner);
         breakpoint.connect_apply(move |_| {
             if let Some(inner) = weak.upgrade() {
-                inner.set_narrow(true);
+                sync_breakpoint(&inner);
             }
         });
         let weak = Rc::downgrade(&page.inner);
         breakpoint.connect_unapply(move |_| {
             if let Some(inner) = weak.upgrade() {
-                inner.set_narrow(false);
+                sync_breakpoint(&inner);
+            }
+        });
+        // AdwBreakpointBin keeps only one breakpoint active. Both callbacks
+        // derive the view state from the current allocation, so the compact
+        // header threshold works even when the narrow breakpoint is the one
+        // that gets picked.
+        let compact = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
+            adw::BreakpointConditionLengthType::MaxWidth,
+            720.0,
+            adw::LengthUnit::Px,
+        ));
+        let weak = Rc::downgrade(&page.inner);
+        compact.connect_apply(move |_| {
+            if let Some(inner) = weak.upgrade() {
+                sync_breakpoint(&inner);
+            }
+        });
+        let weak = Rc::downgrade(&page.inner);
+        compact.connect_unapply(move |_| {
+            if let Some(inner) = weak.upgrade() {
+                sync_breakpoint(&inner);
             }
         });
         root.add_breakpoint(breakpoint);
+        root.add_breakpoint(compact);
         page
     }
 
@@ -313,9 +349,11 @@ struct Inner {
     client: Rc<Client<bus::Session>>,
     callbacks: Callbacks,
     root: adw::BreakpointBin,
+    bar: adw::HeaderBar,
     clamp: adw::Clamp,
     scroller: gtk::ScrolledWindow,
     back_btn: gtk::Button,
+    back_label: gtk::Label,
     prev_btn: gtk::Button,
     next_btn: gtk::Button,
     title: gtk::Label,
@@ -334,15 +372,26 @@ struct Inner {
     generation: Cell<u64>,
     reached: Cell<bool>,
     narrow: Cell<bool>,
+    compact: Cell<bool>,
     syncing: Cell<bool>,
     notes_on: Cell<bool>,
     active_term: RefCell<Option<String>>,
+    focused_prose: RefCell<Option<Prose>>,
+    focused_term: RefCell<Option<String>>,
     proses: RefCell<Vec<Prose>>,
     cards: RefCell<HashMap<String, gtk::Box>>,
     notes_cells: RefCell<Vec<gtk::Box>>,
     orig_label: RefCell<Option<gtk::Label>>,
     popover: RefCell<Option<gtk::Popover>>,
     style: RefCell<Option<gtk::CssProvider>>,
+}
+
+fn sync_breakpoint(inner: &Inner) {
+    let width = inner.root.width();
+    if width > 0 {
+        inner.set_narrow(width <= 900);
+        inner.set_compact(width <= 720);
+    }
 }
 
 impl Inner {
@@ -400,11 +449,17 @@ impl Inner {
             }
         });
         let w = self.weak();
-        self.appearance_btn.connect_clicked(move |_| {
+        self.appearance_btn.connect_clicked(move |button| {
             if let Some(inner) = w.upgrade() {
                 if inner.appearance_popover.is_visible() {
                     inner.appearance_popover.popdown();
                 } else {
+                    inner.appearance_popover.set_pointing_to(Some(&gdk::Rectangle::new(
+                        0,
+                        0,
+                        button.width(),
+                        button.height(),
+                    )));
                     inner.appearance_popover.popup();
                 }
             }
@@ -544,6 +599,8 @@ impl Inner {
         self.reached.set(false);
         self.close_popover();
         *self.active_term.borrow_mut() = None;
+        *self.focused_prose.borrow_mut() = None;
+        *self.focused_term.borrow_mut() = None;
         *self.article.borrow_mut() = None;
         self.proses.borrow_mut().clear();
         self.cards.borrow_mut().clear();
@@ -641,19 +698,64 @@ impl Inner {
     }
 
     fn sync_keep_button(&self, kept: bool) {
+        let label = if kept { "Kept" } else { "Keep" };
         self.syncing.set(true);
         self.keep_btn.set_active(kept);
-        self.keep_btn.set_child(Some(&labeled_icon("bookmark-new-symbolic", if kept { "Kept" } else { "Keep" })));
+        self.keep_btn.set_child(Some(&self.toggle_child("bookmark-new-symbolic", label)));
         self.keep_btn.set_tooltip_text(Some(if kept { "Remove from Kept (B)" } else { "Keep (B)" }));
         self.syncing.set(false);
     }
 
     fn sync_notes_button(&self) {
         let on = self.notes_on.get();
+        let label = if on { "Notes on" } else { "Notes off" };
         self.syncing.set(true);
         self.notes_btn.set_active(on);
-        self.notes_btn.set_child(Some(&labeled_icon("view-list-symbolic", if on { "Notes on" } else { "Notes off" })));
+        self.notes_btn.set_child(Some(&self.toggle_child("view-list-symbolic", label)));
         self.syncing.set(false);
+    }
+
+    fn toggle_child(&self, icon: &str, label: &str) -> gtk::Widget {
+        if self.compact.get() {
+            compact_icon(icon).upcast()
+        } else {
+            labeled_icon(icon, label).upcast()
+        }
+    }
+
+    fn set_compact(&self, compact: bool) {
+        if self.compact.get() == compact {
+            return;
+        }
+        self.compact.set(compact);
+        self.bar.remove_css_class("rd-compact");
+        if compact {
+            self.bar.add_css_class("rd-compact");
+        }
+        self.back_label.set_visible(!compact);
+        self.update_original_button();
+        self.update_appearance_button();
+        self.sync_notes_button();
+        let kept = self.article.borrow().as_ref().is_some_and(|article| article.state.kept);
+        self.sync_keep_button(kept);
+    }
+
+    fn update_original_button(&self) {
+        let child: gtk::Widget = if self.compact.get() {
+            compact_icon("document-open-symbolic").upcast()
+        } else {
+            labeled_icon_with_trailing("document-open-symbolic", "Original", true).upcast()
+        };
+        self.original_btn.set_child(Some(&child));
+    }
+
+    fn update_appearance_button(&self) {
+        let label = appearance_label(self.prefs.borrow().appearance);
+        self.appearance_btn.set_child(Some(&appearance_child(label, self.compact.get())));
+        self.appearance_btn.set_tooltip_text(Some(&format!("Appearance: {label}")));
+        self.appearance_btn.update_property(&[gtk::accessible::Property::Label(&format!(
+            "Appearance: {label}"
+        ))]);
     }
 
     fn set_notes_shown(&self, on: bool, persist: bool) {
@@ -667,6 +769,8 @@ impl Inner {
         self.sync_notes_button();
         self.close_popover();
         *self.active_term.borrow_mut() = None;
+        *self.focused_prose.borrow_mut() = None;
+        *self.focused_term.borrow_mut() = None;
         self.render(true);
         if persist {
             self.persist(Change::NotesShown(on));
@@ -844,7 +948,7 @@ impl Inner {
             prose.set_palette(palette(theme));
         }
         self.update_orig_markup();
-        self.appearance_btn.set_label(appearance_label(self.prefs.borrow().appearance));
+        self.update_appearance_button();
         self.rebuild_appearance_menu();
     }
 
@@ -882,6 +986,21 @@ impl Inner {
             cell.set_visible(!narrow);
         }
         self.size_column();
+        if narrow {
+            // A term that had keyboard focus keeps it while the margin folds;
+            // show its note in the popover so the focused term stays legible.
+            let key = self.active_term.borrow().clone();
+            if let (Some(key), Some(widget)) = (
+                key.filter(|_| self.focused_term.borrow().is_some()),
+                self.focused_prose.borrow().clone(),
+            ) {
+                if let Some(article) = self.article.borrow().clone() {
+                    self.show_note_popover(&widget, &key, &article);
+                }
+            }
+        } else {
+            self.close_popover();
+        }
     }
 
     fn size_column(&self) {
@@ -901,6 +1020,8 @@ impl Inner {
         self.proses.borrow_mut().clear();
         self.cards.borrow_mut().clear();
         self.notes_cells.borrow_mut().clear();
+        *self.focused_prose.borrow_mut() = None;
+        *self.focused_term.borrow_mut() = None;
         *self.orig_label.borrow_mut() = None;
 
         let has_ai = article.ai.is_some();
@@ -1295,9 +1416,14 @@ impl Inner {
 
         if notes_active && model::carries_terms(&article.body[index]) {
             let mut marks = Vec::new();
-            for (key, span, _text) in model::terms_for_block(article, index) {
+            for (key, span, text) in model::terms_for_block(article, index) {
                 if let Some((start, end)) = prose::byte_span(&prose_doc.text, span) {
-                    marks.push(TermMark { key: key.to_owned(), start, end });
+                    marks.push(TermMark {
+                        key: key.to_owned(),
+                        label: text.to_owned(),
+                        start,
+                        end,
+                    });
                 }
             }
             if !marks.is_empty() {
@@ -1321,32 +1447,18 @@ impl Inner {
     fn connect_prose(&self, widget: &Prose) {
         let weak = self.weak();
         let target = widget.downgrade();
-        let click = gtk::GestureClick::new();
-        click.set_button(1);
-        click.connect_pressed(move |gesture, _, x, y| {
-            if let Some(inner) = weak.upgrade() {
-                if let Some(prose) = target.upgrade() {
-                    if let Some(key) = prose.term_at(x, y) {
-                        inner.activate_term(&prose, &key);
-                        gesture.set_state(gtk::EventSequenceState::Claimed);
-                    }
+        widget.connect_term(move |event, key| {
+            if let (Some(inner), Some(prose)) = (weak.upgrade(), target.upgrade()) {
+                match event {
+                    TermEvent::Click => inner.click_term(&prose, key),
+                    TermEvent::Focus => inner.focus_term(&prose, key),
+                    TermEvent::Leave => inner.leave_term(key),
                 }
             }
         });
-        widget.widget().add_controller(click);
-
-        let target = widget.downgrade();
-        let motion = gtk::EventControllerMotion::new();
-        motion.connect_motion(move |_, x, y| {
-            if let Some(prose) = target.upgrade() {
-                let pointer = prose.term_at(x, y).is_some();
-                prose.widget().set_cursor_from_name(Some(if pointer { "pointer" } else { "default" }));
-            }
-        });
-        widget.widget().add_controller(motion);
     }
 
-    fn activate_term(&self, widget: &Prose, key: &str) {
+    fn click_term(&self, widget: &Prose, key: &str) {
         if !self.notes_active() {
             return;
         }
@@ -1362,6 +1474,36 @@ impl Inner {
                 Some(key.to_owned())
             }
         };
+        self.show_term(widget, next);
+    }
+
+    fn focus_term(&self, widget: &Prose, key: &str) {
+        if !self.notes_active() {
+            return;
+        }
+        let Some(article) = self.article.borrow().clone() else { return };
+        if article.ai.is_none() {
+            return;
+        }
+        *self.focused_prose.borrow_mut() = Some(widget.clone());
+        *self.focused_term.borrow_mut() = Some(key.to_owned());
+        if self.active_term.borrow().as_deref() == Some(key) {
+            return;
+        }
+        self.show_term(widget, Some(key.to_owned()));
+    }
+
+    fn leave_term(&self, key: &str) {
+        if self.focused_term.borrow().as_deref() == Some(key) {
+            *self.focused_term.borrow_mut() = None;
+            *self.focused_prose.borrow_mut() = None;
+        }
+        if self.narrow.get() && self.active_term.borrow().as_deref() == Some(key) {
+            self.close_popover();
+        }
+    }
+
+    fn show_term(&self, widget: &Prose, next: Option<String>) {
         *self.active_term.borrow_mut() = next.clone();
         for prose in self.proses.borrow().iter() {
             prose.set_active_term(next.as_deref());
@@ -1375,7 +1517,7 @@ impl Inner {
         }
         self.close_popover();
         if self.narrow.get() {
-            if let Some(key) = next {
+            if let (Some(key), Some(article)) = (next, self.article.borrow().clone()) {
                 self.show_note_popover(widget, &key, &article);
             }
         }
@@ -1390,6 +1532,9 @@ impl Inner {
         popover.add_css_class("rd-popover");
         popover.add_css_class(self.theme.get().class());
         popover.set_has_arrow(true);
+        // The note is read-only: keep keyboard focus on the term target so
+        // Tab and activation behavior stay predictable while the note shows.
+        popover.set_focusable(false);
         if let Some(rect) = widget.term_rect(key) {
             popover.set_pointing_to(Some(&rect));
         }
@@ -1620,6 +1765,20 @@ fn labeled_icon(icon: &str, label: &str) -> gtk::Box {
     labeled_icon_with_trailing(icon, label, false)
 }
 
+fn compact_icon(icon: &str) -> gtk::Image {
+    let image = gtk::Image::from_icon_name(icon);
+    image.set_pixel_size(14);
+    image
+}
+
+fn appearance_child(label: &str, compact: bool) -> gtk::Widget {
+    if compact {
+        compact_icon("applications-graphics-symbolic").upcast()
+    } else {
+        gtk::Label::new(Some(label)).upcast()
+    }
+}
+
 fn labeled_icon_with_trailing(icon: &str, label: &str, trailing: bool) -> gtk::Box {
     let row = gtk::Box::new(Orientation::Horizontal, 5);
     row.set_valign(Align::Center);
@@ -1646,20 +1805,13 @@ fn appearance_label(appearance: Appearance) -> &'static str {
     }
 }
 
-struct Colors {
-    ground: &'static str,
-    plate: &'static str,
-    raised: &'static str,
-    sunken: &'static str,
-    line: &'static str,
-    line_strong: &'static str,
-    text: &'static str,
-    muted: &'static str,
-    note: &'static str,
-    note_soft: &'static str,
-}
-
-fn theme_css(theme: &str, c: &Colors, scale: f64) -> String {
+fn theme_css(
+    theme: &str,
+    c: &Colors,
+    scale: f64,
+    swatch_ink: &str,
+    swatch_paper: &str,
+) -> String {
     let px = |n: f64| format!("{}px", (n * scale).round().max(1.0) as i32);
     let (title, source_title, reading, meta, note_text, ui, small) = (
         px(28.0),
@@ -1707,24 +1859,36 @@ fn theme_css(theme: &str, c: &Colors, scale: f64) -> String {
 .rd-root.{theme} .rd-written {{ margin-top: 8px; }}
 .rd-root.{theme} .rd-error-title {{ font-size: {h3}; font-weight: 600; color: {text}; }}
 .rd-root.{theme} .rd-status {{ font-size: {note_text}; color: {muted}; }}
-.rd-root.{theme} .rd-icon {{ min-width: 32px; min-height: 32px; padding: 0; background: transparent; border: none; color: {muted}; }}
+.rd-root.{theme} .rd-icon {{ min-width: 32px; min-height: 32px; padding: 0; background: transparent; border: none; border-radius: 8px; color: {muted}; }}
 .rd-root.{theme} .rd-icon:hover {{ background-color: {raised}; color: {text}; }}
-.rd-root.{theme} .rd-ghost {{ background: transparent; border: none; padding: 6px 8px; min-height: 0; color: {muted}; font-size: {ui}; }}
+.rd-root.{theme} .rd-ghost {{ background: transparent; border: none; border-radius: 8px; padding: 6px 8px; min-height: 20px; min-width: 20px; color: {muted}; font-size: {ui}; }}
 .rd-root.{theme} .rd-ghost:hover {{ background-color: {raised}; color: {text}; }}
-.rd-root.{theme} .rd-toggle {{ background: transparent; border: none; padding: 6px 8px; min-height: 0; color: {muted}; font-size: {ui}; }}
+.rd-root.{theme} .rd-toggle {{ background: transparent; border: none; border-radius: 8px; padding: 6px 8px; min-height: 20px; min-width: 20px; color: {muted}; font-size: {ui}; }}
 .rd-root.{theme} .rd-toggle:hover {{ background-color: {raised}; color: {text}; }}
 .rd-root.{theme} .rd-toggle:checked {{ background-color: {note_soft}; color: {note}; }}
-.rd-root.{theme} .rd-toggle {{ border-radius: 8px; }}
 .rd-root.{theme} .rd-toggle image {{ opacity: 0.85; }}
-.rd-root.{theme} .rd-appearance {{ border-radius: 8px; padding: 6px 8px; min-height: 0; font-size: {ui}; color: {muted}; }}
-.rd-root.{theme} .rd-bar button {{ min-height: 0; }}
+.rd-root.{theme} .rd-appearance {{ border-radius: 8px; padding: 6px 8px; min-height: 20px; min-width: 20px; font-size: {ui}; color: {muted}; }}
+.rd-root.{theme} .rd-bar button {{ min-height: 20px; }}
+.rd-root.{theme} .rd-term-target {{ background: transparent; background-image: none; border: none; box-shadow: none; outline: none; padding: 0; margin: 0; min-width: 0; min-height: 0; border-radius: 4px; color: transparent; }}
+.rd-root.{theme} .rd-term-target:hover,
+.rd-root.{theme} .rd-term-target:active {{ background: transparent; }}
+.rd-root.{theme} button:focus-visible,
+.rd-root.{theme} .rd-term-target:focus-visible {{
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px {ground}, 0 0 0 4px {signal};
+}}
+.rd-root.{theme} .rd-bar.rd-compact {{ padding: 0 4px; }}
+.rd-root.{theme} .rd-bar.rd-compact .rd-ghost,
+.rd-root.{theme} .rd-bar.rd-compact .rd-toggle,
+.rd-root.{theme} .rd-bar.rd-compact .rd-appearance {{ padding-left: 6px; padding-right: 6px; min-width: 20px; }}
 .rd-root.{theme} .rd-appearance-row {{ background: transparent; border: none; border-radius: 6px; padding: 7px 8px; min-height: 0; color: {text}; }}
 .rd-root.{theme} .rd-appearance-row:hover {{ background-color: {raised}; }}
 .rd-root.{theme} .rd-appearance-row.is-selected {{ background-color: {note_soft}; color: {text}; }}
 .rd-root.{theme} .rd-appearance-mark {{ color: {note}; }}
 .rd-root.{theme} .rd-swatch {{ border-radius: 4px; border: 1px solid {line_strong}; }}
-.rd-root.{theme} .rd-swatch-ink {{ background-color: #121418; }}
-.rd-root.{theme} .rd-swatch-paper {{ background-color: #f4efe6; }}
+.rd-root.{theme} .rd-swatch-ink {{ background-color: {swatch_ink}; }}
+.rd-root.{theme} .rd-swatch-paper {{ background-color: {swatch_paper}; }}
 .rd-root.{theme} .rd-popover {{ padding: 6px; min-width: 176px; }}
 .rd-root.{theme} .rd-popover > box {{ margin: 0; }}
 .rd-root.{theme} .rd-btn {{ background: transparent; border: 1px solid {line_strong}; border-radius: 8px; padding: 8px 12px; min-height: 0; color: {text}; font-size: {ui}; }}
@@ -1744,37 +1908,18 @@ fn theme_css(theme: &str, c: &Colors, scale: f64) -> String {
         muted = c.muted,
         note = c.note,
         note_soft = c.note_soft,
+        signal = c.signal,
+        swatch_ink = swatch_ink,
+        swatch_paper = swatch_paper,
     ));
     s
 }
 
 fn css(scale: f64) -> String {
-    let ink = Colors {
-        ground: "#121418",
-        plate: "#1a1d23",
-        raised: "#23272f",
-        sunken: "#0e1013",
-        line: "#2f343d",
-        line_strong: "#7a8494",
-        text: "#ede8dd",
-        muted: "#a8a498",
-        note: "#7fd6c2",
-        note_soft: "#16302c",
-    };
-    let paper = Colors {
-        ground: "#f4efe6",
-        plate: "#fbf8f1",
-        raised: "#ffffff",
-        sunken: "#ebe5d8",
-        line: "#dcd4c4",
-        line_strong: "#857c6a",
-        text: "#1d1b18",
-        muted: "#5a554b",
-        note: "#0b6253",
-        note_soft: "#dcefe9",
-    };
+    let ink = tokens::ink();
+    let paper = tokens::paper();
     let mut all = String::new();
-    all.push_str(&theme_css("sill-ink", &ink, scale));
-    all.push_str(&theme_css("sill-paper", &paper, scale));
+    all.push_str(&theme_css("sill-ink", &ink, scale, ink.ground, paper.ground));
+    all.push_str(&theme_css("sill-paper", &paper, scale, ink.ground, paper.ground));
     all
 }
