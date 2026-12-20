@@ -11,7 +11,8 @@ Agent A (lead `source` 192431 + `model` 192525). No live model, network or GNOME
 - `c0e30bf` — model: `Pipeline.stop()`/`_Stopped`; fixes the orphaned update worker on shutdown.
 - `34d2ac7` — model: `guard=memory.Guard` wiring in `Pipeline` and `writer.write_article`; memory checks at start, after ingestion, before ranking, before `_prepare_shown`, before each write/fallback/replacement, and before each ledger reserve; outcome `failed=True`, reason `memory_shed`, no pending selection, no model call, zero ledger rows.
 - `82a83ce` — source: `dbus_transport.stop_updater()` called in `serve()` finally before `store.close()`; `ShutdownLifecycleTests`.
-- `a1504a6`, `e59e0ff` — advisor defect fix: `_daemon_updater` passes `guard=memory.Guard()`; `Pipeline` defaults to a real guard; `DaemonGuardWiringTests` asserts the daemon updater pipeline has a real `memory.Guard` (`DEFAULT_SOFT_MB`, `memory.pss_mb`).
+- `a1504a6`, `e59e0ff` — advisor defect fix: `Pipeline` defaults to `memory.Guard(soft_mb=memory.limit_mb() or None)` (honors `SILL_MEMORY_SOFT_MB`); the daemon updater pipeline has a real guard.
+- `22e1531` — source: `_daemon_updater` dropped the explicit `guard=memory.Guard()` so the live daemon inherits `Pipeline`'s default `memory.limit_mb()` guard and honors `SILL_MEMORY_SOFT_MB`; `DaemonGuardWiringTests` asserts default, 37.5 override and disabled at 0.
 
 ## Verification after last edit
 
@@ -19,7 +20,7 @@ Agent A (lead `source` 192431 + `model` 192525). No live model, network or GNOME
 flock .git/sill-worker.lock env PYTHONPATH=service python3 -m unittest discover -s service/tests
 ```
 
-`Ran 512 tests in 10.505s` — `OK` (including model's `545ec55`, `34d2ac7`, plus `a1504a6`; `e59e0ff` re-ran `test_agent_a_ext.py` 14 OK and `test_pipeline` in its own commit). `python3 contract/check.py` — 158 cases + 4 bounds, exit 0. `PYTHONPATH=service python3 -m unittest discover -s service/tests -p 'test_agent_a*.py' -q` — 37 tests OK.
+`Ran 513 tests in 10.924s` — `OK` at `22e1531` (includes `a1504a6`, model `e59e0ff`, and the env-honoring daemon guard fix). `python3 contract/check.py` — 158 cases + 4 bounds, exit 0. `PYTHONPATH=service python3 -m unittest discover -s service/tests -p 'test_agent_a*.py' -q` — 37 tests OK before the daemon guard test update; `DaemonGuardWiringTests` passes after it.
 
 ## Per-row evidence (service side)
 
