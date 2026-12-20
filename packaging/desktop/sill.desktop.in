@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Sill
+Comment=Personal reading shelf, library and reader
+Exec=@EXEC@
+TryExec=@TRYEXEC@
+Icon=accessories-text-editor
+Terminal=false
+StartupNotify=true
+StartupWMClass=invalid.sill.Sill
+DBusActivatable=false
+Categories=Office;
+Keywords=reading;articles;news;library;
