@@ -275,6 +275,8 @@ impl ReaderPage {
             popover: RefCell::new(None),
             style: RefCell::new(None),
             closed: Cell::new(false),
+            closing: Cell::new(false),
+            keep_serial: Cell::new(0),
             dark_handler: RefCell::new(None),
             display: RefCell::new(None),
         });
@@ -410,6 +412,8 @@ struct Inner {
     popover: RefCell<Option<gtk::Popover>>,
     style: RefCell<Option<gtk::CssProvider>>,
     closed: Cell<bool>,
+    closing: Cell<bool>,
+    keep_serial: Cell<u64>,
     /// (inner, signal-handler id) for display-owned subscriptions. They are
     /// disconnected in `shutdown`, not leaked per reader open/close cycle.
     dark_handler: RefCell<Option<(Weak<Inner>, glib::SignalHandlerId)>>,
@@ -433,13 +437,13 @@ impl Inner {
         let w = self.weak();
         self.back_btn.connect_clicked(move |_| {
             if let Some(inner) = w.upgrade() {
-                (inner.callbacks.on_library)();
+                inner.leave_to_library();
             }
         });
         let w = self.weak();
         self.close_btn.connect_clicked(move |_| {
             if let Some(inner) = w.upgrade() {
-                (inner.callbacks.on_close)();
+                inner.close_now();
             }
         });
         let w = self.weak();
@@ -633,6 +637,10 @@ impl Inner {
     }
 
     fn open(&self, open: Open) {
+        if self.closed.get() {
+            return;
+        }
+        self.closing.set(false);
         let mut nav = Nav { ids: open.nav, index: open.index };
         if nav.ids.is_empty() || nav.index >= nav.ids.len() || nav.ids[nav.index] != open.article {
             match nav.ids.iter().position(|id| *id == open.article) {
@@ -872,6 +880,8 @@ impl Inner {
             return;
         };
         let generation = self.generation.get();
+        let serial = self.keep_serial.get().wrapping_add(1);
+        self.keep_serial.set(serial);
         {
             let mut slot = self.article.borrow_mut();
             if let Some(current) = slot.as_mut() {
@@ -886,7 +896,7 @@ impl Inner {
             match client.keep(&id, kept).await {
                 Ok(reply) => {
                     if let Some(inner) = weak.upgrade() {
-                        if inner.generation.get() == generation {
+                        if inner.generation.get() == generation && inner.keep_serial.get() == serial {
                             let mut slot = inner.article.borrow_mut();
                             if let Some(current) = slot.as_mut() {
                                 current.state = reply.result.state;
@@ -900,7 +910,7 @@ impl Inner {
                 Err(failure) => {
                     eprintln!("reader: article.set failed: code={:?} message={}", failure.code, failure.message);
                     if let Some(inner) = weak.upgrade() {
-                        if inner.generation.get() == generation {
+                        if inner.generation.get() == generation && inner.keep_serial.get() == serial {
                             let mut slot = inner.article.borrow_mut();
                             if let Some(current) = slot.as_mut() {
                                 current.state.kept = !kept;
@@ -1747,8 +1757,19 @@ impl Inner {
         }
     }
 
+    fn leave_to_library(&self) {
+        if self.closed.get() {
+            return;
+        }
+        self.closing.set(false);
+        self.close_popover();
+        self.appearance_popover.popdown();
+        self.generation.set(self.generation.get() + 1);
+        (self.callbacks.on_library)();
+    }
+
     fn close_now(&self) {
-        if self.closed.replace(true) {
+        if self.closed.get() || self.closing.replace(true) {
             return;
         }
         self.close_popover();
