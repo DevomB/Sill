@@ -6,8 +6,9 @@ instead of carrying a hard kernel limit: past the soft threshold it discards wha
 pass holds, starts nothing new, and ends the update as not finished; reading, the
 library and settings keep answering.
 
-The threshold is data, not a kernel setting, and is disabled when set to None/0 so tests
-and machines that do not expose smaps_rollup run unchanged.
+The threshold is data, not a kernel setting, and is disabled when set to 0 so tests and
+machines that do not expose smaps_rollup run unchanged. `SILL_MEMORY_SOFT_MB` in the
+environment overrides the default for measurements.
 """
 
 from __future__ import annotations
@@ -30,6 +31,24 @@ def pss_mb(pid: int | str = "self") -> float:
     except OSError:
         return 0.0
     return 0.0
+
+def limit_mb() -> float:
+    """The soft threshold in decimal MB: `SILL_MEMORY_SOFT_MB` when set, else the default."""
+    raw = os.environ.get("SILL_MEMORY_SOFT_MB", "").strip()
+    if raw:
+        try:
+            value = float(raw)
+        except ValueError:
+            return DEFAULT_SOFT_MB
+        return max(0.0, value)
+    return DEFAULT_SOFT_MB
+
+def over_limit(limit: float | None = None, read=None) -> bool:
+    """True when this process is past the soft threshold and update work should be shed."""
+    soft = limit_mb() if limit is None else limit
+    if not soft or soft <= 0:
+        return False
+    return (read or pss_mb)() > soft
 
 class Guard:
     """The soft memory threshold an update checks before each stage."""

@@ -184,3 +184,24 @@ class MemoryGuardTests(unittest.TestCase):
         self.assertFalse(memory.Guard(soft_mb=0, read=lambda: 9999.0).over())
         self.assertTrue(memory.Guard(soft_mb=50.0, read=lambda: 50.1).over())
         self.assertFalse(memory.Guard(soft_mb=50.0, read=lambda: 49.9).over())
+
+    def test_over_limit_uses_env_override_and_disables_at_zero(self):
+        import os
+        from sill import memory
+        old = os.environ.get("SILL_MEMORY_SOFT_MB")
+        try:
+            os.environ["SILL_MEMORY_SOFT_MB"] = "12"
+            self.assertEqual(memory.limit_mb(), 12.0)
+            self.assertTrue(memory.over_limit(read=lambda: 12.1))
+            self.assertFalse(memory.over_limit(read=lambda: 11.9))
+            os.environ["SILL_MEMORY_SOFT_MB"] = "0"
+            self.assertEqual(memory.limit_mb(), 0.0)
+            self.assertFalse(memory.over_limit(read=lambda: 99999.0))
+            os.environ.pop("SILL_MEMORY_SOFT_MB")
+            self.assertEqual(memory.limit_mb(), memory.DEFAULT_SOFT_MB)
+            self.assertFalse(memory.over_limit(0, read=lambda: 99999.0))
+        finally:
+            if old is None:
+                os.environ.pop("SILL_MEMORY_SOFT_MB", None)
+            else:
+                os.environ["SILL_MEMORY_SOFT_MB"] = old
