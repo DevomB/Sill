@@ -323,6 +323,96 @@ class ModelWritingPipelineTests(PipelineCase):
         self.assertTrue(all(r["prepared"] == "ready" for r in self.store.db.execute(
             "select article.prepared from selection_item join article on article.n = selection_item.article_n")))
 
+    def test_scheduled_update_prepares_shown_waiting_rows_before_offering_a_new_selection(self):
+        old = article(1, prepared="waiting", ai=None)
+        old_id = selections.new_id()
+        def seed():
+            n = articles.put(self.store, old, NOW, state=old["state"])
+            selections.create(self.store, old_id, "scheduled", NOW, [
+                {"position": 0, "article_n": n, "why_code": old["why"]["code"],
+                 "why_text": old["why"]["text"], "new": 0}])
+            selections.show(self.store, old_id, NOW)
+        self.store.run(seed)
+        client = FakeClient(lambda model, call: output(notes=[], terms=[]))
+        pipe, ranker, transport = self.make(
+            fixture_tables(), ranker=pipeline.LocalRanker(), client=client, start_thread=True)
+        self.run_update()
+        old_row = articles.find(self.store, "a_test0001")
+        self.assertEqual(old_row["prepared"], "ready")
+        self.assertIsNotNone(old_row["ai"])
+        # The old shelf row finished first, before the new selection's rows were written.
+        self.assertIn("Opening lines 1.", client.calls[0][2])
+        self.assertEqual(self.store.note("shown"), old_id)
+        self.assertIsNotNone(self.store.note("pending"))
+        shown = self.shelf()["selection"]
+        self.assertEqual(shown["id"], old_id)
+        self.assertEqual(shown["rows"][0]["prepared"], "ready")
+        self.assertIsNotNone(shown["rows"][0]["summary"])
+
+    def test_models_check_prepares_queued_rows_without_waiting_for_an_update(self):
+        unprepared = [article(1, prepared="none", ai=None), article(2, prepared="none", ai=None)]
+        shown_id = selections.new_id()
+        def seed():
+            rows = []
+            for position, doc in enumerate(unprepared):
+                n = articles.put(self.store, doc, NOW, state=doc["state"])
+                rows.append({"position": position, "article_n": n, "why_code": doc["why"]["code"],
+                             "why_text": doc["why"]["text"], "new": 0})
+            selections.create(self.store, shown_id, "scheduled", NOW, rows)
+            selections.show(self.store, shown_id, NOW)
+        self.store.run(seed)
+        client = FakeClient(lambda model, call: output(notes=[], terms=[]))
+        pipe, ranker, transport = self.make(
+            fixture_tables(), ranker=pipeline.LocalRanker(), client=client, start_thread=True)
+        self.service.model_probe = lambda: {"primary": inference.OK, "fallback": inference.OK}
+        self.ask("models.check", {})
+        deadline = time.monotonic() + 5.0
+        while len(client.calls) < 2 and time.monotonic() < deadline:
+            self.service.pump()
+            time.sleep(0.002)
+        self.assertEqual(len(client.calls), 2)
+        deadline = time.monotonic() + 5.0
+        while pipe._preparing and time.monotonic() < deadline:
+            self.service.pump()
+            time.sleep(0.002)
+        self.assertFalse(pipe._preparing)
+        rows = self.shelf()["selection"]["rows"]
+        self.assertTrue(all(row["prepared"] == "ready" and row["summary"] for row in rows))
+        self.assertIsNone(self.shelf()["status"]["preparing"])
+
+    def test_refresh_prepares_its_new_shown_rows_without_waiting_for_an_update(self):
+        old = article(1)
+        shown_id = selections.new_id()
+        unread = [article(2, prepared="none", ai=None), article(3, prepared="none", ai=None)]
+        def seed():
+            n = articles.put(self.store, old, NOW, state=old["state"])
+            selections.create(self.store, shown_id, "scheduled", NOW, [
+                {"position": 0, "article_n": n, "why_code": old["why"]["code"],
+                 "why_text": old["why"]["text"], "new": 0}])
+            selections.show(self.store, shown_id, NOW)
+            for doc in unread:
+                articles.put(self.store, doc, NOW, state=doc["state"])
+        self.store.run(seed)
+        client = FakeClient(lambda model, call: output(notes=[], terms=[]))
+        pipe, ranker, transport = self.make(
+            fixture_tables(), ranker=pipeline.LocalRanker(), client=client, start_thread=True)
+        replied = self.ask("shelf.different", {})
+        self.assertTrue(replied["ok"], replied)
+        deadline = time.monotonic() + 5.0
+        while len(client.calls) < 2 and time.monotonic() < deadline:
+            self.service.pump()
+            time.sleep(0.002)
+        self.assertEqual(len(client.calls), 2)
+        deadline = time.monotonic() + 5.0
+        while pipe._preparing and time.monotonic() < deadline:
+            self.service.pump()
+            time.sleep(0.002)
+        self.assertFalse(pipe._preparing)
+        shown = self.shelf()["selection"]
+        self.assertEqual(len(shown["rows"]), 2)
+        self.assertTrue(all(row["prepared"] == "ready" and row["summary"] for row in shown["rows"]))
+        self.assertIsNone(self.shelf()["status"]["preparing"])
+
     def test_failed_primary_does_not_offer_a_selection_and_next_update_retries(self):
         def fail(model, n):
             return inference.Result(inference.ERROR, model=model)

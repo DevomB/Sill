@@ -195,9 +195,20 @@ class Service:
             return self.model_probe()
         return inference.Inference().check()
 
+    def _prepare_models(self) -> None:
+        """Let the pipeline prepare shown waiting rows now that new work is queued."""
+        prepare = getattr(self.updater, "prepare_request", None)
+        if callable(prepare):
+            try:
+                prepare()
+            except Exception as error:
+                self._log_defect(error)
+
     def models_check(self, params: dict) -> dict:
         only(params)
-        return models.check(self.store, self.clock, self._probe_models)
+        result = models.check(self.store, self.clock, self._probe_models)
+        self._prepare_models()
+        return result
 
     def scheduler_run(self) -> tuple[str, dict | None]:
         """One scheduler tick in a transaction. Returns (action, event or None)."""
@@ -301,6 +312,8 @@ class Service:
         if (after["updates"]["paused"] != before["updates"]["paused"]
                 or after["advanced"]["call_limit"] != before["advanced"]["call_limit"]):
             self.store.touch("status")
+        if after["advanced"]["call_limit"] > before["advanced"]["call_limit"]:
+            self._prepare_models()
         if (after["general"]["start_at_login"] != before["general"]["start_at_login"]
                 or after["interests"]["topics"] != before["interests"]["topics"]):
             # The first-launch block shows both.
@@ -337,6 +350,7 @@ class Service:
         only(params)
         selections.different(self.store, self.clock.stamp())
         self.store.touch("shelf", "status")
+        self._prepare_models()
         return self.shelf_get({})
 
     def selection_get(self, params: dict) -> dict:

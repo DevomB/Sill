@@ -24,14 +24,16 @@ from __future__ import annotations
 import json
 import queue
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
-from . import articles, ingest, ledger, memory, ranker, selections, settings as settings_module, writer
+from . import articles, ingest, ledger, memory, models, ranker, selections, settings as settings_module, writer
 from .errors import ContractError
 from .http import Fetcher, HttpResponse
 
 STATE_KEY = "update"
 MAX_RECORDED_REQUESTS = 200
+WRITE_WORKERS = 5
 
 class _Offline(Exception):
     """The connection was found gone mid-pass."""
@@ -113,7 +115,8 @@ class Pipeline:
     def __init__(self, store, clock, *, fetcher: Fetcher | None = None,
                  retriever=None, ranker: Ranker | None = None,
                  offline_probe: OfflineProbe | None = None, start_thread: bool = True,
-                 sources=None, recorder=None, client=None, guard= _DEFAULT_GUARD) -> None:
+                 sources=None, recorder=None, client=None, guard= _DEFAULT_GUARD,
+                 ingest_budget: float | None = None, ingest_workers: int | None = None) -> None:
         self.store = store
         self.clock = clock
         self.sources = sources
@@ -126,6 +129,8 @@ class Pipeline:
         self.guard = guard
         self.offline_probe = offline_probe or OfflineProbe()
         self.recorder = recorder
+        self._ingest_budget = ingest_budget
+        self._ingest_workers = ingest_workers
         self._start_thread = start_thread
         self._lock = threading.Lock()
         self._state = _State()
@@ -136,11 +141,19 @@ class Pipeline:
         self._checking = False
         self._offline_seen = False
         self._stopped = threading.Event()
+        self._preparing = False
+        self._prep_pending = False
+        self._prep_worker: threading.Thread | None = None
 
     @property
     def running(self) -> bool:
         with self._lock:
             return self._state.running
+
+    @property
+    def preparing(self) -> bool:
+        with self._lock:
+            return self._preparing
 
     @property
     def offline(self) -> bool:
@@ -166,7 +179,7 @@ class Pipeline:
         with self._lock:
             if self._stopped.is_set():
                 raise ContractError("offline", "Sill is shutting down.")
-            if self._state.running:
+            if self._state.running or self._preparing:
                 raise ContractError("busy", "An update is already running.")
             if self.offline_probe.is_offline():
                 raise ContractError("offline", "Sill is offline.")
@@ -218,6 +231,30 @@ class Pipeline:
             if not worker.is_alive():
                 self._worker = None
 
+    def prepare_request(self) -> bool:
+        """Start preparing the shown selection's waiting rows in the background.
+
+        Called after Refresh or models.check without blocking the D-Bus reply. One worker at a
+        time; requests that arrive while it runs make it look at the shown selection again.
+        """
+        with self._lock:
+            if self._stopped.is_set():
+                return False
+            if self._preparing:
+                self._prep_pending = True
+                return True
+            if self._state.running or not self._start_thread:
+                return False
+            if not isinstance(self.ranker, LocalRanker) or self.client is None:
+                return False
+            self._preparing = True
+            self._prep_pending = False
+            self._prep_worker = threading.Thread(
+                target=self._work_prepare, name="sill-prepare", daemon=True)
+            worker = self._prep_worker
+        worker.start()
+        return True
+
     def stop(self, timeout: float | None = 10.0) -> bool:
         """Ask a running pass to unwind and join its worker before the store closes.
 
@@ -228,14 +265,19 @@ class Pipeline:
         self._stopped.set()
         with self._lock:
             worker = self._worker
-        if worker is not None:
-            worker.join(timeout)
-        alive = worker is not None and worker.is_alive()
+            prep_worker = self._prep_worker
+        for thread in (worker, prep_worker):
+            if thread is not None:
+                thread.join(timeout)
+        alive = (worker is not None and worker.is_alive()) or (
+            prep_worker is not None and prep_worker.is_alive())
         with self._lock:
             if not alive:
                 self._worker = None
                 self._state.running = False
                 self._checking = False
+                self._prep_worker = None
+                self._preparing = False
         return not alive
 
     def run_blocking(self) -> None:
@@ -372,9 +414,14 @@ class Pipeline:
             return ledger.used(self.store, self.clock.local_day())
         outcome.calls_before = self._call(begin)
         current = self._call(lambda: settings_module.read(self.store))
+        if isinstance(self.ranker, LocalRanker) and self.client is not None:
+            # Old shown rows finish first; retry one-off errors from the previous pass too.
+            self._check_memory()
+            self._prepare_shown(now, current, include_none=True)
         ingester = ingest.Ingester(self.store, self.fetcher, self.retriever, settings=current,
                                    sources=self.sources,
-                                   store_call=lambda func: self._step(func) if self._start_thread else func())
+                                   store_call=lambda func: self._step(func) if self._start_thread else func(),
+                                   budget=self._ingest_budget, workers=self._ingest_workers)
         try:
             report = ingester.run(now)
         except ingest.Offline as error:
@@ -391,6 +438,8 @@ class Pipeline:
             outcome.failed, outcome.reason = True, "offline"
             with self._lock:
                 self._offline_seen = True
+        elif report.timed_out:
+            outcome.failed, outcome.reason = True, "time_budget"
         elif report.feeds_failed and not report.fetched and not report.partial:
             outcome.failed, outcome.reason = True, "sources_unavailable"
         self._check_memory()
@@ -404,9 +453,12 @@ class Pipeline:
                     outcome.selection = self._offer_selection(picked, now, current)
                 else:
                     outcome.selection = picked.get("id")
-        if not outcome.failed and isinstance(self.ranker, LocalRanker) and self.client is not None:
-            self._check_memory()
-            self._prepare_shown(now, current)
+        if isinstance(self.ranker, LocalRanker) and self.client is not None:
+            # Pending shown rows are still prepared after a source timeout: the saved shelf
+            # must not stay stuck in Preparing because feeds or new items were slow.
+            if not outcome.failed or outcome.reason not in ("offline", "stopped", "memory_shed"):
+                self._check_memory()
+                self._prepare_shown(now, current)
         return outcome
 
     def _store_call(self):
@@ -419,6 +471,31 @@ class Pipeline:
             settings_doc=current, limit=limit, store_call=self._store_call(),
             purpose="write", guard=self.guard)
 
+    def _write_many(self, article_ids: list[str], now: str, current: dict) -> list[dict]:
+        """Write independent rows concurrently; store steps still run on the service thread."""
+        if not article_ids:
+            return []
+        if len(article_ids) == 1 or not self._start_thread:
+            results = []
+            for article_id in article_ids:
+                self._check_memory()
+                results.append(self._write(article_id, now, current))
+            return results
+        self._check_memory()
+        results: list[dict | None] = [None] * len(article_ids)
+        def run(index: int, article_id: str) -> None:
+            results[index] = self._write(article_id, now, current)
+        pool = ThreadPoolExecutor(max_workers=min(WRITE_WORKERS, len(article_ids)),
+                                  thread_name_prefix="sill-write")
+        try:
+            futures = [pool.submit(run, index, article_id)
+                       for index, article_id in enumerate(article_ids)]
+            for future in futures:
+                future.result()
+        finally:
+            pool.shutdown(wait=True)
+        return results
+
     def _offer_selection(self, picked: dict, now: str, current: dict) -> str | None:
         """Write every selected row, then offer the pending selection only when all are ready."""
         if self.client is None:
@@ -427,12 +504,10 @@ class Pipeline:
         selected_ids = []
         failed = 0
         limit_reached = False
-        for row in picked.get("rows", []):
-            if row.get("access") != "full":
-                continue
+        rows = [row for row in picked.get("rows", []) if row.get("access") == "full"]
+        results = self._write_many([row["article_id"] for row in rows], now, current)
+        for row, result in zip(rows, results):
             selected_ids.append(row["article_id"])
-            self._check_memory()
-            result = self._write(row["article_id"], now, current)
             if result.get("status") == "ready":
                 chosen.append(row)
             else:
@@ -476,20 +551,86 @@ class Pipeline:
             return picked["id"]
         return self._step(publish)
 
-    def _prepare_shown(self, now: str, current: dict) -> None:
-        def waiting_ids():
+    def _prepare_shown(self, now: str, current: dict, *, include_none: bool = False) -> int:
+        """Write unprepared rows of the selection on the shelf. Returns attempts made.
+
+        `include_none` also retries rows that failed one-off in an earlier pass; a scheduled
+        update retries those once before the new selection is built.
+        """
+        states = ("waiting", "none") if include_none else ("waiting",)
+        def prepare_ids():
             shown_id = selections.shown(self.store)
-            if shown_id is None:
+            if shown_id is None or models.summaries(self.store) == "off":
                 return []
+            marks = ",".join("?" for _ in states)
             return [row["id"] for row in self.store.db.execute(
                 "select article.id from selection_item"
                 " join article on article.n = selection_item.article_n"
-                " where selection_item.selection_id = ? and article.prepared = 'waiting'"
+                " where selection_item.selection_id = ? and article.prepared in (" + marks + ")"
                 " and article.ai is null and article.access = 'full'"
-                " order by selection_item.position", (shown_id,)).fetchall()]
-        for article_id in self._call(waiting_ids):
+                " order by selection_item.position", (shown_id, *states)).fetchall()]
+        def still_wanted(article_id: str) -> bool:
+            if models.summaries(self.store) == "off":
+                return False
+            shown_id = selections.shown(self.store)
+            if shown_id is None:
+                return False
+            marks = ",".join("?" for _ in states)
+            row = self.store.db.execute(
+                "select article.prepared from selection_item"
+                " join article on article.n = selection_item.article_n"
+                " where selection_item.selection_id = ? and article.id = ?"
+                " and article.prepared in (" + marks + ") and article.ai is null"
+                " and article.access = 'full'", (shown_id, article_id, *states)).fetchone()
+            return row is not None
+        def mark_none(article_id: str) -> None:
+            def mark():
+                changed = self.store.db.execute(
+                    "update article set prepared = 'none' where id = ?"
+                    " and prepared != 'ready' and ai is null", (article_id,)).rowcount > 0
+                if changed and getattr(self.store, "_topics", None) is not None:
+                    self.store.touch("status", "shelf", "library", "article:" + article_id)
+                return changed
+            self._step(mark)
+        pending_ids = []
+        for article_id in self._call(prepare_ids):
             self._check_memory()
-            self._write(article_id, now, current)
+            if self._call(lambda aid=article_id: still_wanted(aid)):
+                pending_ids.append(article_id)
+        if not pending_ids:
+            return 0
+        results = self._write_many(pending_ids, now, current)
+        for article_id, result in zip(pending_ids, results):
+            if result.get("status") == "too_large":
+                mark_none(article_id)
+        return len(results)
+
+    def _work_prepare(self) -> None:
+        """Worker for preparing the shown selection without running a full update."""
+        try:
+            while True:
+                with self._lock:
+                    self._prep_pending = False
+                self._check_memory()
+                if not self.offline:
+                    current = self._call(lambda: settings_module.read(self.store))
+                    def allowed():
+                        return (models.summaries(self.store) != "off"
+                                and ledger.used(self.store, self.clock.local_day())
+                                < current["advanced"]["call_limit"])
+                    if self._call(allowed):
+                        self._prepare_shown(self.clock.stamp(), current, include_none=True)
+                with self._lock:
+                    if not self._prep_pending:
+                        break
+        except (_Stopped, _MemoryShed):
+            pass
+        except Exception:
+            pass
+        finally:
+            with self._lock:
+                self._preparing = False
+                self._prep_worker = None
 
 def _record_requests(store, entries: list[dict]) -> None:
     existing = store.note("requests")
@@ -497,7 +638,6 @@ def _record_requests(store, entries: list[dict]) -> None:
     log.extend(entries)
     store.keep("requests", json.dumps(log[-MAX_RECORDED_REQUESTS:], separators=(",", ":")))
     store.touch("status")
-
 def status_fields(store, updater: Pipeline | None) -> dict:
     """The r13 status fields an update owns."""
     state = updater.state() if updater is not None else _State()
