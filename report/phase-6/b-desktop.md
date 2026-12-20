@@ -173,3 +173,19 @@ Status as of 2026-12-19 17:55 UTC. Reader paths landed at `da12a6e` (shared desi
 - Integrated shell open/close/focus return after `e9ab5db` is implemented in shell `07aaf64` (reader close returns to Library on the originating row or closes to shelf; Settings Esc closes back to its page/origin); product-window nested exercise remains pending.
 - Live GNOME rows, live sample reading, narrow popover interaction and product AT-SPI tree were not run by this worker.
 - Reader commit list: `da12a6e`, `dbd20c2`, `e9ab5db`. Blue Hour token commit: `77c18f0`.
+
+## Shelf worker — Blue Hour recapture and service-route result
+
+Evidence at commit `edf9eeaf4261b3c53dd9048a6fef1bd4dd8e538d` (2026-12-19), all in the isolated headless GNOME shell (`shelf/dev/nested.sh`); no live GNOME session was loaded or changed.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `bash shelf/tests/run.sh sill service` | **55/55 PASS** | `shelf/out/sill-service.json`; fresh Blue Hour captures `shelf/out/sill-service-01-selection.png`, `-02-held.png`, `-03-stopped.png`, `-04-markup-as-text.png`, `-05-3-rows.png`, `-05-8-rows.png`, `-06-feedback.png`. Covers no-service/no-autostart, real selection and disclosure, feedback chooser and Noted confirmation, Keep/Kept, Hide, Refresh/`shelf.different`, all golden shelf states, other-client keep/unkeep, held pending selection, Show it commit, reader handoff, service stop/restart, malformed/refused documents, 3/8-row selections, commit failure hold, wrong-profile refusal. |
+| `bash shelf/tests/run.sh sill focus` | **17/17 PASS** | Fresh Blue Hour captures `shelf/out/sill-focus-01-reader-opened.png`, `-03-library.png`, `-04-settings.png`. |
+| `bash shelf/tests/run.sh sill layering` | **40/40 PASS** | Fresh Blue Hour captures `shelf/out/sill-01-window-over-shelf.png` through `-07-*.png`; wallpaper-below/windows-above, pointer and keyboard focus, workspaces, overview, maximized/fullscreen, wallpaper change. |
+| `cargo build --manifest-path app/Cargo.toml --offline -p sill-shelf` | exit 0 | Builds the product shelf binary used by the service/focus/layering routes. |
+| `python3 -m py_compile service/spike/replay.py` and `git diff --check` | exit 0 | Fixture syntax and whitespace check. |
+
+Blue Hour palette is the committed shelf/theme palette (`169032c`, shared tokens `77c18f0`); fresh Paper captures show ground `#EDF2EF` and plate `#F8FBF7`; Ink captures show plate `#162230` composited over the harness wallpaper (for example `#182637` in the shelf region). Nested-only evidence; live GNOME rows remain gated as noted above.
+
+Shelf fixture/test fixes at `edf9eeaf42`: `app/shelf/src/ui.rs` now includes `rowTags` in `shelf-shown`; `service/spike/replay.py` loads `feedback.json` vectors and clears `article.set` overrides on explicit `spike.state` changes and `shelf.different`; `shelf/tests/service.js` clicks a contract-covered More chip (`Fixture subject`/`Fixture topic`), asserts the `Fixture Source` chip is present without clicking it, and keeps the 55-check route green without weakening checks.
