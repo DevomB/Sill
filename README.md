@@ -21,3 +21,16 @@ A personal GNOME desktop reading tool: five articles on a shelf behind your wind
 7. [Packaging and delivery](plan/phase-7-delivery.md)
 
 Each phase starts and ends on the user's instruction.
+
+## Packaging and installation
+
+Phase 7 delivers Sill 0.2.0 (service contract 1) as a per-user install built from this checkout:
+
+```sh
+./packaging/install.sh --build     # build release binaries if needed, then install for the current user
+./packaging/uninstall.sh           # remove installed files; preserve ~/.local/share/sill user data
+./packaging/uninstall.sh --purge-data
+./packaging/tests/test-clean-install.sh
+```
+
+Installation does not launch Sill, enable the extension, alter the live GNOME session, or enable login startup unless `--start-at-login` is passed. See [packaging/README.md](packaging/README.md) for requirements, options, installed layout, recoverability, known limitations and 0.2.0 release notes, and [report/phase-7/integration.md](report/phase-7/integration.md) for phase-7 verification evidence.
