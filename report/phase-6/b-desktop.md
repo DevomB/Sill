@@ -112,3 +112,56 @@ Rows not directly evidenced here (for example privacy/read/marks/service-only ro
 - Current suite outputs: `shelf/out/sill-{layering,service,focus,memory,lifecycle}.json` and `shelf/out/sill-focus-*.png` (nested harness artifacts, not committed).
 - Focus verification after fix: `bash shelf/tests/run.sh sill focus` → 17/17 PASS twice; `cargo test -p sill-shell --quiet` → 12 passed.
 - Baseline integration reference: `report/phase-6/integration.md`; Agent A service evidence: `report/phase-6/a-service.md`.
+
+## Reader worker (190983) — Blue Hour and lifecycle evidence
+
+Status as of 2026-12-19 17:55 UTC. Reader paths landed at `da12a6e` (shared design tokens in reader typography/palette and compact header), `dbd20c2` (lifecycle cleanup/focus hook), `e9ab5db` (reusable embedded page after close and serialized Keep toggles). Blue Hour tokens landed in `77c18f0`; reader embeds `design/sill-design/tokens/tokens.css` through `app/reader/src/tokens.rs`, so no reader-specific colour constants remain.
+
+### Checks after last reader edit
+
+| Check | Result |
+| --- | --- |
+| `cargo test -p sill-reader -p sill-shell -q` after `da12a6e` | reader 26 unit + 4 CLI pass; shell 12 pass |
+| `cargo test -p sill-reader -p sill-shell -q` after `dbd20c2` and `e9ab5db` | reader 26 unit + 4 CLI pass; shell 12 pass |
+| `cargo fmt --check` and `git diff --check` after `da12a6e`/`e9ab5db` | clean |
+| `cargo build -p sill-reader` in isolated harness after Blue Hour `77c18f0` | exit 0 |
+| Isolated reader harness capture (`/tmp/reader-phase6`, private bus/broadway :14, service dev-r6, fixture `a_fixture0000`) | Ink, Paper, narrow Paper and notes-off Ink captures below |
+
+### Blue Hour reader captures (isolated harness, not live GNOME)
+
+- `/tmp/reader-phase6/bluehour-ink.png` (1100×770): dominant pixels ground `#0D131D` (629,016), note-soft `#103A3A` (58,043), plate `#162230` (38,765), text `#EEF3F8`; confirms Blue Hour Ink through the reader's shared-token stylesheet.
+- `/tmp/reader-phase6/bluehour-paper.png` (1100×770): ground `#EDF2EF` (483,500), note-soft `#D2EFEE` (58,034), plate `#F8FBF7` (42,457), text `#15211F`; confirms Blue Hour Paper.
+- `/tmp/reader-phase6/bluehour-paper-narrow.png` (380×720): right edge is ground `#EDF2EF` at x=375 with no clipping strip; compact header layout renders at narrow width.
+- `/tmp/reader-phase6/bluehour-ink-notes-off.png`: Notes off leaves only ground/plate/text plus the checked Keep wash (`#103A3A`, 878 px in the header toggle bounding box x360–391,y31–64); no AI note or context regions are rendered, so reader shows source text only.
+- Harness commands: `source /tmp/reader-phase6/env && python3 /tmp/reader-phase6/call.py appearance {ink|paper}`, `call.py notes {on|off}`, `/tmp/reader-phase6/restart_reader.sh a_fixture0000`, `node /tmp/reader-phase6/shot.mjs http://127.0.0.1:18155/ <png> <w> <h>`.
+
+### Reader-owned defects fixed
+
+1. **Reader lifecycle cleanup and focus return (`dbd20c2`).** Reader now has idempotent `dispose()`/`shutdown()`, removes its stylesheet and display dark-mode handler, clears timers/popovers/menus and invalidates in-flight generations; `ReaderPage::focus()` restores focus into the page; shell forwards `focus()` through `ReaderHost`.
+2. **Embedded reader reuse regression caught and fixed (`e9ab5db`).** `dbd20c2` made Esc close permanently set `closed`, which would disable a shell-owned page when reopened, and the header close button bypassed `close_now`. `e9ab5db` keeps permanent disposal in `shutdown()`, uses a once-per-close `closing` guard reset by `open()`, routes Esc and the close button through `close_now()`, cancels in-flight loads on Back, and serializes rapid Keep toggles so stale responses cannot roll back newer state.
+3. **Reader token gap (fixed by `da12a6e`; Blue Hour verified by `77c18f0` captures above).** Reader typography/palette/term backgrounds now come from the shared design tokens; no reader-side hex palette remains.
+
+### Reader row status (honest)
+
+| Row | Status | Evidence / remaining gap |
+| --- | --- | --- |
+| A02 | Reader portion nested PASS; row full/live-gated | Blue Hour Ink/Paper reader captures above use shared tokens; full A02 still includes shelf/fonts/licenses and live GNOME scale evidence owned by Agent B. |
+| A05 | Gap (not claimed) | Narrow 380×720 reader capture proves layout only; no blocking-I/O responsiveness timing measurement was run. |
+| A06 | Partial / nested-only | Reader source/AI labels and source-only Notes-off capture verified; no live interactive provenance run. |
+| A07 / A08 / A09 | Not claimed by reader | Shell/library/settings ownership; reader has no new phase-6 interaction evidence. |
+| A13 | Partial / code+tests only | Reader designed states render in code and unit tests; no fresh all-state/footer-order visual run in this slice. |
+| A15 | Partial / code+tests only | Provenance and full/partial/unavailable reader UI exists and is covered by reader logic tests; no new partial/unavailable visual capture in this slice. |
+| A16 | Partial / nested-only | Source-only Notes-off capture and reader source/AI separation tests pass; no live sample reading run. |
+| A17 | Partial / nested-only | Notes-off capture has no AI context/note regions; term-note and context tests pass; narrow term-popover click was not exercised interactively. Live sample reading was not run (budget spent). |
+| A18 | Partial / code+tests only | Deeper-link rendering logic/tests exist; no fresh visual capture of deeper links in this slice. |
+| A19 | Not claimed by reader | Settings tabs/controls owned by shell. |
+| A25 | Partial / nested-only | Reader key-map tests, focus-visible token ring and accessible labels exist; no product keyboard-only/AT-SPI tree run. |
+| A26 | Reader portion nested PASS; live/reduced-motion partial | Ink and Paper reader captures after settings switch; system-appearance code path is unit-tested; reduced motion under live GTK settings not run in reader. |
+| A32 | Partial / nested-only | Keep toggle serialized (`e9ab5db`) and checked state renders; no live shell/library/search UI run. |
+| A35 | Reader portion nested PASS | Notes-off capture shows only source text in source type styles with no AI note/context regions; service no-AI tests pass in Agent A report; live reading not run. |
+
+### Open / gated
+
+- Integrated shell open/close/focus return after `e9ab5db` is still pending shell's close-semantics commit and a product-window run; this worker did not alter shell-owned close behavior (`app/shell/src/app.rs` `make_reader` still quit the app at inspection time).
+- Live GNOME rows, live sample reading, narrow popover interaction and product AT-SPI tree were not run by this worker.
+- Reader commit list: `da12a6e`, `dbd20c2`, `e9ab5db`. Blue Hour token commit: `77c18f0`.
