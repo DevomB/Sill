@@ -68,6 +68,7 @@ fn stylesheet(ink: bool) -> String {
     format!(
         r#"
 .sill-shelf {{ background-color: #00000000; color: {text}; font-family: "IBM Plex Sans", "Adwaita Sans", sans-serif; }}
+.sill-shelf scrollbar {{ opacity: 0; min-width: 0; min-height: 0; }}
 .sill-plate {{ background-color: {plate_alpha}; border: 1px solid {line}; border-radius: 14px; padding: 8px; color: {text}; }}
 .sill-header {{ margin-bottom: 8px; }}
 .sill-wordmark {{ font-weight: 600; font-size: 15px; color: {text}; }}
@@ -526,6 +527,8 @@ pub fn build(app: &gtk::Application, profile: String) -> Rc<RefCell<Ui>> {
         .build();
     let scroller = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
+        // Keep automatic vertical scrolling for long selections and hide the
+        // scrollbar track and thumb in CSS.
         .vscrollbar_policy(gtk::PolicyType::Automatic)
         .propagate_natural_height(true)
         .max_content_height(720)
