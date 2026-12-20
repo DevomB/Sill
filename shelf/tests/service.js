@@ -5,6 +5,7 @@
 // stand-in owned by this test.
 const out = `${OUT}/${ROUTE}`;
 const observations = {};
+const pickAt = pick;
 const NAME = 'invalid.sill.Sill.Service.DevB';
 const PATH = '/invalid/sill/Sill/Service';
 const IFACE = 'invalid.sill.Sill.Service1';
@@ -74,10 +75,14 @@ function button(label) {
         const [w, h] = found.get_transformed_size();
         return [Math.round(x + w / 2), Math.round(y + h / 2)];
     }
-    const key = {'Read': 'read', 'Show it': 'showIt'}[label];
-    const layout = clientLog().filter(e => e.win === 'Shelf' && e.ev === 'layout' && e[key]).pop();
+    const key = {'Read': 'read', 'Show it': 'showIt', 'Keep': 'keep', 'Kept': 'keep',
+        'Refresh': 'refresh', 'Hide': 'hide', 'More': 'more', 'Less': 'less', 'Undo': 'undo'}[label];
+    const layout = clientLog().filter(e => e.win === 'Shelf' && e.ev === 'layout').pop();
+    const target = layout?.[key] ?? layout?.buttons?.[label];
+    if (!target)
+        throw new Error(`no visible ${label} button in layout ${JSON.stringify(layout?.buttons ?? {})}`);
     const frame = findWindow('Sill shelf').get_frame_rect();
-    return [frame.x + layout[key][0], frame.y + layout[key][1]];
+    return [frame.x + target[0], frame.y + target[1]];
 }
 
 // --- 1. No service --------------------------------------------------------
@@ -108,6 +113,90 @@ if (ROUTE === 'inshell') {
         [row._sillMeta.text, row._sillHeadline.text]);
 }
 await screenshot(`${out}-service-01-selection.png`);
+
+if (ROUTE === 'sill') {
+    const meta = (await call('shelf.get')).result.selection.rows[0];
+    observations.firstRow = meta;
+    check('the first shelf row reports its reason and written tags',
+        shown.first === 'Fixture rewritten headline 0' &&
+        shown.rowTags?.[0]?.includes('Kept') === meta.state.kept, shown);
+}
+
+if (ROUTE === 'sill') {
+    // A real selection: disclosure, actions, feedback, keep, hide and refresh.
+    const disc = await waitFor(() => {
+        const e = clientLog().filter(x => x.win === 'Shelf' && x.ev === 'layout').pop();
+        return e?.rows?.[0]?.disc ? e : null;
+    }, 'the first row disclosure');
+    const frame = findWindow('Sill shelf').get_frame_rect();
+    await click(frame.x + disc.rows[0].disc[0], frame.y + disc.rows[0].disc[1]);
+    await reported(() => clientLog().filter(e => e.win === 'Shelf' && e.ev === 'layout').pop()?.open === 0,
+        'the row disclosure to open');
+    const opened = clientLog().filter(e => e.win === 'Shelf' && e.ev === 'layout').pop();
+    check('clicking a row disclosure opens its quick summary', opened.open === 0 &&
+        clientLog().filter(e => e.win === 'Shelf' && e.ev === 'drawn').pop()?.openKind === 'quick_summary',
+        {open: opened.open, drawn: clientLog().filter(e => e.win === 'Shelf' && e.ev === 'drawn').pop()});
+    const more = await waitFor(() => button('More'), 'the More control');
+    const frameFor = () => findWindow('Sill shelf').get_frame_rect();
+    const moreFrame = frameFor();
+    observations.more = {button: more, frame: [moreFrame.x, moreFrame.y], hit: pickAt(...more)};
+    await click(...more);
+    const chips = await waitFor(() => {
+        const e = clientLog().filter(x => x.win === 'Shelf' && x.ev === 'layout' && x.open === 0 && x.buttons && Object.keys(x.buttons).length > 12).pop();
+        return e?.buttons && Object.keys(e.buttons).some(k => /subject|topic|source|difficulty/i.test(k)) ? e : null;
+    }, 'the feedback chooser');
+    check('More opens the feedback chooser without sending a note yet', events('feedback-asked').length === 0,
+        chips?.buttons);
+    check('the feedback chooser has a chip control', Boolean(chips?.buttons && Object.keys(chips.buttons).some(k => /subject|topic|source|difficulty/i.test(k))),
+        chips?.buttons);
+    await screenshot(`${out}-service-06-feedback.png`);
+    const firstRow = (await call('shelf.get')).result.selection.rows[0];
+    const before = call('feedback.add', {article_id: firstRow.article_id, direction: 'more', scope: 'topic'});
+    const pick = Object.entries(chips?.buttons ?? {}).find(([k]) => /^(Fixture (subject|topic|Source)|This difficulty)$/i.test(k));
+    check('the feedback chooser exposes a clickable chip', Boolean(pick), chips?.buttons);
+    if (pick) {
+        const currentFrame = frameFor();
+        const target = [currentFrame.x + pick[1][0], currentFrame.y + pick[1][1]];
+        observations.feedbackChip = {label: pick[0], target, frame: [currentFrame.x, currentFrame.y],
+            hit: pickAt(...target), buttons: chips.buttons};
+        await click(...target);
+    }
+    await reported(() => events('feedback-asked').length > 0, 'the feedback request').catch(e => {
+        throw new Error(`${e.message}; more=${JSON.stringify(observations.more)}; chip=${JSON.stringify(observations.feedbackChip)}`);
+    });
+    await reported(() => events('feedback-result').length > 0, 'the feedback confirmation');
+    check('the feedback chooser sends More and shows Noted', events('feedback-asked').at(-1)?.chip?.length > 0 &&
+        events('feedback-result').at(-1)?.confirmation?.includes('more'), events('feedback-result').at(-1));
+    await before;
+    const keep = await waitFor(() => button('Keep'), 'the Keep control');
+    await click(...keep);
+    await reported(() => events('keep-asked').length > 0, 'the Keep request');
+    await reported(() => events('keep-result').length > 0, 'the Keep result');
+    check('Keep asks the service to keep the open row', events('keep-result').at(-1)?.kept === true,
+        events('keep-result').at(-1));
+    const kept = await waitFor(() => button('Kept'), 'the Kept state');
+    check('Keep toggles the button to Kept', Boolean(kept));
+    const hide = await waitFor(() => button('Hide'), 'the Hide control');
+    await click(...hide);
+    await reported(() => events('hide-asked').length > 0, 'the Hide request');
+    await reported(() => events('hide-result').length > 0, 'the Hide result');
+    check('Hide asks the service to hide the open row', events('hide-result').at(-1)?.hidden === true,
+        events('hide-result').at(-1));
+    const refresh = await waitFor(() => button('Refresh'), 'the Refresh control');
+    await click(...refresh);
+    await reported(() => events('different-asked').length > 0, 'the Refresh request');
+    check('Refresh calls shelf.different', events('different-asked').length > 0);
+    await key(Clutter.KEY_Escape);
+    await reported(() => {
+        const e = clientLog().filter(x => x.win === 'Shelf' && x.ev === 'layout').pop();
+        return e && e.open === null;
+    }, 'the row disclosure to close');
+    global.stage.set_key_focus(null);
+    global.display.focus_default_window(global.get_current_time());
+    await sleep(200);
+    await away();
+    await sleep(300);
+}
 
 // --- 3. Every shelf state the vectors carry --------------------------------
 const states = [
@@ -353,6 +442,9 @@ const waiting = mutate(d => {
 });
 reply = method => (method === 'shelf.commit'
     ? JSON.stringify({v: 1, id: 0, ok: false, error: {code: 'busy', message: 'x'}}) : envelope(waiting));
+global.stage.set_key_focus(null);
+global.display.focus_default_window(global.get_current_time());
+await sleep(200);
 await away();
 const commitFailed = await next('shelf-commit-failed', announce, 'the commit to fail');
 await reported(showItOffered, 'Show it to be offered after the failed commit').catch(() => null);

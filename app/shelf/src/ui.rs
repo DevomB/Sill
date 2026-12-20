@@ -31,30 +31,30 @@ struct Palette {
 }
 
 const INK: Palette = Palette {
-    ground: "#121418",
-    plate: "#1a1d23",
-    raised: "#23272f",
-    line: "#2f343d",
-    line_strong: "#7a8494",
-    text: "#ede8dd",
-    muted: "#a8a498",
-    note: "#7fd6c2",
-    note_soft: "#16302c",
-    signal: "#ff9466",
+    ground: "#0d131d",
+    plate: "#162230",
+    raised: "#203143",
+    line: "#2f4358",
+    line_strong: "#829ab3",
+    text: "#eef3f8",
+    muted: "#adb8c6",
+    note: "#86dfdb",
+    note_soft: "#103a3a",
+    signal: "#ff9d6a",
     on_signal: "#1a0d06",
 };
 
 const PAPER: Palette = Palette {
-    ground: "#f4efe6",
-    plate: "#fbf8f1",
+    ground: "#edf2ef",
+    plate: "#f8fbf7",
     raised: "#ffffff",
-    line: "#dcd4c4",
-    line_strong: "#857c6a",
-    text: "#1d1b18",
-    muted: "#5a554b",
-    note: "#0b6253",
-    note_soft: "#dcefe9",
-    signal: "#b8431a",
+    line: "#d3dcd6",
+    line_strong: "#77847d",
+    text: "#15211f",
+    muted: "#4b5c57",
+    note: "#075b56",
+    note_soft: "#d2efee",
+    signal: "#b34018",
     on_signal: "#ffffff",
 };
 
@@ -82,7 +82,16 @@ fn stylesheet(ink: bool) -> String {
     color: {muted};
 }}
 .sill-shelf:backdrop .sill-button {{ background-color: transparent; border-color: {line_strong}; }}
+.sill-shelf:backdrop .sill-button:hover {{ background-color: {raised}; }}
 .sill-shelf:backdrop .sill-button:disabled {{ color: {muted}; border-color: {line}; }}
+.sill-shelf:backdrop .sill-button.sill-primary {{ background-color: {signal}; border-color: {signal}; color: {on_signal}; }}
+.sill-shelf:backdrop .sill-button.sill-primary:hover {{ background-color: {signal}; }}
+.sill-shelf:backdrop .sill-button.sill-keep-on {{ background-color: transparent; border-color: {line_strong}; color: {text}; }}
+.sill-shelf:backdrop .sill-button.sill-keep-on:hover {{ background-color: {raised}; }}
+.sill-shelf:backdrop .sill-chip {{ color: {text}; border-color: {line_strong}; }}
+.sill-shelf:backdrop .sill-chip:hover {{ background-color: {raised}; }}
+.sill-shelf:backdrop .sill-ai {{ color: {note}; }}
+.sill-shelf:backdrop .sill-summary-text {{ color: {text}; }}
 .sill-pulse {{ min-width: 6px; min-height: 6px; border-radius: 3px; background-color: {note}; }}
 .sill-button {{
     background-image: none; background-color: transparent; color: {text};
@@ -93,8 +102,9 @@ fn stylesheet(ink: bool) -> String {
 .sill-button:disabled {{ color: {muted}; background-color: transparent; border-color: {line}; opacity: 0.45; }}
 .sill-button.sill-primary {{ background-color: {signal}; border-color: {signal}; color: {on_signal}; }}
 .sill-button.sill-primary:hover {{ background-color: {signal}; }}
-.sill-button.sill-keep-on {{ background-color: {signal}; border-color: {signal}; color: {on_signal}; }}
-.sill-button.sill-keep-on:hover {{ background-color: {signal}; }}
+.sill-button.sill-keep-on {{ background-color: transparent; border-color: {line_strong}; color: {text}; }}
+.sill-button.sill-keep-on:hover {{ background-color: {raised}; }}
+.sill-button .sill-keep-image {{ color: {text}; -gtk-icon-style: symbolic; }}
 .sill-header-button {{ font-size: 11px; padding: 3px 7px; min-height: 20px; }}
 .sill-link {{
     background: none; background-image: none; border: none; box-shadow: none; padding: 2px 0;
@@ -798,8 +808,11 @@ fn wire_window(ui: &Rc<RefCell<Ui>>) {
     motion.connect_enter(move |_, _, _| {
         let Ok(mut ui) = rc.try_borrow_mut() else { return };
         ui.pointer_inside = true;
+        let shown = ui.shown;
         drop(ui);
-        mark_seen(&rc, "pointer");
+        if shown {
+            mark_seen(&rc, "pointer");
+        }
     });
     let rc_leave = Rc::clone(ui);
     motion.connect_leave(move |_| {
@@ -810,6 +823,12 @@ fn wire_window(ui: &Rc<RefCell<Ui>>) {
         check_pending(&rc_leave);
     });
     ui.borrow().window.add_controller(motion);
+
+    let rc = Rc::clone(ui);
+    let click = gtk::GestureClick::new();
+    click.set_propagation_phase(gtk::PropagationPhase::Capture);
+    click.connect_pressed(move |_, _, _, _| mark_seen(&rc, "click"));
+    ui.borrow().window.add_controller(click);
 
     let rc = Rc::clone(ui);
     let keys = gtk::EventControllerKey::new();
@@ -1280,10 +1299,10 @@ fn on_toggle(ui: &Rc<RefCell<Ui>>, index: usize) {
     check_pending(ui);
 }
 
-fn row_is_ai(row: &doc::Row, summaries: doc::Summaries) -> bool {
-    summaries == doc::Summaries::On
-        && row.prepared == doc::Prepared::Ready
+fn row_is_ai(row: &doc::Row) -> bool {
+    row.prepared == doc::Prepared::Ready
         && row.headline_rewritten.is_some()
+        && row.summary.is_some()
 }
 
 fn set_row_headline(row: &RowWidgets, text: &str, ai: bool, animate: bool, reduced_motion: bool) {
@@ -1312,7 +1331,7 @@ fn set_row_headline(row: &RowWidgets, text: &str, ai: bool, animate: bool, reduc
     row.headline_ai.set(ai);
 }
 
-fn sync_row(state: &mut Ui, index: usize, row: &doc::Row, summaries: doc::Summaries, open: Option<usize>) {
+fn sync_row(state: &mut Ui, index: usize, row: &doc::Row, open: Option<usize>) {
     if row.state.hidden {
         state.presented[index] = None;
         state.pending_rows[index] = None;
@@ -1320,8 +1339,8 @@ fn sync_row(state: &mut Ui, index: usize, row: &doc::Row, summaries: doc::Summar
     }
     let desired = RowView {
         article_id: row.article_id.clone(),
-        headline: displayed_headline(row, summaries),
-        ai: row_is_ai(row, summaries),
+        headline: displayed_headline(row),
+        ai: row_is_ai(row),
     };
     let previous = state.presented[index].clone();
     match previous {
@@ -1393,7 +1412,7 @@ fn sync_row_changes(ui: &Rc<RefCell<Ui>>) {
     if let Some(selection) = shelf.selection.as_ref() {
         for index in 0..selection.rows.len().min(MAX_ROWS) {
             let row = selection.rows[index].clone();
-            sync_row(&mut state, index, &row, shelf.status.summaries, open);
+            sync_row(&mut state, index, &row, open);
         }
     }
 }
@@ -2158,6 +2177,13 @@ pub fn handle_command(ui: &Rc<RefCell<Ui>>, command: ipc::Command) {
                 log::event("presented", json!({}));
             }
             focus_initial_row(ui);
+            if ui
+                .try_borrow()
+                .map(|state| state.pointer_inside)
+                .unwrap_or(false)
+            {
+                mark_seen(ui, "pointer");
+            }
             schedule_layout(ui);
         }
         ipc::Command::Looked => {
@@ -2241,8 +2267,20 @@ fn on_service_event(ui: &Rc<RefCell<Ui>>, event: Event) {
 }
 
 fn hhmm_time(time: Option<&doc::Time>) -> Option<String> {
-    time.and_then(|time| time.as_str().get(11..16))
-        .map(str::to_owned)
+    let parsed = glib::DateTime::from_iso8601(time?.as_str(), None).ok()?;
+    let local = parsed.to_local().ok()?;
+    let hour = local.hour();
+    let minute = local.minute();
+    let (hour, suffix) = if hour == 0 {
+        (12, "am")
+    } else if hour < 12 {
+        (hour, "am")
+    } else if hour == 12 {
+        (12, "pm")
+    } else {
+        (hour - 12, "pm")
+    };
+    Some(format!("{hour}:{minute:02} {suffix}"))
 }
 
 fn updated_header(status: &doc::Status) -> String {
@@ -2332,7 +2370,8 @@ fn header_line(status: &doc::Status) -> (String, bool) {
         State::FirstLaunchOffline => ("Not updated yet".to_owned(), false),
         State::Preparing => {
             if let Some(preparing) = status.preparing.as_ref() {
-                (format!("Preparing {} of {}", preparing.ready, preparing.total), true)
+                let waiting = preparing.total.saturating_sub(preparing.ready);
+                (format!("Preparing {waiting} of {}", preparing.total), true)
             } else if status.updating {
                 ("Updating".to_owned(), true)
             } else {
@@ -2401,9 +2440,9 @@ fn footer_line(state: &State, shelf: &Shelf) -> (String, StateAction) {
                 (preparing_line(status), StateAction::None)
             } else {
                 (
-                    hhmm_time(status.checked_at.as_ref())
+                    hhmm_time(status.updated_at.as_ref())
                         .map(|time| format!("Nothing new since {time}. Still showing the earlier selection."))
-                        .unwrap_or_else(|| "Nothing new since the last check. Still showing the earlier selection.".to_owned()),
+                        .unwrap_or_else(|| "Nothing new since the last selection. Still showing the earlier selection.".to_owned()),
                     StateAction::None,
                 )
             }
@@ -2556,6 +2595,7 @@ fn render(ui: &Rc<RefCell<Ui>>) {
     }
     let feedback_menu = state.feedback_menu;
     let feedback_done = state.feedback_done.clone();
+    let summaries_on = shelf.status.summaries == doc::Summaries::On;
     let show_why = state
         .settings
         .as_ref()
@@ -2590,7 +2630,7 @@ fn render(ui: &Rc<RefCell<Ui>>) {
         row_widgets.dot.set_visible(row.state.new);
         row_widgets.meta_label.set_text(&meta_text(row));
         clear_box(&row_widgets.tags_box);
-        for tag in tags_for(row, shelf.status.summaries == doc::Summaries::On) {
+        for tag in tags_for(row, summaries_on) {
             let label = gtk::Label::builder()
                 .label(tag)
                 .wrap(false)
@@ -2598,8 +2638,8 @@ fn render(ui: &Rc<RefCell<Ui>>) {
                 .build();
             row_widgets.tags_box.append(&label);
         }
-        sync_row(&mut state, index, row, shelf.status.summaries, open);
-        let ai = row_is_ai(row, shelf.status.summaries);
+        sync_row(&mut state, index, row, open);
+        let ai = row_is_ai(row);
         let disclosure = if ai { "Quick summary" } else { "Opening lines" };
         row_widgets.disc.set_tooltip_text(Some(disclosure));
         row_widgets.disc.update_property(&[gtk::accessible::Property::Label(disclosure)]);
@@ -2613,8 +2653,8 @@ fn render(ui: &Rc<RefCell<Ui>>) {
                 &row_widgets.summary,
                 index,
                 row,
-                &shelf,
                 show_why,
+                summaries_on,
                 feedback_menu.filter(|(i, _)| *i == index).map(|(_, more)| more),
                 feedback_done
                     .as_ref()
@@ -2676,12 +2716,12 @@ fn render(ui: &Rc<RefCell<Ui>>) {
             .filter(|row| !row.state.hidden && row.state.new)
             .count()
     };
-    let ai_summaries = if first_launch || shelf.status.summaries != doc::Summaries::On {
+    let ai_summaries = if first_launch {
         0
     } else {
         rows.iter()
             .take(visible_count)
-            .filter(|row| !row.state.hidden && row_is_ai(row, shelf.status.summaries))
+            .filter(|row| !row.state.hidden && row_is_ai(row))
             .count()
     };
     let held_rows = state
@@ -2725,6 +2765,20 @@ fn render(ui: &Rc<RefCell<Ui>>) {
             "newMarkers": new_markers,
             "aiSummaries": ai_summaries,
             "open": open,
+            "openKind": open.and_then(|index| rows.get(index)).map(|row| {
+                if row_is_ai(row) {
+                    "quick_summary"
+                } else if row.opening_lines.is_some() {
+                    "opening_lines"
+                } else {
+                    "no_text"
+                }
+            }),
+            "rowTags": rows
+                .iter()
+                .take(visible_count)
+                .map(|row| tags_for(row, summaries_on))
+                .collect::<Vec<_>>(),
             "firstLaunch": first_launch,
             "showIt": state.show_it_button.is_visible(),
             "differentEnabled": shelf.different.enabled,
@@ -2762,15 +2816,36 @@ fn widget_center(
     ])
 }
 
+fn button_label_text(widget: &gtk::Widget) -> Option<String> {
+    if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+        let text = label.text();
+        if !text.is_empty() {
+            return Some(text.to_string());
+        }
+    }
+    let mut child = widget.first_child();
+    while let Some(next) = child {
+        if let Some(text) = button_label_text(&next) {
+            return Some(text);
+        }
+        child = next.next_sibling();
+    }
+    None
+}
+
 fn collect_buttons(
     widget: &gtk::Widget,
     window: &gtk::ApplicationWindow,
     buttons: &mut serde_json::Map<String, serde_json::Value>,
 ) {
     if let Some(button) = widget.downcast_ref::<gtk::Button>() {
-        if let Some(label) = button.label() {
+        let label = button
+            .label()
+            .map(|text| text.to_string())
+            .or_else(|| button_label_text(button.upcast_ref()));
+        if let Some(label) = label {
             if let Some(center) = widget_center(widget, window) {
-                buttons.insert(label.to_string(), json!(center));
+                buttons.insert(label, json!(center));
             }
         }
     }
@@ -2853,22 +2928,27 @@ fn schedule_layout(ui: &Rc<RefCell<Ui>>) {
     });
 }
 
+fn relative_age(time: Option<&doc::Time>) -> Option<String> {
+    let published = glib::DateTime::from_iso8601(time?.as_str(), None).ok()?;
+    let now = glib::DateTime::now_local().ok()?;
+    let seconds = now.to_unix().saturating_sub(published.to_unix()).max(0);
+    let hours = ((seconds + 3_599) / 3_600).max(1);
+    if hours < 24 {
+        Some(format!("{hours}h"))
+    } else {
+        Some(format!("{}d", hours / 24))
+    }
+}
+
 fn meta_text(row: &doc::Row) -> String {
     let topic = row.topic.to_uppercase();
     let source = &row.source.name;
     if row.kind == doc::Kind::Primer {
         format!("{topic} · {source}")
+    } else if let Some(age) = relative_age(row.published_at.as_ref()) {
+        format!("{topic} · {source} · {age}")
     } else {
-        let age = row
-            .published_at
-            .as_ref()
-            .and_then(|t| t.as_str().get(5..10))
-            .unwrap_or("");
-        if age.is_empty() {
-            format!("{topic} · {source}")
-        } else {
-            format!("{topic} · {source} · {age}")
-        }
+        format!("{topic} · {source}")
     }
 }
 
@@ -2887,7 +2967,7 @@ fn interests_sentence(interests: &[String]) -> String {
 
 fn tags_for(row: &doc::Row, summaries_on: bool) -> Vec<&'static str> {
     let mut tags = Vec::new();
-    if summaries_on && row.prepared == doc::Prepared::Waiting {
+    if row.prepared == doc::Prepared::Waiting && summaries_on {
         tags.push("Preparing");
     }
     if row.kind == doc::Kind::Primer {
@@ -2907,14 +2987,12 @@ fn build_summary(
     container: &gtk::Box,
     index: usize,
     row: &doc::Row,
-    shelf: &Shelf,
     show_why: bool,
+    summaries_on: bool,
     feedback_menu: Option<bool>,
     feedback_done: Option<(doc::Id, String)>,
 ) {
-    let summaries_on = shelf.status.summaries == doc::Summaries::On;
-    let ready = row.prepared == doc::Prepared::Ready;
-    let ai = summaries_on && ready && row.summary.is_some();
+    let ai = row_is_ai(row);
 
     if ai {
         if let Some(summary) = row.summary.as_deref() {
@@ -2963,7 +3041,7 @@ fn build_summary(
             .build();
         container.append(&label);
     }
-    if summaries_on && row.prepared == doc::Prepared::Waiting {
+    if row.prepared == doc::Prepared::Waiting && summaries_on {
         let waiting = gtk::Label::builder()
             .label("The summary is still being prepared.")
             .xalign(0.0)
@@ -3045,15 +3123,29 @@ fn build_summary(
         render(&rc);
     });
     actions.append(&less);
- let keep = gtk::Button::builder()
- .label(if row.state.kept { "Kept" } else { "Keep" })
- .tooltip_text("Keep (B)")
- .css_classes(if row.state.kept {
- vec!["sill-button", "sill-keep-on"]
- } else {
- vec!["sill-button"]
- })
- .build();
+    let keep = gtk::Button::builder()
+        .tooltip_text("Keep (B)")
+        .css_classes(if row.state.kept {
+            vec!["sill-button", "sill-keep-on"]
+        } else {
+            vec!["sill-button"]
+        })
+        .build();
+    let keep_child = gtk::Box::builder()
+        .orientation(gtk::Orientation::Horizontal)
+        .spacing(6)
+        .build();
+    let keep_icon = gtk::Image::from_icon_name("user-bookmarks-symbolic");
+    keep_icon.add_css_class("sill-keep-image");
+    let keep_label = gtk::Label::new(Some(if row.state.kept { "Kept" } else { "Keep" }));
+    keep_child.append(&keep_icon);
+    keep_child.append(&keep_label);
+    keep.set_child(Some(&keep_child));
+    keep.update_property(&[gtk::accessible::Property::Label(if row.state.kept {
+        "Kept"
+    } else {
+        "Keep"
+    })]);
     let rc = Rc::clone(ui);
     keep.connect_clicked(move |_| keep_row(&rc, index));
     actions.append(&keep);
@@ -3197,8 +3289,8 @@ fn result_bytes(shelf: &Shelf) -> u64 {
     rows as u64 + 1
 }
 
-fn displayed_headline(row: &doc::Row, summaries: doc::Summaries) -> String {
-    if row_is_ai(row, summaries) {
+fn displayed_headline(row: &doc::Row) -> String {
+    if row_is_ai(row) {
         row.headline_rewritten
             .clone()
             .unwrap_or_else(|| row.headline_original.clone())
@@ -3218,11 +3310,10 @@ fn first_row_text(shelf: &Shelf) -> Option<String> {
                 .find(|row| !row.state.hidden)
                 .or_else(|| selection.rows.first())
         })
-        .map(|row| displayed_headline(row, shelf.status.summaries))
+        .map(displayed_headline)
 }
 
 fn written_count(shelf: &Shelf) -> usize {
-    let summaries = shelf.status.summaries;
     shelf
         .selection
         .as_ref()
@@ -3230,11 +3321,7 @@ fn written_count(shelf: &Shelf) -> usize {
             selection
                 .rows
                 .iter()
-                .filter(|row| {
-                    summaries == doc::Summaries::On
-                        && row.prepared == doc::Prepared::Ready
-                        && row.headline_rewritten.is_some()
-                })
+                .filter(|row| row_is_ai(row))
                 .count()
         })
         .unwrap_or(0)

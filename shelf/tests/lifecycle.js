@@ -42,7 +42,7 @@ const actorsOutsideOverview = () => {
 const tracker = Shell.WindowTracker.get_default();
 const shelfIsRunningApp = () => {
     const w = findWindow('Sill shelf');
-    return Boolean(w) && tracker.get_window_app(w)?.state === Shell.AppState.RUNNING;
+    return Boolean(w && tracker.get_window_app(w)?.state === Shell.AppState.RUNNING);
 };
 const snapshot = async () => ({
     stageActors: actorsOutsideOverview(),
@@ -79,7 +79,8 @@ if (ROUTE === 'inshell') {
         !shelfProcessAlive(shelfPid), shelfPid);
     check('disabling lowers the stage actor count',
         disabledAtStart.stageActors < enabledAtStart.stageActors, [enabledAtStart.stageActors, disabledAtStart.stageActors]);
-    observe('with the extension disabled the product shelf is not a running application', shelfIsRunningApp());
+    check('with the extension disabled the product shelf is not a running application',
+        shelfIsRunningApp() === false);
 } else {
     const w = findWindow('Sill shelf');
     check('disabling hands the shelf window back as an ordinary window',
