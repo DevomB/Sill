@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import unittest
 
 from support import NOW, StoreCase, article, problems
+from test_inference import _Server
 
 from sill import articles, inference, ledger, models, prompts, settings, writer
 
@@ -279,6 +281,148 @@ class WriterInputTests(WriterCase):
         self.assertEqual(ai["headline_rewritten"], "Line Break")
         self.assertEqual(ai["summary"], "A summary")
         self.assertEqual(problems(articles.document(self.store, self.row()), "article.json"), [])
+
+    def test_prompt_requires_exact_names_numbers_attribution_and_uncertainty(self):
+        hedged = ("According to Reuters, Acme Corp may raise USD 2.5 billion on 3 December. "
+                  "An official said the plan could still change.")
+        self.setUp()
+        self.put(article(5, prepared="waiting", ai=None,
+                         body=[{"type": "paragraph", "text": hedged}]))
+        client = FakeClient(lambda model, n: output(
+            headline_rewritten="Acme Corp may raise $2.5 billion, Reuters reports",
+            summary=hedged, notes=[], terms=[]))
+        result = self.write(client, article_id="a_test0005")
+        self.assertEqual(result["status"], "ready")
+        _model, system, user, _schema = client.calls[0]
+        for phrase in ("Keep every name, number, date, unit and quotation exactly",
+                       "preserve who said or did each thing (attribution)",
+                       "uncertainty and hedging", "never strengthen a hedged",
+                       "drop a qualification", "overstate the headline"):
+            self.assertIn(phrase, system)
+        self.assertIn(hedged, user)
+        ai = json.loads(self.row("a_test0005")["ai"])
+        self.assertEqual(ai["summary"], hedged)
+        self.assertEqual(ai["headline_rewritten"], "Acme Corp may raise $2.5 billion, Reuters reports")
+
+class FakeApiWriterTests(WriterCase):
+    """The real HTTP adapter, a fake loopback API, and the writer chain together."""
+
+    def setup_key(self):
+        self.key = "sk-test-secret-0123456789"
+        self.key_path = self.directory / "key"
+        self.key_path.write_text(self.key, encoding="utf-8")
+        os.chmod(self.key_path, 0o600)
+
+    def serve(self, reply):
+        server = _Server(reply)
+        self.addCleanup(server.close)
+        return server
+
+    def client(self, server, key_path=None):
+        return inference.Inference(server.base_url, key_path=key_path or self.key_path, timeout=2.0)
+
+    @staticmethod
+    def chat(data, reported):
+        content = json.dumps(output(**data), ensure_ascii=False)
+        return 200, {
+            "id": "chatcmpl-test",
+            "model": reported,
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": content}}],
+        }
+
+    def test_fake_api_primary_success_is_tool_free_and_records_served_model(self):
+        self.setup_key()
+        def reply(method, path, body):
+            return self.chat({"notes": [], "terms": []}, "beam-served-1")
+        server = self.serve(reply)
+        result = self.write(self.client(server))
+        self.assertEqual(result["status"], "ready")
+        row = self.row()
+        ai = json.loads(row["ai"])
+        self.assertEqual(ai["written_by"], {"model": "beam-served-1"})
+        self.assertEqual(ai["summary_basis"], "full")
+        self.assertNotIn("provider", ai)
+        method, path, headers, body = server.requests[0]
+        sent = json.loads(body)
+        self.assertEqual((method, path), ("POST", "/v1/chat/completions"))
+        self.assertEqual(headers["Authorization"], "Bearer " + self.key)
+        self.assertEqual(set(sent), {"model", "messages", "response_format", "stream"})
+        self.assertEqual(sent["model"], "beam-contributor")
+        self.assertEqual([m["role"] for m in sent["messages"]], ["system", "user"])
+        self.assertFalse(sent["stream"])
+        self.assertEqual(sent["response_format"], {"type": "json_object"})
+        for forbidden in ("tools", "tool_choice", "functions", "provider"):
+            self.assertNotIn(forbidden, sent)
+        self.assertNotIn(self.key, json.dumps(ai))
+        self.assertNotIn(self.key, json.dumps(result))
+        self.assertEqual([r["outcome"] for r in self.ledger_rows()], ["ok"])
+
+    def test_fake_api_signed_out_and_plan_limit_fall_back_to_fallback(self):
+        self.setup_key()
+        for status in (401, 402):
+            with self.subTest(status=status):
+                self.setUp()
+                def reply(method, path, body, status=status):
+                    sent = json.loads(body)
+                    if sent["model"] == "beam-contributor":
+                        return status, {"error": {"message": "not available"}}
+                    return self.chat({"notes": [], "terms": []}, "glyph-cluster")
+                server = self.serve(reply)
+                result = self.write(self.client(server))
+                self.assertEqual(result["status"], "ready")
+                self.assertEqual([json.loads(r[3])["model"] for r in server.requests],
+                                 ["beam-contributor", "glyph-cluster"])
+                expected = inference.SIGNED_OUT if status == 401 else inference.PLAN_LIMIT
+                self.assertEqual([(r["role"], r["outcome"]) for r in self.ledger_rows()],
+                                 [("primary", expected), ("fallback", "ok")])
+                ai = json.loads(self.row()["ai"])
+                self.assertEqual(ai["written_by"], {"model": "glyph-cluster"})
+                states = {item["role"]: item["state"] for item in models.read(self.store)}
+                self.assertEqual(states, {"primary": expected, "fallback": "ready"})
+
+    def test_fake_api_one_off_error_does_not_fall_back(self):
+        self.setup_key()
+        server = self.serve(lambda method, path, body: (500, {"error": {"message": "server error"}}))
+        result = self.write(self.client(server))
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(len(server.requests), 1)
+        self.assertEqual([r["outcome"] for r in self.ledger_rows()], ["error"])
+        self.assertEqual(self.row()["prepared"], "none")
+
+    def test_fake_api_both_unavailable_turns_summaries_off_and_keeps_publisher_text(self):
+        self.setup_key()
+        def reply(method, path, body):
+            sent = json.loads(body)
+            if sent["model"] == "beam-contributor":
+                return 401, {"error": {"message": "signed out"}}
+            return 402, {"error": {"message": "plan limit"}}
+        server = self.serve(reply)
+        result = self.write(self.client(server))
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual([(r["role"], r["outcome"]) for r in self.ledger_rows()],
+                         [("primary", "signed_out"), ("fallback", "plan_limit")])
+        self.assertEqual(models.summaries(self.store), "off")
+        row = self.row()
+        self.assertEqual(row["prepared"], "none")
+        self.assertIsNone(row["ai"])
+        self.assertEqual(articles.headline(row), ("Original headline 1", "original"))
+        document = articles.document(self.store, row)
+        self.assertIsNone(document["ai"])
+        self.assertEqual(document["headline_original"], "Original headline 1")
+        self.assertEqual(problems(document, "article.json"), [])
+
+    def test_fake_api_missing_key_counts_attempts_makes_no_request_and_keeps_no_ai(self):
+        server = self.serve(lambda method, path, body: self.chat({}, "never"))
+        missing = self.directory / "absent-key"
+        result = self.write(self.client(server, key_path=missing))
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(server.requests, [])
+        self.assertEqual([(r["role"], r["outcome"]) for r in self.ledger_rows()],
+                         [("primary", "missing"), ("fallback", "missing")])
+        self.assertTrue(all(r["input_bytes"] > 0 for r in self.ledger_rows()))
+        self.assertEqual(models.summaries(self.store), "off")
+        self.assertIsNone(self.row()["ai"])
+        self.assertEqual(articles.headline(self.row()), ("Original headline 1", "original"))
 
 if __name__ == "__main__":
     unittest.main()

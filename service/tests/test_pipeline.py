@@ -7,11 +7,14 @@ the model boundary is a `Ranker` stub.
 from __future__ import annotations
 
 import json
+import threading
+import time
 import unittest
 
 from support import NOW, StoreCase, article, problems
 
-from sill import addresses, articles, core, http, inference, ingest, pipeline, retrieval, settings, source_registry as registry
+from sill import (addresses, articles, core, http, inference, ingest, models, pipeline,
+                  retrieval, selections, settings, source_registry as registry, writer)
 from test_sources import FakeTransport, PARA, page, response, rss
 from test_writer import FakeClient, output
 
@@ -382,6 +385,84 @@ class ModelWritingPipelineTests(PipelineCase):
         self.assertEqual(refusal["error"]["code"], "limit_reached")
         self.assertEqual(client.calls, [])
         self.assertIsNone(self.store.note("pending"))
+
+    def test_slow_write_keeps_shown_selection_until_pending_is_ready_then_swaps(self):
+        old = article(1)
+        old_id = selections.new_id()
+        def seed():
+            n = articles.put(self.store, old, NOW, state=old["state"])
+            selections.create(self.store, old_id, "scheduled", NOW, [
+                {"position": 0, "article_n": n, "why_code": old["why"]["code"],
+                 "why_text": old["why"]["text"], "new": 0}])
+            selections.show(self.store, old_id, NOW)
+        self.store.run(seed)
+        entered, release = threading.Event(), threading.Event()
+        def slow(model, call):
+            entered.set()
+            self.assertTrue(release.wait(5.0))
+            return output(notes=[], terms=[])
+        client = FakeClient(slow)
+        pipe, ranker, transport = self.make(
+            fixture_tables(), ranker=pipeline.LocalRanker(), client=client, start_thread=True)
+        self.assertTrue(self.ask("update.request", {})["ok"])
+        deadline = time.monotonic() + 5.0
+        while pipe.running and not entered.is_set() and time.monotonic() < deadline:
+            self.service.pump()
+            entered.wait(0.01)
+        self.assertTrue(entered.is_set(), "the fake model was never called")
+        during = self.shelf()
+        self.assertEqual(during["selection"]["id"], old_id)
+        self.assertEqual([row["article_id"] for row in during["selection"]["rows"]], ["a_test0001"])
+        self.assertTrue(during["status"]["updating"])
+        self.assertIsNone(self.store.note("pending"))
+        release.set()
+        deadline = time.monotonic() + 5.0
+        while pipe.running and time.monotonic() < deadline:
+            self.service.pump()
+            time.sleep(0.002)
+        pipe.join(5)
+        pending_id = self.store.note("pending")
+        self.assertIsNotNone(pending_id)
+        self.assertEqual(self.shelf()["selection"]["id"], old_id)
+        committed = self.ask("shelf.commit", {"selection_id": pending_id})
+        self.assertTrue(committed["ok"], committed)
+        after = self.shelf()
+        self.assertEqual(after["selection"]["id"], pending_id)
+        self.assertEqual(len(after["selection"]["rows"]), 1)
+        row = after["selection"]["rows"][0]
+        self.assertEqual(row["article_id"], pipe.last_outcome.fetched[0])
+        self.assertEqual(row["prepared"], "ready")
+        self.assertIsNotNone(row["headline_rewritten"])
+        self.assertIsNotNone(row["summary"])
+        self.assertEqual(self.store.note("shown"), pending_id)
+
+    def test_unavailable_models_show_original_headline_and_never_ai_text(self):
+        old = article(1, prepared="none", ai=None)
+        old_id = selections.new_id()
+        def seed():
+            n = articles.put(self.store, old, NOW, state=old["state"])
+            selections.create(self.store, old_id, "scheduled", NOW, [
+                {"position": 0, "article_n": n, "why_code": old["why"]["code"],
+                 "why_text": old["why"]["text"], "new": 0}])
+            selections.show(self.store, old_id, NOW)
+        self.store.run(seed)
+        client = FakeClient(lambda model, call: inference.Result(inference.MISSING, model=model))
+        result = writer.write_article(self.store, self.clock, client, "a_test0001")
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(models.summaries(self.store), "off")
+        shelf = self.shelf()
+        self.assertEqual(shelf["status"]["summaries"], "off")
+        row = shelf["selection"]["rows"][0]
+        self.assertEqual(row["prepared"], "none")
+        self.assertIsNone(row["headline_rewritten"])
+        self.assertIsNone(row["summary"])
+        self.assertEqual(row["headline_original"], "Original headline 1")
+        self.assertEqual(row["opening_lines"], "Opening lines 1.")
+        got = self.ask("article.get", {"id": "a_test0001"})["result"]
+        self.assertIsNone(got["ai"])
+        self.assertEqual(got["headline_original"], "Original headline 1")
+        found = self.ask("library.list", {"view": "all", "query": "Rewritten", "limit": 10})["result"]
+        self.assertEqual(found["count"], 0)
 
 class PumpLoopTests(unittest.TestCase):
     def test_threaded_pipeline_progresses_under_a_pumping_loop(self):
