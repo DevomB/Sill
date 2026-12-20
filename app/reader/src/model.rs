@@ -2,9 +2,11 @@
 //! GTK: headlines, the meta line, access boundaries, deeper links, the
 //! written-by line and the words the design owns. Wording that the design
 //! does not define stays conservative and says only what is true.
+use serde_json::Value;
 use sill_client::doc::{
     Access, Ai, Alternative, Article, Block, DeeperLabel, Media, Notation, OmittedBlock, OmittedInline, SourceType, Time,
 };
+use sill_client::envelope::{Code, Failure};
 
 /// The headline the top of the article shows: the AI rewrite when there is
 /// one, otherwise the publisher's.
@@ -199,6 +201,45 @@ pub fn omitted_inline_text(what: Option<OmittedInline>) -> &'static str {
         Some(OmittedInline::Image) => "[image not shown]",
         Some(OmittedInline::Other) | None => "[not shown]",
     }
+}
+
+/// Live services mark an inline SVG or canvas with `what: "media"`, although
+/// the contract's inline omission only lists math, image and other. Read that
+/// one legacy value as an unclassified omission; every other unknown value
+/// still makes the client refuse the article.
+fn normalize_inline_media(article: &mut Value) {
+    let Some(blocks) = article.get_mut("body").and_then(Value::as_array_mut) else { return };
+    for block in blocks {
+        if let Some(marks) = block.get_mut("marks").and_then(Value::as_array_mut) {
+            normalize_marks(marks);
+        }
+        if let Some(items) = block.get_mut("items").and_then(Value::as_array_mut) {
+            for item in items {
+                if let Some(marks) = item.get_mut("marks").and_then(Value::as_array_mut) {
+                    normalize_marks(marks);
+                }
+            }
+        }
+    }
+}
+
+fn normalize_marks(marks: &mut [Value]) {
+    for mark in marks {
+        if mark.get("type").and_then(Value::as_str) == Some("omitted")
+            && mark.get("what").and_then(Value::as_str) == Some("media")
+        {
+            mark["what"] = Value::String("other".to_owned());
+        }
+    }
+}
+
+/// Decode an `article.get` result, tolerating the live service's legacy
+/// inline `media` omission while keeping the client's stricter rules for
+/// every other coded value.
+pub fn decode_article(mut value: Value) -> Result<Article, Failure> {
+    normalize_inline_media(&mut value);
+    serde_json::from_value(value)
+        .map_err(|error| Failure::new(Code::Unreadable, format!("article.get: refused: {error}")))
 }
 
 /// The title in the header and the standalone window: the publisher's name.
@@ -614,6 +655,51 @@ mod tests {
         assert_eq!(figure_text(Media::Image), "Image not shown.");
         assert_eq!(omitted_inline_text(Some(OmittedInline::Math)), "[formula not shown]");
         assert_eq!(omitted_inline_text(None), "[not shown]");
+    }
+
+    #[test]
+    fn live_inline_media_placeholder_is_read_as_other_but_other_unknowns_still_refuse() {
+        let vectors: Value = serde_json::from_str(
+            &std::fs::read_to_string(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../contract/vectors/article.json"
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let mut value = vectors["exchanges"][0]["response"]["result"].clone();
+        let blocks = value["body"].as_array_mut().unwrap();
+        blocks.push(serde_json::json!({
+            "type": "paragraph",
+            "text": "\u{FFFC}",
+            "marks": [{"type": "omitted", "what": "media", "span": [0, 1]}]
+        }));
+        blocks.push(serde_json::json!({
+            "type": "list",
+            "ordered": false,
+            "items": [{
+                "text": "\u{FFFC}",
+                "level": 0,
+                "marks": [{"type": "omitted", "what": "media", "span": [0, 1]}]
+            }]
+        }));
+        let article = decode_article(value.clone()).expect("live inline media placeholder decodes");
+        assert!(matches!(
+            article.body.last(),
+            Some(Block::List { items, .. })
+                if matches!(items[0].marks.as_slice(), [sill_client::doc::Mark::Omitted {
+                    what: Some(OmittedInline::Other), ..
+                }])
+        ));
+
+        let mut bad = value;
+        bad["body"].as_array_mut().unwrap().push(serde_json::json!({
+            "type": "paragraph",
+            "text": "\u{FFFC}",
+            "marks": [{"type": "omitted", "what": "video", "span": [0, 1]}]
+        }));
+        let failure = decode_article(bad).expect_err("an unlisted inline omission is still refused");
+        assert_eq!(failure.code, Code::Unreadable);
     }
 
     #[test]

@@ -717,14 +717,20 @@ impl Inner {
         let opened_client = self.client.clone();
         let wanted = id.clone();
         glib::spawn_future_local(async move {
-            let result = client.article(&wanted).await;
+            let result = match client
+                .call::<serde_json::Value>("article.get", serde_json::json!({"id": wanted.as_str()}))
+                .await
+            {
+                Ok(reply) => model::decode_article(reply.result),
+                Err(failure) => Err(failure),
+            };
             let Some(inner) = weak.upgrade() else { return };
             if inner.generation.get() != generation {
                 return;
             }
             match result {
-                Ok(reply) => {
-                    *inner.article.borrow_mut() = Some(reply.result);
+                Ok(article) => {
+                    *inner.article.borrow_mut() = Some(article);
                     inner.render(false);
                     inner.after_loaded();
                     let opened_id = wanted.clone();
