@@ -148,8 +148,7 @@ check('shortcut, then Enter on a row: the reader opens focused and on top', s.re
 check('and nothing asks for attention or notifies', !s.readerDemandsAttention && s.notifications.length === 0, s);
 
 // F. Where focus goes when that reader closes. The design says "where it came
-// from", which here is the shelf. Reported, not enforced: the design does not
-// say what that means for a shelf.
+// from", which here is the shelf.
 await closeReader();
 await sleep(500);
 observations.afterReaderClosed = {
@@ -158,8 +157,10 @@ observations.afterReaderClosed = {
     stageKeyFocus: global.stage.key_focus?.toString() ?? null,
     windowsNotMinimized: allWindows().filter(w => !w.minimized && w.title !== 'Sill shelf').map(w => w.title),
 };
-observe('reader opened from the keyboard is closed: the shelf has the keyboard again',
-    observations.afterReaderClosed.shelfHasKeyboard, JSON.stringify(observations.afterReaderClosed));
+check('reader opened from the keyboard is closed: the shelf has the keyboard again',
+    observations.afterReaderClosed.shelfHasKeyboard &&
+    observations.afterReaderClosed.focusWindow === 'Sill shelf',
+    JSON.stringify(observations.afterReaderClosed));
 for (const w of allWindows().filter(w => w.minimized))
     w.unminimize();
 
@@ -186,6 +187,15 @@ if (ROUTE === 'sill') {
         Boolean(libraryWindow) && global.display.focus_window === libraryWindow, observations.library);
     await screenshot(`${out}-focus-03-library.png`);
     await closeReader();
+    await sleep(500);
+    observations.afterLibraryClosed = {
+        shelfHasKeyboard: shelfHasKeyboard(ROUTE),
+        focusWindow: global.display.focus_window?.title ?? null,
+    };
+    check('library window opened from the shelf is closed: the shelf has the keyboard again',
+        observations.afterLibraryClosed.shelfHasKeyboard &&
+        observations.afterLibraryClosed.focusWindow === 'Sill shelf',
+        JSON.stringify(observations.afterLibraryClosed));
 
     // H. The shelf's Settings header button opens the product shell's Settings.
     const layout = clientLog().filter(e => e.win === 'Shelf' && e.ev === 'layout' && e.settings).pop();
@@ -204,6 +214,15 @@ if (ROUTE === 'sill') {
         global.display.focus_window === settingsWindow, observations.settings);
     await screenshot(`${out}-focus-04-settings.png`);
     await closeReader();
+    await sleep(500);
+    observations.afterSettingsClosed = {
+        shelfHasKeyboard: shelfHasKeyboard(ROUTE),
+        focusWindow: global.display.focus_window?.title ?? null,
+    };
+    check('settings window opened from the shelf is closed: the shelf has the keyboard again',
+        observations.afterSettingsClosed.shelfHasKeyboard &&
+        observations.afterSettingsClosed.focusWindow === 'Sill shelf',
+        JSON.stringify(observations.afterSettingsClosed));
 }
 
 observations.clientLog = clientLog().filter(e => e.win === 'Reader' || e.ev?.startsWith('reader-')).map(e => `${e.win}:${e.ev}${e.value !== undefined ? ':' + e.value : ''}${e.withToken !== undefined ? ':token=' + e.withToken : ''}${e.message ? ':' + e.message : ''}`);

@@ -12,6 +12,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const SHELF_BUS_BASE = 'invalid.sill.Sill.Shelf';
+const SHELL_APP_BASE = 'invalid.sill.Sill';
 const SHELF_PATH = '/invalid/sill/Sill/Shelf';
 const SHELF_IFACE = 'invalid.sill.Sill.Shelf1';
 const DBUS = 'org.freedesktop.DBus';
@@ -42,6 +43,8 @@ export default class SillShelfExtension extends Extension {
         this._focusLater = 0;
         this._shown = false;
         this._waiting = new Set();
+        this._returnWindow = null;
+        this._returnLater = 0;
         this._restartLater = 0;
         this._restartAttempts = 0;
         this._edge = 'right';
@@ -104,6 +107,7 @@ export default class SillShelfExtension extends Extension {
             global.compositor.get_laters().remove(this._focusLater);
             this._focusLater = 0;
         }
+        this._forgetReturn();
         if (this._restartLater) {
             GLib.source_remove(this._restartLater);
             this._restartLater = 0;
@@ -144,6 +148,64 @@ export default class SillShelfExtension extends Extension {
 
     _record(kind, detail = {}) {
         this.events?.push({kind, ...detail});
+    }
+
+    _isSillApp(window) {
+        if (!window || window === this._window)
+            return false;
+        for (const value of [window.get_gtk_application_id(), window.get_wm_class()]) {
+            if (!value || !value.startsWith(SHELL_APP_BASE + '.'))
+                continue;
+            if (value.startsWith(SHELF_BUS_BASE))
+                continue;
+            return true;
+        }
+        return false;
+    }
+
+    _forgetReturn() {
+        if (this._returnLater) {
+            GLib.source_remove(this._returnLater);
+            this._returnLater = 0;
+        }
+        const window = this._returnWindow;
+        this._returnWindow = null;
+        if (window) {
+            try {
+                window.disconnectObject(this);
+            } catch (_error) {
+                // The tracked window may already be unmanaged or destroyed.
+            }
+        }
+    }
+
+    _trackReturn(window) {
+        if (this._returnWindow === window)
+            return;
+        this._forgetReturn();
+        this._returnWindow = window;
+        window.connectObject('unmanaged', () => {
+            if (this._disabled || this._returnWindow !== window)
+                return;
+            this._forgetReturn();
+            this._record('return-focus', {title: window.title ?? ''});
+            this.focusShelf();
+        }, this);
+    }
+
+    _scheduleForgetReturn() {
+        if (this._returnLater)
+            return;
+        // A window close can move focus before its unmanaged signal arrives.
+        // Keep the return target through that event so a Sill window opened
+        // from the shelf still returns focus to the shelf when it closes.
+        this._returnLater = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+            this._returnLater = 0;
+            if (!this._disabled && this._returnWindow &&
+                global.display.focus_window !== this._returnWindow)
+                this._forgetReturn();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _callHandshake(method, done = null, failed = null, timeout = 3000) {
@@ -374,7 +436,8 @@ export default class SillShelfExtension extends Extension {
     _onFocusChanged() {
         const focus = global.display.focus_window;
         if (!this._window || focus !== this._window) {
-            if (this._hadFocus) {
+            const leftShelf = this._hadFocus;
+            if (leftShelf) {
                 this._hadFocus = false;
                 this._intent = false;
                 this._record('focus-lost');
@@ -382,6 +445,10 @@ export default class SillShelfExtension extends Extension {
             }
             if (!this._focusLater)
                 this._intent = false;
+            if (leftShelf && focus && this._isSillApp(focus))
+                this._trackReturn(focus);
+            else if (this._returnWindow && focus && focus !== this._returnWindow)
+                this._scheduleForgetReturn();
             return;
         }
         if (this._hadFocus)
