@@ -150,10 +150,11 @@ def stop_updater(service) -> bool:
 
 def _daemon_updater(store, clock) -> "pipeline.Pipeline":
     """The live update pipeline: verified feeds, bounded fetch, bounded request log, model writing."""
-    from . import inference, pipeline
+    from . import inference, memory, pipeline
 
     return pipeline.Pipeline(store, clock, ranker=pipeline.LocalRanker(),
-                             client=inference.Inference(), start_thread=True)
+                             client=inference.Inference(), start_thread=True,
+                             guard=memory.Guard())
 
 def _daemon_call(conn, method: str, argument: str, reply: str):
     return conn.call_sync(

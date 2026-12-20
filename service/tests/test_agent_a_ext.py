@@ -271,3 +271,25 @@ class ShutdownLifecycleTests(StoreCase):
         self.service.set_updater(stub)
         self.assertTrue(dbus_transport.stop_updater(self.service))
         self.assertEqual(stub.calls, 1)
+
+
+class DaemonGuardWiringTests(unittest.TestCase):
+    """A30: the live daemon updater samples its own memory (real Guard default in _daemon_updater)."""
+
+    def test_daemon_updater_pipeline_has_a_real_memory_guard(self):
+        from sill import memory
+        from sill.clock import Clock
+        from sill.store import Store
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            store = Store(Path(directory), Clock(NOW).stamp())
+            try:
+                pipe = dbus_transport._daemon_updater(store, Clock(NOW))
+                guard = getattr(pipe, "guard", None)
+                self.assertIsInstance(guard, memory.Guard)
+                self.assertEqual(guard.soft_mb, memory.DEFAULT_SOFT_MB)
+                self.assertGreater(guard.soft_mb, 0)
+                self.assertIs(guard._read, memory.pss_mb)
+                self.assertFalse(pipe.running)
+            finally:
+                store.close()
