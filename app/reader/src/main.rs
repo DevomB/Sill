@@ -17,10 +17,7 @@ fn main() -> glib::ExitCode {
             return glib::ExitCode::from(2);
         }
     };
-    let app = adw::Application::builder()
-        .application_id("org.sill.Reader.Dev")
-        .flags(cli::application_flags())
-        .build();
+    let app = adw::Application::builder().application_id("org.sill.Reader.Dev").flags(cli::application_flags()).build();
     app.connect_activate(move |app| {
         let id = parsed.article.clone();
         let profile = parsed.profile.clone();
@@ -58,7 +55,7 @@ fn main() -> glib::ExitCode {
             // Keep the page alive until the window closes.
             let kept = page.clone();
             window.connect_close_request(move |_| {
-                let _keep = &kept;
+                kept.dispose();
                 glib::Propagation::Proceed
             });
             window.present();

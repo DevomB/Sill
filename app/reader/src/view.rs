@@ -13,7 +13,7 @@ use gtk::{Align, Orientation};
 
 use sill_client::doc::{Alternative, Appearance, Article, Block, Change, Deeper, Id, Settings};
 use sill_client::envelope::Code;
-use sill_client::{bus, Client};
+use sill_client::{Client, bus};
 
 use crate::fonts;
 use crate::model::{self, Headline};
@@ -49,11 +49,7 @@ pub struct Callbacks {
 
 impl Default for Callbacks {
     fn default() -> Self {
-        Self {
-            on_close: Rc::new(|| {}),
-            on_library: Rc::new(|| {}),
-            on_search: Rc::new(|| {}),
-        }
+        Self { on_close: Rc::new(|| {}), on_library: Rc::new(|| {}), on_search: Rc::new(|| {}) }
     }
 }
 
@@ -189,7 +185,12 @@ impl ReaderPage {
         appearance_list.set_width_request(184);
         appearance_popover.set_child(Some(&appearance_list));
         appearance_popover.set_parent(&appearance_btn);
-        appearance_popover.set_pointing_to(Some(&gdk::Rectangle::new(0, 0, appearance_btn.width(), appearance_btn.height())));
+        appearance_popover.set_pointing_to(Some(&gdk::Rectangle::new(
+            0,
+            0,
+            appearance_btn.width(),
+            appearance_btn.height(),
+        )));
 
         let original_btn = gtk::Button::new();
         original_btn.set_child(Some(&labeled_icon_with_trailing("document-open-symbolic", "Original", true)));
@@ -226,6 +227,7 @@ impl ReaderPage {
         scroller.set_hexpand(true);
         scroller.set_vexpand(true);
         scroller.add_css_class("rd-scroll");
+        scroller.set_focusable(true);
 
         let toolbar = adw::ToolbarView::new();
         toolbar.add_top_bar(&header);
@@ -272,6 +274,9 @@ impl ReaderPage {
             orig_label: RefCell::new(None),
             popover: RefCell::new(None),
             style: RefCell::new(None),
+            closed: Cell::new(false),
+            dark_handler: RefCell::new(None),
+            display: RefCell::new(None),
         });
         *inner.me.borrow_mut() = Rc::downgrade(&inner);
 
@@ -342,6 +347,26 @@ impl ReaderPage {
     pub fn reload_settings(&self) {
         self.inner.start_settings();
     }
+
+    /// Release display-level resources held by this page (stylesheet and
+    /// theme subscriptions). Hosts may call this before dropping the widget;
+    /// the widget's destroy handler also calls it, and repeated calls are safe.
+    pub fn dispose(&self) {
+        self.inner.shutdown();
+    }
+
+    /// Restore keyboard focus to the reader after the host has shown its
+    /// page again (for example when closing Settings). Focuses the scroll
+    /// container if the page is already mapped, otherwise the root; leaving
+    /// focus on a hidden or closed overlay would make Esc and the reader
+    /// shortcuts unreachable.
+    pub fn focus(&self) {
+        let inner = &self.inner;
+        if inner.closed.get() {
+            return;
+        }
+        inner.focus();
+    }
 }
 
 struct Inner {
@@ -384,6 +409,11 @@ struct Inner {
     orig_label: RefCell<Option<gtk::Label>>,
     popover: RefCell<Option<gtk::Popover>>,
     style: RefCell<Option<gtk::CssProvider>>,
+    closed: Cell<bool>,
+    /// (inner, signal-handler id) for display-owned subscriptions. They are
+    /// disconnected in `shutdown`, not leaked per reader open/close cycle.
+    dark_handler: RefCell<Option<(Weak<Inner>, glib::SignalHandlerId)>>,
+    display: RefCell<Option<gdk::Display>>,
 }
 
 fn sync_breakpoint(inner: &Inner) {
@@ -481,6 +511,25 @@ impl Inner {
             inner.on_key(keyval, state)
         });
         self.root.add_controller(keys);
+        // A widget may be embedded, unrealized, or created for a closed shell;
+        // release process-global subscriptions with the widget itself.
+        let w = self.weak();
+        self.root.connect_destroy(move |_| {
+            if let Some(inner) = w.upgrade() {
+                inner.shutdown();
+            }
+        });
+        // Keep keyboard focus inside the page when it is shown/remapped;
+        // this is a no-op if a child already owns focus or if the host has
+        // not switched the page in yet.
+        let w = self.weak();
+        self.root.connect_map(move |_| {
+            if let Some(inner) = w.upgrade() {
+                if !inner.children_have_focus() {
+                    inner.focus();
+                }
+            }
+        });
 
         let w = self.weak();
         let vadj = self.scroller.vadjustment();
@@ -492,23 +541,63 @@ impl Inner {
 
         // Follow the system theme when appearance is System.
         let w = self.weak();
-        adw::StyleManager::default().connect_dark_notify(move |_| {
+        let handler = self.weak();
+        let id = adw::StyleManager::default().connect_dark_notify(move |_| {
             if let Some(inner) = w.upgrade() {
                 if matches!(inner.prefs.borrow().appearance, Appearance::System) {
                     inner.apply_theme();
                 }
             }
         });
+        *self.dark_handler.borrow_mut() = Some((handler, id));
+    }
+
+    /// Release display- and process-level resources when the reader widget
+    /// is unrealized or its host disposes it. Disconnects the theme and
+    /// display subscriptions, removes the reader stylesheet and pops any
+    /// transient note menu, so repeated open/close cycles leave no
+    /// accumulating handlers, providers or referenced displays behind.
+    /// Safe to call more than once.
+    pub(crate) fn shutdown(&self) {
+        if self.closed.replace(true) {
+            return;
+        }
+        self.close_popover();
+        self.appearance_popover.popdown();
+        while let Some(child) = self.appearance_list.first_child() {
+            self.appearance_list.remove(&child);
+        }
+        self.appearance_buttons.borrow_mut().clear();
+        self.proses.borrow_mut().clear();
+        self.cards.borrow_mut().clear();
+        self.notes_cells.borrow_mut().clear();
+        *self.focused_prose.borrow_mut() = None;
+        *self.focused_term.borrow_mut() = None;
+        *self.active_term.borrow_mut() = None;
+        *self.orig_label.borrow_mut() = None;
+        *self.article.borrow_mut() = None;
+        if let Some((_, id)) = self.dark_handler.borrow_mut().take() {
+            adw::StyleManager::default().disconnect(id);
+        }
+        let display = self.display.borrow_mut().take().or_else(gdk::Display::default);
+        if let (Some(display), Some(old)) = (display, self.style.borrow_mut().take()) {
+            gtk::style_context_remove_provider_for_display(&display, &old);
+        }
     }
 
     fn start_settings(&self) {
+        if self.closed.get() {
+            return;
+        }
         let weak = self.weak();
         let client = self.client.clone();
         glib::spawn_future_local(async move {
             match client.settings().await {
                 Ok(reply) => {
                     if let Some(inner) = weak.upgrade() {
-                        inner.apply_settings(reply.result);
+                        if !inner.closed.get() {
+                            inner.apply_settings(reply.result);
+                        }
                     }
                 }
                 Err(failure) => {
@@ -559,7 +648,7 @@ impl Inner {
         self.close_popover();
         self.load(open.article);
         self.update_nav_buttons();
-        self.root.grab_focus();
+        self.focus();
     }
 
     fn step(&self, delta: i32) {
@@ -594,6 +683,9 @@ impl Inner {
     }
 
     fn load(&self, id: Id) {
+        if self.closed.get() {
+            return;
+        }
         let generation = self.generation.get() + 1;
         self.generation.set(generation);
         self.reached.set(false);
@@ -630,7 +722,10 @@ impl Inner {
                     let opened_id = wanted.clone();
                     glib::spawn_future_local(async move {
                         if let Err(failure) = opened_client.opened(&opened_id).await {
-                            eprintln!("reader: article.opened failed: code={:?} message={}", failure.code, failure.message);
+                            eprintln!(
+                                "reader: article.opened failed: code={:?} message={}",
+                                failure.code, failure.message
+                            );
                         }
                     });
                 }
@@ -653,7 +748,7 @@ impl Inner {
         self.sync_keep_button(article.state.kept);
         self.sync_notes_button();
         self.update_nav_buttons();
-        self.root.grab_focus();
+        self.focus();
         self.schedule_end_check();
     }
 
@@ -716,11 +811,7 @@ impl Inner {
     }
 
     fn toggle_child(&self, icon: &str, label: &str) -> gtk::Widget {
-        if self.compact.get() {
-            compact_icon(icon).upcast()
-        } else {
-            labeled_icon(icon, label).upcast()
-        }
+        if self.compact.get() { compact_icon(icon).upcast() } else { labeled_icon(icon, label).upcast() }
     }
 
     fn set_compact(&self, compact: bool) {
@@ -753,9 +844,7 @@ impl Inner {
         let label = appearance_label(self.prefs.borrow().appearance);
         self.appearance_btn.set_child(Some(&appearance_child(label, self.compact.get())));
         self.appearance_btn.set_tooltip_text(Some(&format!("Appearance: {label}")));
-        self.appearance_btn.update_property(&[gtk::accessible::Property::Label(&format!(
-            "Appearance: {label}"
-        ))]);
+        self.appearance_btn.update_property(&[gtk::accessible::Property::Label(&format!("Appearance: {label}"))]);
     }
 
     fn set_notes_shown(&self, on: bool, persist: bool) {
@@ -871,11 +960,7 @@ impl Inner {
         }
         self.appearance_buttons.borrow_mut().clear();
         let current = self.prefs.borrow().appearance;
-        let choices = [
-            (Appearance::System, "Follow system"),
-            (Appearance::Ink, "Ink"),
-            (Appearance::Paper, "Paper"),
-        ];
+        let choices = [(Appearance::System, "Follow system"), (Appearance::Ink, "Ink"), (Appearance::Paper, "Paper")];
         for (value, label) in choices {
             let button = gtk::Button::new();
             button.add_css_class("rd-appearance-row");
@@ -952,13 +1037,18 @@ impl Inner {
         self.rebuild_appearance_menu();
     }
 
+    fn theme_colors(&self) -> Colors {
+        match self.theme.get() {
+            Theme::Ink => tokens::ink(),
+            Theme::Paper => tokens::paper(),
+        }
+    }
+
     fn update_orig_markup(&self) {
         let Some(label) = self.orig_label.borrow().as_ref().cloned() else { return };
         let Some(article) = self.article.borrow().clone() else { return };
-        let (text, muted) = match self.theme.get() {
-            Theme::Ink => ("#ede8dd", "#a8a498"),
-            Theme::Paper => ("#1d1b18", "#5a554b"),
-        };
+        let colors = self.theme_colors();
+        let (text, muted) = (colors.text, colors.muted);
         let original = prose::escape(&article.headline_original);
         let markup = format!(
             "Original headline: <span foreground=\"{text}\"><i>{original}</i></span> <span foreground=\"{muted}\">· headline rewritten by AI</span>"
@@ -967,6 +1057,9 @@ impl Inner {
     }
 
     fn apply_css(&self) {
+        if self.closed.get() {
+            return;
+        }
         let Some(display) = gdk::Display::default() else { return };
         let scale = self.prefs.borrow().text_scale;
         let provider = gtk::CssProvider::new();
@@ -975,6 +1068,9 @@ impl Inner {
         if let Some(old) = self.style.borrow_mut().replace(provider) {
             gtk::style_context_remove_provider_for_display(&display, &old);
         }
+        // Keep the display reference until shutdown so a closed page can
+        // still remove its provider even if the default display changes.
+        *self.display.borrow_mut() = Some(display);
     }
 
     fn set_narrow(&self, narrow: bool) {
@@ -990,10 +1086,9 @@ impl Inner {
             // A term that had keyboard focus keeps it while the margin folds;
             // show its note in the popover so the focused term stays legible.
             let key = self.active_term.borrow().clone();
-            if let (Some(key), Some(widget)) = (
-                key.filter(|_| self.focused_term.borrow().is_some()),
-                self.focused_prose.borrow().clone(),
-            ) {
+            if let (Some(key), Some(widget)) =
+                (key.filter(|_| self.focused_term.borrow().is_some()), self.focused_prose.borrow().clone())
+            {
                 if let Some(article) = self.article.borrow().clone() {
                     self.show_note_popover(&widget, &key, &article);
                 }
@@ -1027,7 +1122,6 @@ impl Inner {
         let has_ai = article.ai.is_some();
         let notes_active = has_ai && self.notes_on.get();
         let wide_notes = notes_active;
-        let theme = self.theme.get();
 
         let grid = gtk::Grid::new();
         grid.set_column_homogeneous(false);
@@ -1074,10 +1168,8 @@ impl Inner {
             orig.set_wrap_mode(gtk::pango::WrapMode::WordChar);
             orig.set_xalign(0.0);
             orig.add_css_class("rd-orig");
-            let (text_color, muted) = match theme {
-                Theme::Ink => ("#ede8dd", "#a8a498"),
-                Theme::Paper => ("#1d1b18", "#5a554b"),
-            };
+            let colors = self.theme_colors();
+            let (text_color, muted) = (colors.text, colors.muted);
             let escaped = prose::escape(&article.headline_original);
             orig.set_markup(&format!(
                 "Original headline: <span foreground=\"{text_color}\"><i>{escaped}</i></span> <span foreground=\"{muted}\">· headline rewritten by AI</span>"
@@ -1375,16 +1467,16 @@ impl Inner {
 
         // Written-by line: only when AI text is being shown.
         if notes_active {
-        if let Some(ai) = article.ai.as_ref() {
-            let label = gtk::Label::new(Some(&model::written_line(ai)));
-            label.add_css_class("rd-meta");
-            label.add_css_class("rd-written");
-            label.set_xalign(0.0);
-            label.set_wrap(true);
-            label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-            label.set_margin_top(24);
-            attach_row(&grid, row, &label, None);
-        }
+            if let Some(ai) = article.ai.as_ref() {
+                let label = gtk::Label::new(Some(&model::written_line(ai)));
+                label.add_css_class("rd-meta");
+                label.add_css_class("rd-written");
+                label.set_xalign(0.0);
+                label.set_wrap(true);
+                label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+                label.set_margin_top(24);
+                attach_row(&grid, row, &label, None);
+            }
         }
 
         self.clamp.set_child(Some(&grid));
@@ -1418,12 +1510,7 @@ impl Inner {
             let mut marks = Vec::new();
             for (key, span, text) in model::terms_for_block(article, index) {
                 if let Some((start, end)) = prose::byte_span(&prose_doc.text, span) {
-                    marks.push(TermMark {
-                        key: key.to_owned(),
-                        label: text.to_owned(),
-                        start,
-                        end,
-                    });
+                    marks.push(TermMark { key: key.to_owned(), label: text.to_owned(), start, end });
                 }
             }
             if !marks.is_empty() {
@@ -1468,11 +1555,7 @@ impl Inner {
         }
         let next = {
             let current = self.active_term.borrow();
-            if current.as_deref() == Some(key) {
-                None
-            } else {
-                Some(key.to_owned())
-            }
+            if current.as_deref() == Some(key) { None } else { Some(key.to_owned()) }
         };
         self.show_term(widget, next);
     }
@@ -1656,6 +1739,38 @@ impl Inner {
         button
     }
 
+    fn focus(&self) {
+        if self.scroller.is_mapped() {
+            self.scroller.grab_focus();
+        } else {
+            self.root.grab_focus();
+        }
+    }
+
+    fn close_now(&self) {
+        if self.closed.replace(true) {
+            return;
+        }
+        self.close_popover();
+        self.appearance_popover.popdown();
+        self.generation.set(self.generation.get() + 1);
+        (self.callbacks.on_close)();
+    }
+
+    fn children_have_focus(&self) -> bool {
+        let Some(window) = self.root.root().and_then(|root| root.downcast::<gtk::Window>().ok()) else {
+            return false;
+        };
+        let mut focus = gtk::prelude::GtkWindowExt::focus(&window);
+        while let Some(widget) = focus {
+            if widget == self.root.clone().upcast::<gtk::Widget>() {
+                return true;
+            }
+            focus = widget.parent();
+        }
+        false
+    }
+
     fn on_key(&self, keyval: gdk::Key, state: gdk::ModifierType) -> glib::Propagation {
         let alt = state.contains(gdk::ModifierType::ALT_MASK);
         let control = state.contains(gdk::ModifierType::CONTROL_MASK);
@@ -1704,8 +1819,10 @@ impl Inner {
             model::ReaderKeyAction::CloseOrDismiss => {
                 if self.popover.borrow().is_some() {
                     self.close_popover();
+                } else if self.appearance_popover.is_visible() {
+                    self.appearance_popover.popdown();
                 } else {
-                    (self.callbacks.on_close)();
+                    self.close_now();
                 }
                 glib::Propagation::Stop
             }
@@ -1738,7 +1855,10 @@ impl Inner {
             let id = article.id.clone();
             glib::spawn_future_local(async move {
                 if let Err(failure) = client.reached_end(&id).await {
-                    eprintln!("reader: article.reaching_end failed: code={:?} message={}", failure.code, failure.message);
+                    eprintln!(
+                        "reader: article.reaching_end failed: code={:?} message={}",
+                        failure.code, failure.message
+                    );
                 }
             });
         }
@@ -1805,23 +1925,10 @@ fn appearance_label(appearance: Appearance) -> &'static str {
     }
 }
 
-fn theme_css(
-    theme: &str,
-    c: &Colors,
-    scale: f64,
-    swatch_ink: &str,
-    swatch_paper: &str,
-) -> String {
+fn theme_css(theme: &str, c: &Colors, scale: f64, swatch_ink: &str, swatch_paper: &str) -> String {
     let px = |n: f64| format!("{}px", (n * scale).round().max(1.0) as i32);
-    let (title, source_title, reading, meta, note_text, ui, small) = (
-        px(28.0),
-        px(30.0),
-        px(19.0),
-        px(12.0),
-        px(14.0),
-        px(14.0),
-        px(13.0),
-    );
+    let (title, source_title, reading, meta, note_text, ui, small) =
+        (px(28.0), px(30.0), px(19.0), px(12.0), px(14.0), px(14.0), px(13.0));
     let (h2, h3, alt_title, section, ai_item) = (px(22.0), px(19.0), px(15.0), px(15.0), px(15.0));
     let (code, caption) = (px(13.0), px(13.0));
     let mut s = String::new();

@@ -284,7 +284,7 @@ impl ReaderHost for ReaderHostImpl {
     }
 
     fn focus(&self) {
-        self.page.widget().grab_focus();
+        self.page.focus();
     }
 
     fn reload_settings(&self) {
