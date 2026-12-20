@@ -1139,11 +1139,7 @@ impl Inner {
         let notes_active = has_ai && self.notes_on.get();
         let wide_notes = notes_active;
 
-        let grid = gtk::Grid::new();
-        grid.set_column_homogeneous(false);
-        grid.set_row_homogeneous(false);
-        grid.set_halign(Align::Center);
-        let mut row = 0i32;
+        let grid = margin_notes::container();
 
         // Meta line.
         let meta = gtk::Label::new(Some(&model::meta_line(&article)));
@@ -1151,8 +1147,7 @@ impl Inner {
         meta.set_xalign(0.0);
         meta.set_wrap(true);
         meta.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-        attach_row(&grid, row, &meta, None);
-        row += 1;
+        attach_row(&grid, &meta, None);
 
         // Headline and original-headline line.
         // With notes off (or no AI text) the reader shows only the source:
@@ -1193,8 +1188,7 @@ impl Inner {
             *self.orig_label.borrow_mut() = Some(orig.clone());
             title_box.append(&orig);
         }
-        attach_row(&grid, row, &title_box, None);
-        row += 1;
+        attach_row(&grid, &title_box, None);
 
         // AI context well: visible only while notes are shown.
         if notes_active {
@@ -1216,8 +1210,7 @@ impl Inner {
                         item.set_wrap_mode(gtk::pango::WrapMode::WordChar);
                         well.append(&item);
                     }
-                    attach_row(&grid, row, &well, None);
-                    row += 1;
+                    attach_row(&grid, &well, None);
                 }
             }
         }
@@ -1229,7 +1222,6 @@ impl Inner {
                 side.set_orientation(Orientation::Vertical);
                 side.set_size_request(240, -1);
                 side.set_valign(Align::Start);
-                side.set_margin_start(48);
                 side.set_visible(!self.narrow.get());
                 self.notes_cells.borrow_mut().push(side.clone());
                 Some(side)
@@ -1398,7 +1390,7 @@ impl Inner {
                 }
             };
 
-            attach_row(&grid, row, &main, side.as_ref());
+            attach_row(&grid, &main, side.as_ref());
             if let Some(side) = side {
                 if notes_active {
                     for (key, term, text) in model::note_cards_beside(&article, index) {
@@ -1409,7 +1401,6 @@ impl Inner {
                     }
                 }
             }
-            row += 1;
         }
 
         // The access boundary and alternatives.
@@ -1454,8 +1445,7 @@ impl Inner {
                     boxv.append(&button);
                 }
             }
-            attach_row(&grid, row, &boxv, None);
-            row += 1;
+            attach_row(&grid, &boxv, None);
         }
 
         // Go deeper: shown with or without AI text.
@@ -1477,8 +1467,7 @@ impl Inner {
                 let button = self.make_deeper_button(deeper);
                 boxv.append(&button);
             }
-            attach_row(&grid, row, &boxv, None);
-            row += 1;
+            attach_row(&grid, &boxv, None);
         }
 
         // Written-by line: only when AI text is being shown.
@@ -1491,7 +1480,7 @@ impl Inner {
                 label.set_wrap(true);
                 label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
                 label.set_margin_top(24);
-                attach_row(&grid, row, &label, None);
+                attach_row(&grid, &label, None);
             }
         }
 
@@ -1892,11 +1881,166 @@ impl Inner {
     }
 }
 
-fn attach_row<W: IsA<gtk::Widget>>(grid: &gtk::Grid, row: i32, main: &W, side: Option<&gtk::Box>) {
-    grid.attach(main, 0, row, 1, 1);
-    if let Some(side) = side {
-        grid.attach(side, 1, row, 1, 1);
+/// Reader rows flow independently in two columns: main text stays compact
+/// when a margin note is taller than the paragraph beside it, and notes stack
+/// without overlapping each other. A row without a note still carries a hidden
+/// side child so children always form main/side pairs.
+fn attach_row<W: IsA<gtk::Widget>>(rows: &gtk::Box, main: &W, side: Option<&gtk::Box>) {
+    let placeholder = gtk::Box::new(Orientation::Vertical, 0);
+    placeholder.set_visible(false);
+    let side = side.map_or(&placeholder, |side| side);
+    margin_notes::append(rows, main, side);
+}
+
+mod margin_notes {
+    use gtk::glib;
+    use gtk::prelude::*;
+    use gtk::subclass::prelude::*;
+    use gtk::{Orientation, SizeRequestMode};
+
+    const MAIN_MAX: i32 = 640;
+    const SIDE_WIDTH: i32 = 240;
+    const GUTTER: i32 = 48;
+    const SIDE_COLUMN: i32 = GUTTER + SIDE_WIDTH;
+
+    pub fn container() -> gtk::Box {
+        let rows = gtk::Box::new(Orientation::Vertical, 0);
+        rows.set_halign(gtk::Align::Center);
+        rows.set_layout_manager(Some(NoteColumns::new()));
+        rows
     }
+
+    pub fn append<M: IsA<gtk::Widget>, S: IsA<gtk::Widget>>(rows: &gtk::Box, main: &M, side: &S) {
+        rows.append(main);
+        rows.append(side);
+    }
+
+    fn children(rows: &gtk::Widget) -> Vec<gtk::Widget> {
+        let mut list = Vec::new();
+        let mut child = rows.first_child();
+        while let Some(widget) = child {
+            child = widget.next_sibling();
+            list.push(widget);
+        }
+        list
+    }
+
+    /// Column geometry for a container width. Notes get a fixed 240px column
+    /// with a 48px gutter; the main column takes the rest up to 640px.
+    fn columns(width: i32, with_side: bool) -> (i32, i32) {
+        if !with_side {
+            let main = if width < 0 { MAIN_MAX } else { width.clamp(1, MAIN_MAX) };
+            return (main, 0);
+        }
+        let main = if width < 0 { MAIN_MAX } else { (width - SIDE_COLUMN).clamp(1, MAIN_MAX) };
+        let x = if width > main + SIDE_COLUMN { (width - (main + SIDE_COLUMN)) / 2 } else { 0 };
+        (main, x)
+    }
+
+    mod imp {
+        use super::*;
+
+        #[derive(Default)]
+        pub struct NoteColumns;
+
+        #[glib::object_subclass]
+        impl ObjectSubclass for NoteColumns {
+            const NAME: &'static str = "SillReaderNoteColumns";
+            type Type = super::NoteColumns;
+            type ParentType = gtk::LayoutManager;
+        }
+
+        impl ObjectImpl for NoteColumns {}
+
+        impl LayoutManagerImpl for NoteColumns {
+            fn request_mode(&self, _widget: &gtk::Widget) -> SizeRequestMode {
+                SizeRequestMode::WidthForHeight
+            }
+
+            fn measure(&self, widget: &gtk::Widget, orientation: Orientation, for_size: i32) -> (i32, i32, i32, i32) {
+                let list = children(widget);
+                let pairs: Vec<&[gtk::Widget]> = list.chunks(2).collect();
+                let with_side = pairs.iter().any(|pair| pair.get(1).is_some_and(|side| side.is_visible()));
+                if orientation == Orientation::Horizontal {
+                    let mut min = 0;
+                    for pair in &pairs {
+                        if pair[0].is_visible() {
+                            let (child_min, _, _, _) = pair[0].measure(Orientation::Horizontal, -1);
+                            min = min.max(child_min);
+                        }
+                    }
+                    let extra = if with_side { SIDE_COLUMN } else { 0 };
+                    let natural = if with_side { MAIN_MAX + SIDE_COLUMN } else { MAIN_MAX };
+                    let min = min + extra;
+                    return (min, natural.max(min), -1, -1);
+                }
+
+                let (main_width, _) = columns(for_size, with_side);
+                let mut flow_y = 0;
+                let mut notes_bottom = 0;
+                for pair in &pairs {
+                    let main = &pair[0];
+                    let mut main_height = 0;
+                    if main.is_visible() {
+                        let (_, height, _, _) = main.measure(Orientation::Vertical, main_width);
+                        main_height = height;
+                    }
+                    if let Some(side) = pair.get(1).filter(|side| side.is_visible()) {
+                        let (_, height, _, _) = side.measure(Orientation::Vertical, SIDE_WIDTH);
+                        let note_y = flow_y.max(notes_bottom);
+                        notes_bottom = note_y + height;
+                    }
+                    flow_y += main_height;
+                }
+                let height = flow_y.max(notes_bottom).max(0);
+                (height, height, -1, -1)
+            }
+
+            fn allocate(&self, widget: &gtk::Widget, width: i32, _height: i32, _baseline: i32) {
+                let list = children(widget);
+                let pairs: Vec<&[gtk::Widget]> = list.chunks(2).collect();
+                let with_side = pairs.iter().any(|pair| pair.get(1).is_some_and(|side| side.is_visible()));
+                let (main_width, x0) = columns(width, with_side);
+                let mut flow_y = 0;
+                let mut notes_bottom = 0;
+                for pair in &pairs {
+                    let main = &pair[0];
+                    let mut main_height = 0;
+                    if main.is_visible() {
+                        let (_, height, _, _) = main.measure(Orientation::Vertical, main_width);
+                        main_height = height;
+                    }
+                    if let Some(side) = pair.get(1).filter(|side| side.is_visible()) {
+                        let (_, height, _, _) = side.measure(Orientation::Vertical, SIDE_WIDTH);
+                        let note_y = flow_y.max(notes_bottom);
+                        let transform = gtk::gsk::Transform::new().translate(&gtk::graphene::Point::new(
+                            (x0 + main_width + GUTTER) as f32,
+                            note_y as f32,
+                        ));
+                        side.allocate(SIDE_WIDTH, height, -1, Some(transform));
+                        notes_bottom = note_y + height;
+                    }
+                    if main.is_visible() {
+                        let transform = gtk::gsk::Transform::new()
+                            .translate(&gtk::graphene::Point::new(x0 as f32, flow_y as f32));
+                        main.allocate(main_width, main_height, -1, Some(transform));
+                        flow_y += main_height;
+                    }
+                }
+            }
+        }
+    }
+
+    glib::wrapper! {
+        pub struct NoteColumns(ObjectSubclass<imp::NoteColumns>) @extends gtk::LayoutManager;
+    }
+
+    impl NoteColumns {
+        fn new() -> Self {
+            glib::Object::new()
+        }
+    }
+
 }
 
 fn icon_button(icon: &str, label: &'static str) -> gtk::Button {
@@ -2023,13 +2167,13 @@ fn theme_css(theme: &str, c: &Colors, scale: f64, swatch_ink: &str, swatch_paper
 .rd-root.{theme} .rd-swatch {{ border-radius: 4px; border: 1px solid {line_strong}; }}
 .rd-root.{theme} .rd-swatch-ink {{ background-color: {swatch_ink}; }}
 .rd-root.{theme} .rd-swatch-paper {{ background-color: {swatch_paper}; }}
-.rd-root.{theme} .rd-popover {{ padding: 6px; min-width: 176px; }}
-.rd-root.{theme} .rd-popover > box {{ margin: 0; }}
 .rd-root.{theme} .rd-btn {{ background: transparent; border: 1px solid {line_strong}; border-radius: 8px; padding: 8px 12px; min-height: 0; color: {text}; font-size: {ui}; }}
 .rd-root.{theme} .rd-btn:hover {{ background-color: {raised}; }}
 .rd-root.{theme} .rd-alt {{ background: transparent; border: 1px solid {line_strong}; border-radius: 8px; padding: 12px; min-height: 0; }}
 .rd-root.{theme} .rd-alt:hover {{ background-color: {raised}; }}
-.rd-root.{theme} .rd-popover, .rd-root.{theme}.rd-popover {{ background-color: {ground}; border: 1px solid {line}; border-radius: 8px; padding: 12px; }}
+.rd-root.{theme}.rd-popover {{ background-color: transparent; border: none; border-radius: 0; box-shadow: none; padding: 0; }}
+.rd-root.{theme}.rd-popover > contents {{ background-color: {ground}; color: {text}; border: 1px solid {line}; border-radius: 8px; padding: 12px; box-shadow: none; }}
+.rd-root.{theme}.rd-popover > arrow {{ background-color: {ground}; border-color: {line}; }}
 .rd-root.{theme} .rd-scroll, .rd-root.{theme} scrolledwindow, .rd-root.{theme} viewport {{ background: transparent; }}
 "#,
         ground = c.ground,
