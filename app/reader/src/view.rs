@@ -1297,11 +1297,11 @@ impl Inner {
                             table.attach(&cell, c as i32, r as i32, 1, 1);
                         }
                     }
-                    let scroll = gtk::ScrolledWindow::new();
-                    scroll.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
-                    scroll.set_propagate_natural_height(true);
-                    scroll.set_child(Some(&table));
-                    boxv.append(&scroll);
+                    // Keep the table in the normal height-for-width flow. A
+                    // horizontal ScrolledWindow breaks height-for-width and
+                    // measures the grid at its minimum width, turning a
+                    // wrapped table into thousands of pixels of blank space.
+                    boxv.append(&table);
                     if *truncated {
                         let note = gtk::Label::new(Some("The table is cut to the contract's bounds."));
                         note.add_css_class("rd-section-note");
