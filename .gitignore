@@ -22,3 +22,5 @@ artifacts/
 *.sqlite3*
 connection.json
 .DS_Store
+.sill-cohort/
+extension/schemas/gschemas.compiled
