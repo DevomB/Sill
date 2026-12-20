@@ -464,6 +464,23 @@ class ModelWritingPipelineTests(PipelineCase):
         found = self.ask("library.list", {"view": "all", "query": "Rewritten", "limit": 10})["result"]
         self.assertEqual(found["count"], 0)
 
+class ShutdownTests(PipelineCase):
+    def test_stop_unblocks_worker_waiting_for_a_service_step(self):
+        pipe, _ranker, _transport = self.make(fixture_tables(), start_thread=True)
+        response = self.ask("update.request", {})
+        self.assertTrue(response["ok"], response)
+        deadline = time.monotonic() + 2
+        while pipe._jobs.qsize() == 0 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertEqual(pipe._jobs.qsize(), 1)
+        worker = pipe._worker
+        self.assertIsNotNone(worker)
+        self.assertTrue(worker.is_alive())
+        self.assertTrue(pipe.stop(timeout=2))
+        self.assertFalse(worker.is_alive())
+        self.assertFalse(pipe.running)
+        self.assertIsNone(self.store.note("failed_update_at"))
+
 class PumpLoopTests(unittest.TestCase):
     def test_threaded_pipeline_progresses_under_a_pumping_loop(self):
         # The daemon's GLib loop calls service.pump() on a timer. Here a timer plays that role:

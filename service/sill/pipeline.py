@@ -36,6 +36,9 @@ MAX_RECORDED_REQUESTS = 200
 class _Offline(Exception):
     """The connection was found gone mid-pass."""
 
+class _Stopped(Exception):
+    """The service is stopping; the pass must unwind without touching the store."""
+
 class OfflineProbe:
     """Whether Sill has a working connection. Injected; the default never reaches the network."""
 
@@ -124,6 +127,7 @@ class Pipeline:
         self.last_outcome: UpdateOutcome | None = None
         self._checking = False
         self._offline_seen = False
+        self._stopped = threading.Event()
 
     @property
     def running(self) -> bool:
@@ -152,6 +156,8 @@ class Pipeline:
     def request(self) -> dict:
         """`update.request`: refuse when already running, offline, or at the call limit."""
         with self._lock:
+            if self._stopped.is_set():
+                raise ContractError("offline", "Sill is shutting down.")
             if self._state.running:
                 raise ContractError("busy", "An update is already running.")
             if self.offline_probe.is_offline():
@@ -163,7 +169,8 @@ class Pipeline:
             self._state.running = True
             self._checking = True
             self._offline_seen = False
-        self.store.touch("status")
+        if getattr(self.store, "_topics", None) is not None:
+            self.store.touch("status")
         if self._start_thread:
             self._worker = threading.Thread(target=self._work, name="sill-update", daemon=True)
             self._worker.start()
@@ -171,6 +178,8 @@ class Pipeline:
 
     def run_step(self, timeout: float = 0.05) -> bool:
         """Run one store step the worker is waiting for, if any. Returns True when one ran."""
+        if self._stopped.is_set():
+            return False
         try:
             job = self._jobs.get(timeout=timeout)
         except queue.Empty:
@@ -198,7 +207,28 @@ class Pipeline:
         worker = self._worker
         if worker is not None:
             worker.join(timeout)
-            self._worker = None
+            if not worker.is_alive():
+                self._worker = None
+
+    def stop(self, timeout: float | None = 10.0) -> bool:
+        """Ask a running pass to unwind and join its worker before the store closes.
+
+        Returns True when no worker thread remains. The worker wakes from any
+        service-step wait within one poll interval and never touches the store
+        again after the stop flag is set.
+        """
+        self._stopped.set()
+        with self._lock:
+            worker = self._worker
+        if worker is not None:
+            worker.join(timeout)
+        alive = worker is not None and worker.is_alive()
+        with self._lock:
+            if not alive:
+                self._worker = None
+                self._state.running = False
+                self._checking = False
+        return not alive
 
     def run_blocking(self) -> None:
         """Run the pass on this thread; each store step runs at once (single-threaded services)."""
@@ -208,18 +238,28 @@ class Pipeline:
 
     def _queue(self, func):
         """Hand `func` to the service thread; the reply comes back as a one-item queue."""
+        if self._stopped.is_set():
+            raise _Stopped()
         reply: queue.Queue = queue.Queue(maxsize=1)
         self._jobs.put((func, reply))
         return reply
 
     def _answer(self, reply):
-        status, value = reply.get()
+        while True:
+            try:
+                status, value = reply.get(timeout=0.05)
+                break
+            except queue.Empty:
+                if self._stopped.is_set():
+                    raise _Stopped()
         if status == "error":
             raise value
         return value
 
     def _call(self, func):
         """Run `func` in a store transaction on the service thread and wait for its result."""
+        if self._stopped.is_set():
+            raise _Stopped()
         if not self._start_thread:
             # Single-threaded service: the pass runs in place on the calling thread.
             return func()
@@ -238,28 +278,36 @@ class Pipeline:
 
     def _work(self) -> None:
         outcome = UpdateOutcome()
+        stopped = False
         try:
             outcome = self._run_worker()
+        except _Stopped:
+            stopped = True
+            outcome.failed, outcome.reason = True, "stopped"
         except _Offline as error:
             outcome.failed, outcome.reason = True, "offline"
             with self._lock:
                 self._offline_seen = True
             outcome.requests = list(getattr(self.fetcher, "record", []))
-        except Exception as error:  # an update never crashes the service; status says it failed
+        except Exception as error: # an update never crashes the service; status says it failed
             outcome.failed = True
             outcome.reason = outcome.reason or type(error).__name__
             outcome.requests = list(getattr(self.fetcher, "record", []))
         self.last_outcome = outcome
+        if not stopped:
+            with self._lock:
+                self._state.last_report = {
+                    "fetched": len(outcome.fetched), "partial": len(outcome.partial),
+                    "unavailable": len(outcome.unavailable), "failed": outcome.failed,
+                    "reason": outcome.reason, "selection": outcome.selection,
+                }
+            try:
+                self._call(lambda: self._finish(outcome))
+            except Exception:
+                pass
         with self._lock:
-            self._state.last_report = {
-                "fetched": len(outcome.fetched), "partial": len(outcome.partial),
-                "unavailable": len(outcome.unavailable), "failed": outcome.failed,
-                "reason": outcome.reason, "selection": outcome.selection,
-            }
-        try:
-            self._call(lambda: self._finish(outcome))
-        except Exception:
-            pass
+            self._state.running = False
+            self._checking = False
 
     def _finish(self, outcome: UpdateOutcome) -> None:
         """The last step: the update's end time, requests log and status change, one transaction."""
