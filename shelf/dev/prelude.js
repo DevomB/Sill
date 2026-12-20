@@ -122,12 +122,26 @@ const ROUTES = {
 };
 const clientLogPath = `${GLib.getenv('XDG_RUNTIME_DIR')}/testwin.log`;
 function clientLog() {
+    let contents;
     try {
-        return new TextDecoder().decode(GLib.file_get_contents(clientLogPath)[1])
-            .split('\n').filter(Boolean).map(line => JSON.parse(line));
+        contents = GLib.file_get_contents(clientLogPath)[1];
     } catch (e) {
         return [];
     }
+    const lines = new TextDecoder().decode(contents).split('\n').filter(Boolean);
+    const events = [];
+    for (const [i, line] of lines.entries()) {
+        try {
+            events.push(JSON.parse(line));
+        } catch (e) {
+            // A writer appends one line at a time; a partial trailing line is
+            // still being written, not a corrupt log.
+            if (i === lines.length - 1)
+                break;
+            throw e;
+        }
+    }
+    return events;
 }
 function routeState(route) {
     return Main.extensionManager.lookup(ROUTES[route])?.stateObj ?? null;

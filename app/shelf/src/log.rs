@@ -20,11 +20,13 @@ static SENDER: LazyLock<Option<Sender<Value>>> = LazyLock::new(|| {
                 if let Some(object) = event.as_object_mut() {
                     object.insert("win".to_owned(), Value::String("Shelf".to_owned()));
                 }
-                if let Some(file) = file.as_mut() {
-                    if serde_json::to_writer(&mut *file, &event).is_ok() {
-                        let _ = file.write_all(b"\n");
-                        let _ = file.flush();
-                    }
+                if let Some(file) = file.as_mut()
+                    && let Ok(mut line) = serde_json::to_vec(&event)
+                {
+                    // One write keeps concurrent readers from seeing half a line.
+                    line.push(b'\n');
+                    let _ = file.write_all(&line);
+                    let _ = file.flush();
                 }
             }
         })
