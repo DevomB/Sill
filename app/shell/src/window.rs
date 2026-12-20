@@ -35,6 +35,8 @@ pub struct Shell {
     closed: Rc<Cell<bool>>,
     current: RefCell<View>,
     settings_origin: Cell<View>,
+    library_from_reader: Cell<bool>,
+    reader_return_article: RefCell<Option<String>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -117,14 +119,14 @@ impl Shell {
                     }
                 }
             },
-            {
-                let shell_slot = shell_slot.clone();
-                move || {
-                    if let Some(shell) = shell_slot.borrow().as_ref().and_then(Weak::upgrade) {
-                        shell.return_to_reader();
-                    }
+        {
+            let shell_slot = shell_slot.clone();
+            move || {
+                if let Some(shell) = shell_slot.borrow().as_ref().and_then(Weak::upgrade) {
+                    shell.close_library();
                 }
-            },
+            }
+        },
         );
         stack.add_named(&library.root, Some("library"));
 
@@ -158,10 +160,12 @@ impl Shell {
             library,
             settings,
             reader,
-            closed,
-            current,
-            settings_origin: Cell::new(View::Reader),
-        });
+        closed,
+        current,
+        settings_origin: Cell::new(View::Reader),
+        library_from_reader: Cell::new(false),
+        reader_return_article: RefCell::new(None),
+    });
         *shell_slot.borrow_mut() = Some(Rc::downgrade(&shell));
         {
             // Library rows use Pango markup for search hits; redraw them
@@ -185,6 +189,7 @@ impl Shell {
         // A plain launch has no article intent. The design's suggested
         // behavior for that undefined case is the Library on Kept, not an
         // empty reader page.
+        self.library_from_reader.set(false);
         self.stack.set_visible_child_name("library");
         *self.current.borrow_mut() = View::Library;
         self.library.focus_default(false);
@@ -215,10 +220,49 @@ impl Shell {
         }
     }
 
+    /// Closes the Library back to the reader when it was opened from it;
+    /// otherwise closes the window so focus returns to the shelf.
+    fn close_library(&self) {
+        if self.library_from_reader.get() && self.show_reader() {
+            self.window.present();
+        } else {
+            self.window.close();
+        }
+    }
+
+    /// Routes the reader's close: back to Library with focus on the row it
+    /// came from, or closing the window so focus returns to the shelf.
+    pub fn reader_closed(&self) {
+        if let Some(article) = self.reader_return_article.borrow_mut().take() {
+            self.library_from_reader.set(false);
+            self.stack.set_visible_child_name("library");
+            *self.current.borrow_mut() = View::Library;
+            if !self.library.focus_article(&article) {
+                self.library.focus_default(false);
+            }
+            self.window.present();
+        } else {
+            self.window.close();
+        }
+    }
+
     pub fn show_library(&self, focus_search: bool) {
+        let from = *self.current.borrow();
+        if from != View::Settings {
+            self.library_from_reader.set(from == View::Reader);
+        }
         self.stack.set_visible_child_name("library");
         *self.current.borrow_mut() = View::Library;
-        self.library.focus_default(focus_search);
+        if focus_search {
+            self.library.focus_default(true);
+        } else if from == View::Reader {
+            let article = self.reader_return_article.borrow().clone();
+            if !article.as_deref().is_some_and(|article| self.library.focus_article(article)) {
+                self.library.focus_default(false);
+            }
+        } else {
+            self.library.focus_default(false);
+        }
         self.window.present();
     }
 
@@ -244,6 +288,7 @@ impl Shell {
 
     pub fn open_article(&self, selection: &str, article: &str) {
         if let Some(reader) = &self.reader {
+            self.reader_return_article.borrow_mut().take();
             reader.open_article(Some(selection), article, &[]);
             self.show_reader();
             self.window.present();
@@ -256,6 +301,7 @@ impl Shell {
 
     fn open_article_from_library(&self, article: &str, nav: &[String]) {
         if let Some(reader) = &self.reader {
+            *self.reader_return_article.borrow_mut() = Some(article.to_owned());
             reader.open_article(None, article, nav);
             self.show_reader();
             self.window.present();

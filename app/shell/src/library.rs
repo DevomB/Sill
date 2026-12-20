@@ -277,6 +277,17 @@ impl LibraryView {
         }
     }
 
+    /// Puts focus back on a row by article id; false when the row is gone.
+    pub fn focus_article(&self, article: &str) -> bool {
+        let rows = self.ui.rows.borrow();
+        if let Some(row) = rows.iter().find(|row| row.id.as_str() == article) {
+            row.item.grab_focus();
+            true
+        } else {
+            false
+        }
+    }
+
     /// Redraws rows with the active palette after a theme change.
     pub fn restyle(&self) {
         self.ui.render();

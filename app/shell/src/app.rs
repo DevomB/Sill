@@ -35,6 +35,7 @@ enum Intent {
     OpenArticle(String, String),
     OpenLibrary(bool),
     OpenSettings(String),
+    ReaderClosed,
 }
 
 /// The application id for a profile: the installed id, or the id with the
@@ -137,6 +138,18 @@ fn startup(app: &adw::Application, state: &Rc<RefCell<AppState>>, profile: &str)
     }
     app.add_action(&settings);
 
+    let reader_closed = gio::SimpleAction::new("reader-closed", None);
+    {
+        let weak = app.downgrade();
+        let state = state.clone();
+        reader_closed.connect_activate(move |_, _| {
+            if let Some(app) = weak.upgrade() {
+                dispatch(&app, &state, Intent::ReaderClosed);
+            }
+        });
+    }
+    app.add_action(&reader_closed);
+
     let app_for_connect = app.clone();
     let state_for_connect = state.clone();
     let profile = profile.to_owned();
@@ -223,6 +236,7 @@ fn dispatch(app: &adw::Application, original_state: &Rc<RefCell<AppState>>, inte
         Intent::OpenArticle(selection, article) => shell.open_article(&selection, &article),
         Intent::OpenLibrary(focus_search) => shell.show_library(focus_search),
         Intent::OpenSettings(name) => shell.show_settings(Tab::from_name(&name).unwrap_or(Tab::Interests)),
+        Intent::ReaderClosed => shell.reader_closed(),
     }
 }
 
@@ -336,11 +350,11 @@ fn make_reader(app: &adw::Application, service: Rc<Service>) -> Rc<dyn ReaderHos
     let callbacks = Callbacks {
         on_close: {
             let weak = weak.clone();
-            Rc::new(move || {
-                if let Some(app) = weak.upgrade() {
-                    app.quit();
-                }
-            })
+        Rc::new(move || {
+            if let Some(app) = weak.upgrade() {
+                app.activate_action("reader-closed", None);
+            }
+        })
         },
         on_library: {
             let weak = weak.clone();
