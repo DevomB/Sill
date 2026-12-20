@@ -1928,6 +1928,15 @@ fn mark_seen(ui: &Rc<RefCell<Ui>>, source: &'static str) {
     });
 }
 
+/// Stored topic codes that read differently in plain text.
+fn topic_label(topic: &str) -> String {
+    if topic.eq_ignore_ascii_case("ai") {
+        "AI".to_owned()
+    } else {
+        topic.to_owned()
+    }
+}
+
 fn feedback_confirmation(result: &doc::Feedback) -> String {
     match result.scope {
         doc::Scope::Difficulty => match result.detail.as_ref() {
@@ -1936,13 +1945,18 @@ fn feedback_confirmation(result: &doc::Feedback) -> String {
             None if result.direction == doc::Direction::More => "at this difficulty".to_owned(),
             None => "less at this difficulty".to_owned(),
         },
-        _ => {
+        scope => {
             let direction = if result.direction == doc::Direction::More {
                 "more"
             } else {
                 "less"
             };
-            let name = result.name.as_deref().unwrap_or("");
+            let raw = result.name.as_deref().unwrap_or("");
+            let name = if scope == doc::Scope::Topic {
+                topic_label(raw)
+            } else {
+                raw.to_owned()
+            };
             format!("{direction} {name}")
         }
     }
@@ -3175,14 +3189,14 @@ fn build_summary(
         container.append(&heading);
         let choices: Vec<(doc::Chip, String)> = if more {
             vec![
-                (doc::Chip::MoreTopic, row.topic.clone()),
+                (doc::Chip::MoreTopic, topic_label(&row.topic)),
                 (doc::Chip::MoreSubject, row.subject.clone()),
                 (doc::Chip::MoreSource, row.source.name.clone()),
                 (doc::Chip::MoreDifficulty, "This difficulty".to_owned()),
             ]
         } else {
             vec![
-                (doc::Chip::LessTopic, row.topic.clone()),
+                (doc::Chip::LessTopic, topic_label(&row.topic)),
                 (doc::Chip::LessSubject, row.subject.clone()),
                 (doc::Chip::LessSource, row.source.name.clone()),
                 (doc::Chip::TooBasic, "Too basic".to_owned()),

@@ -71,19 +71,26 @@ def selection_size(store, now: str, limit: int, *, refresh: bool = False) -> int
     return max(MIN_SIZE, min(MAX_SIZE, limit, size))
 
 
+# Stored topic codes that read differently in plain Why lines.
+_TOPIC_LABELS = {"ai": "AI"}
+
+def _topic_label(topic: str) -> str:
+    return _TOPIC_LABELS.get(topic.casefold(), topic)
+
 def why_for(row, settings_doc: dict, notes: list | None = None) -> tuple[str, str]:
     """The ranker's why code and plain template line for one article."""
     notes = notes or []
     name = row["topic"]
+    label = _topic_label(name)
     if row["kind"] == "primer":
         return "primer", "A primer. It uses arithmetic only."
     if row["neighbour_of"] is not None:
-        return "neighbour", f"Next to {row['neighbour_of']}, which you follow."
+        return "neighbour", f"Next to {_topic_label(row['neighbour_of'])}, which you follow."
     for note in notes:
         if note["direction"] != "more":
             continue
         if note["scope"] == "topic" and note["topic"] == name:
-            return "asked_more_topic", f"You asked for more on {name}."
+            return "asked_more_topic", f"You asked for more on {label}."
         if note["scope"] == "subject" and note["subject"] == row["subject"]:
             return "asked_more_subject", f"You asked for more on {row['subject']}."
         if note["scope"] == "source" and _source_key(note["source_name"]) == _source_key(row["source_name"]):
@@ -96,7 +103,7 @@ def why_for(row, settings_doc: dict, notes: list | None = None) -> tuple[str, st
         word in name.casefold() for word in ("quantitative", "market", "finance")) else "Economics and finance"
     if settings_doc["level"]["stretch"] and settings_doc["level"]["areas"].get(area) in ("new", "comfortable"):
         return "stretch", "A step harder, at your level."
-    return "follows_topic", f"You follow {name}."
+    return "follows_topic", f"You follow {label}."
 
 
 def _eligible(store, row) -> bool:
