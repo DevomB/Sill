@@ -4,14 +4,19 @@ Model worker commits:
 - `9a79b676ad33a19163f99cbdb1649fa27f17c463` — switch model chain to r14 identifiers (`beam-contributor` primary, `glyph-cluster` fallback).
 - `0d5d1aebc88960825cd2da36d0db55a179240a35` — validated model writing, availability states and bounded fallback chain.
 - `545ec552ecd2a9280561bbc36f52046a66d2f915` — factual prompt preservation instructions plus fake-API and pipeline evidence tests.
+- `c0e30bffc197a0ab1c591cc6463b324a62ccd6e0` — `Pipeline.stop()` clean worker shutdown for daemon close.
+- `34d2ac73bbdb7bb73c0a601133561f79122c4f7e` — memory-guard shedding wired into pipeline and writer.
+- `e59e0ff9049bc0b53c9dc4a653f05ef2570868b6` — Pipeline default constructs a real `memory.Guard` honoring `SILL_MEMORY_SOFT_MB`.
+- `7a7572808bdd06eed351b64f008e97aeb8b6a863` — test that the default guard honors `SILL_MEMORY_SOFT_MB`.
 
-Final service verification after the last edit (working-tree content committed as `545ec552`):
+Final integrated service verification after the last edit (`7a75728`, with source `22e1531`):
 
 ```sh
 flock .git/sill-worker.lock env PYTHONPATH=service python3 -m unittest discover -s service/tests
+python3 contract/check.py
 ```
 
-Result: `Ran 502 tests in 10.713s` — `OK`. No live model, network or GNOME session calls were made by this worker.
+Result: `Ran 513 tests in 10.665s` — `OK`; contract `check.py` exit 0. No live model, network or GNOME session calls were made by this worker.
 
 ## A14 — Offline cold restart keeps selection, summaries and text
 
@@ -64,6 +69,13 @@ Live sample status: the authorized two-call live budget was already spent by the
 - Source-owned `test_agent_a_ext.BoundaryTests.test_generation_is_behind_the_replaceable_inference_adapter` and `test_desktop_specific_code_is_in_dbus_transport_only` pass in the 502-test run; `test_export` checks stored records/export in source commits.
 - Generation uses one OpenAI-compatible adapter module (`service/sill/inference.py`) with no CLI/tools/hooks/MCP; writer calls `client.complete` through the replaceable boundary. No desktop GTK imports in model modules.
 - Stored records inspectable via `test_data`/`test_models_scheduler`; full inspection is shared with source/lead.
+
+## A30 — Service memory guard in the live daemon path
+
+- `service/sill/memory.py` provides PSS sampling, `limit_mb()` honoring `SILL_MEMORY_SOFT_MB` (default 200 MB) and `Guard(soft_mb, read).over()`.
+- `Pipeline(..., guard=...)` defaults to a sentinel that builds `memory.Guard(soft_mb=memory.limit_mb() or None)`; explicit `guard=None` disables guarding. Before ingestion, after ingestion, before ranking/preparing and before every writer attempt, a refusal sheds the pass with `memory_shed`, records `failed_update_at`, publishes no pending selection and makes no model call; the writer also checks before ledger reservation.
+- Source `22e1531` removed the explicit `guard=memory.Guard()` from `_daemon_updater`, so the live daemon inherits the default and honors `SILL_MEMORY_SOFT_MB`.
+- Tests in the 513-test run: `test_pipeline.ShutdownTests` (default guard real, `SILL_MEMORY_SOFT_MB=123.5`, explicit disabled, pre/post-ingestion shed, writer no-call), `test_writer.WriterChainTests.test_memory_guard_stops_before_reserving_or_calling`, and source `test_agent_a_ext.DaemonGuardWiringTests` (default 200, env 37.5, disabled 0).
 
 ## Skipped / open live checks (honest status)
 
