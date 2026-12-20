@@ -3,8 +3,10 @@
 
 Standard library only. Every generated path is derived from PREFIX, HOME and the XDG base
 directories; nothing here is tied to a particular user or machine. Installing writes files
-but never launches Sill, starts a service, makes a network or model call, or touches the
-live GNOME session. Removing the package preserves user data unless --purge-data is given.
+but never launches Sill, starts a service, makes a network or model call, or changes GNOME
+settings. When a session D-Bus is present it asks the bus to rescan activation files so new
+services work without logging out. Removing the package preserves user data unless
+--purge-data is given.
 
 Installed layout (all derived from the environment/flags):
   $BINDIR/sill-service                     POSIX wrapper: python3 -m sill with installed service
@@ -25,6 +27,7 @@ import os
 import re
 import shlex
 import sqlite3
+import subprocess
 import stat
 import sys
 from dataclasses import dataclass
@@ -431,6 +434,46 @@ def _install_service_tree(runner: Runner, source_pkg: Path, target_pkg: Path) ->
             runner.copy_file(current / filename, target_dir / filename, mode=0o644)
 
 
+def refresh_session_dbus(environ=os.environ) -> None:
+    """Best-effort refresh of session-bus activation files.
+
+    dbus-broker-launch may not notice a user services directory created after the
+    session bus started; ReloadConfig makes new Activation files usable without a
+    logout/login. No-op when no session bus is present or SILL_SKIP_DBUS_RELOAD=1.
+    """
+    if env_flag(environ, "SILL_SKIP_DBUS_RELOAD"):
+        return
+    address = environ.get("DBUS_SESSION_BUS_ADDRESS", "")
+    runtime_dir = environ.get("XDG_RUNTIME_DIR")
+    runtime_bus = Path(runtime_dir) / "bus" if runtime_dir else None
+    if not address and not (runtime_bus is not None and runtime_bus.is_socket()):
+        return
+    attempts = (
+        ["busctl", "--user", "call", "org.freedesktop.DBus", "/org/freedesktop/DBus",
+         "org.freedesktop.DBus", "ReloadConfig"],
+        ["dbus-send", "--session", "--print-reply", "--dest=org.freedesktop.DBus",
+         "/org/freedesktop/DBus", "org.freedesktop.DBus.ReloadConfig"],
+    )
+    errors = []
+    for command in attempts:
+        try:
+            completed = subprocess.run(command, env=environ, text=True,
+                                       capture_output=True, timeout=5)
+        except FileNotFoundError:
+            continue
+        except (OSError, subprocess.SubprocessError) as error:
+            errors.append(str(error))
+            continue
+        if completed.returncode == 0:
+            print("sill-package: refreshed session D-Bus activation")
+            return
+        detail = (completed.stderr or completed.stdout).strip()
+        errors.append(detail or f"{command[0]} exited {completed.returncode}")
+    detail = " ".join(" ".join(error.split()) for error in errors if error) \
+        or "no busctl or dbus-send available"
+    print(f"sill-package: warning: could not refresh session D-Bus activation "
+          f"({detail}); log out and back in if activation fails", file=sys.stderr)
+
 def install_backend(args=None, environ=os.environ, paths: Paths | None = None,
                     runner: Runner | None = None) -> Runner:
     """Install the backend. Returns the Runner so callers can inspect the actions."""
@@ -493,6 +536,8 @@ def install_backend(args=None, environ=os.environ, paths: Paths | None = None,
     }
     runner.write(paths.install_marker, json.dumps(marker, indent=1, sort_keys=True) + "\n",
                  mode=0o644)
+    if not dry_run and not runner.dry_run:
+        refresh_session_dbus(environ)
     return runner
 
 
@@ -565,6 +610,8 @@ def uninstall_backend(args=None, environ=os.environ, paths: Paths | None = None,
             runner.remove_dir(target)
         else:
             runner._say("purge data directory", target, ABSENT)
+    if not dry_run and not runner.dry_run:
+        refresh_session_dbus(environ)
     return runner
 
 

@@ -16,6 +16,12 @@ TMP="$(mktemp -d "${TMPDIR:-/tmp}/sill-desktop-test.XXXXXX")"
 cleanup() { rm -rf -- "${TMP}"; }
 trap cleanup EXIT
 
+# Never see the caller's live session or its D-Bus activation state.
+export XDG_RUNTIME_DIR="${TMP}/runtime"
+mkdir -p "${XDG_RUNTIME_DIR}"
+chmod 0700 "${XDG_RUNTIME_DIR}"
+unset DBUS_SESSION_BUS_ADDRESS SILL_SKIP_DBUS_RELOAD SILL_PROFILE
+
 export HOME="${TMP}/home"
 export XDG_DATA_HOME="${HOME}/.local/share"
 export XDG_CONFIG_HOME="${HOME}/.config"
@@ -56,10 +62,25 @@ export SILL_RELEASE_DIR="${RELEASE_DIR}"
 export SILL_START_AT_LOGIN=0
 export SILL_PURGE_DATA=0
 
+# Stub busctl so the session-bus refresh path is exercised without touching the
+# caller's real session bus.
+STUB_BIN="${TMP}/stub-bin"
+mkdir -p "${STUB_BIN}"
+cat > "${STUB_BIN}/busctl" <<'STUB'
+#!/usr/bin/env sh
+printf '%s\n' "$*" >> "${SILL_STUB_BUSCTL_LOG:?}"
+exit 0
+STUB
+chmod +x "${STUB_BIN}/busctl"
+export SILL_STUB_BUSCTL_LOG="${TMP}/busctl.log"
+export PATH="${STUB_BIN}:${PATH}"
+export DBUS_SESSION_BUS_ADDRESS="unix:path=${TMP}/session-bus"
+
 # 1. Dry run changes nothing.
 SILL_DRY_RUN=1 bash "${ROOT}/packaging/desktop/install.sh" >"${TMP}/dry-run.log"
 check '[ ! -e "${BINDIR}/sill" ] && [ ! -e "${DESKTOP_FILE}" ] && [ ! -e "${EXT_DEST}" ]' "install --dry-run makes no changes"
 check 'grep -q "dry-run" "${TMP}/dry-run.log"' "install --dry-run prints planned actions"
+check '[ ! -e "${SILL_STUB_BUSCTL_LOG}" ]' "install --dry-run does not refresh session D-Bus activation"
 
 # 2. Install using coordinator env contract.
 SILL_DRY_RUN=0 bash "${ROOT}/packaging/desktop/install.sh" >"${TMP}/install.log"
@@ -89,6 +110,8 @@ done
 check 'cmp -s "${ROOT}/app/assets/fonts/IBM-Plex-OFL.txt" "${PREFIX}/assets/fonts/IBM-Plex-OFL.txt" && cmp -s "${ROOT}/app/assets/fonts/Newsreader-OFL.txt" "${XDG_DATA_HOME}/fonts/sill/Newsreader-OFL.txt"' "OFL license texts match source"
 check '[ -f "${MANIFEST}" ]' "install manifest written"
 check '[ ! -e "${XDG_CONFIG_HOME}/dconf" ] && [ ! -e "${XDG_CONFIG_HOME}/autostart" ]' "install writes no dconf or autostart settings (extension stays disabled)"
+check 'grep -q "refreshed session D-Bus activation" "${TMP}/install.log"' "install refreshes session D-Bus activation"
+check 'grep -q -- "--user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig" "${SILL_STUB_BUSCTL_LOG}"' "install calls session bus ReloadConfig"
 
 # 3. No machine-specific or development-profile strings in package artifacts.
 check '! grep -R -I -n -E "/home/kryptik|dev-[ab]|sill-dev-" "${DESKTOP_FILE}" "${DBUS_APP}" "${DBUS_SHELF}" "${EXT_DEST}"' "installed desktop/extension files contain no /home/kryptik or dev-profile strings"
@@ -101,6 +124,7 @@ check '[ "$(sha256sum "${XDG_DATA_HOME}/sill/state.json" | awk "{print \$1}")" =
 # 5. Uninstall dry-run changes nothing.
 SILL_DRY_RUN=1 bash "${ROOT}/packaging/desktop/uninstall.sh" >"${TMP}/uninstall-dry.log"
 check '[ -x "${BINDIR}/sill" ] && [ -d "${EXT_DEST}" ]' "uninstall --dry-run makes no changes"
+check '[ "$(wc -l < "${SILL_STUB_BUSCTL_LOG}")" -eq 1 ]' "uninstall --dry-run does not refresh session D-Bus activation"
 
 # 6. Uninstall removes installed files only, preserving user data and unrelated files.
 SILL_DRY_RUN=0 bash "${ROOT}/packaging/desktop/uninstall.sh" >"${TMP}/uninstall.log"
@@ -112,10 +136,13 @@ check '[ ! -e "${PREFIX}/assets/fonts" ] && [ ! -e "${XDG_DATA_HOME}/fonts/sill"
 check '[ ! -e "${MANIFEST}" ] && [ ! -e "${XDG_DATA_HOME}/sill-desktop" ]' "uninstall removes manifest and its directory"
 check '[ -f "${XDG_DATA_HOME}/sill/state.json" ] && [ "$(sha256sum "${XDG_DATA_HOME}/sill/state.json" | awk "{print \$1}")" = "${STATE_SHA}" ]' "uninstall preserves user data under XDG_DATA_HOME/sill"
 check '[ -f "${XDG_DATA_HOME}/fonts/other/keep.ttf" ] && [ -f "${XDG_DATA_HOME}/applications/other.desktop" ]' "uninstall preserves unrelated files in shared XDG directories"
+check 'grep -q "refreshed session D-Bus activation" "${TMP}/uninstall.log"' "uninstall refreshes session D-Bus activation"
+check '[ "$(wc -l < "${SILL_STUB_BUSCTL_LOG}")" -eq 2 ]' "uninstall calls session bus ReloadConfig once"
 
 # 7. Second uninstall is harmless.
 SILL_DRY_RUN=0 bash "${ROOT}/packaging/desktop/uninstall.sh" >"${TMP}/uninstall2.log"
 check '[ -f "${XDG_DATA_HOME}/sill/state.json" ]' "repeated uninstall is idempotent and keeps user data"
+check '[ "$(wc -l < "${SILL_STUB_BUSCTL_LOG}")" -eq 2 ]' "repeated uninstall does not refresh session D-Bus activation"
 
 echo "desktop packaging test: ${pass} passed, ${fail} failed"
 [ "${fail}" -eq 0 ]

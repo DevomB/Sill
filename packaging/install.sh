@@ -160,7 +160,9 @@ if [ "${DRY_RUN}" = 1 ]; then
     backend_args+=(--dry-run)
 fi
 sill_log "backend: ${SILL_PYTHON} ${BACKEND} ${backend_args[*]}"
-"${SILL_PYTHON}" "${BACKEND}" "${backend_args[@]}"
+# The desktop step runs last and refreshes session D-Bus activation once for
+# all newly written service files (app, shelf and backend).
+SILL_SKIP_DBUS_RELOAD=1 "${SILL_PYTHON}" "${BACKEND}" "${backend_args[@]}"
 
 # --- desktop (binaries, fonts/licenses, desktop entry, extension, activation) ---
 desktop_args=(--prefix "${SILL_PREFIX}"

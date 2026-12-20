@@ -28,7 +28,7 @@ bash packaging/desktop/install.sh --dry-run
 PREFIX="$HOME/.local" XDG_DATA_HOME="$HOME/.local/share" bash packaging/desktop/install.sh
 ```
 
-Installation copies files only. It does **not** launch Sill, enable the GNOME Shell extension, write autostart entries, or change GNOME settings.
+Installation copies files only and refreshes the session D-Bus activation configuration (when a session bus is running) so the new service files take effect immediately. It does **not** launch Sill, enable the GNOME Shell extension, write autostart entries, or change GNOME settings.
 
 Installed paths:
 
@@ -49,7 +49,32 @@ Installed paths:
 - The shelf is a separate GTK process started on demand over D-Bus and pinned below normal windows by the extension. Enable the extension (below) to use it; it is intentionally **not** enabled by default.
 - `sill-reader` (when built) is a standalone diagnostic/debugging window for a single article: `sill-reader <article-id>`.
 - `SILL_PROFILE` selects a development profile and data directory (`$XDG_DATA_HOME/sill-<profile>`). Leave it unset for normal use.
-- After installing or updating the extension for the first time, log out and back in so GNOME Shell scans the extension directory and D-Bus activation files.
+- After installing or updating the extension for the first time, log out and back in so GNOME Shell scans the extension directory and compiled schema. D-Bus activation files are refreshed in the running session bus by the installer and work without a logout.
+
+## Development profile (dev-b and similar)
+
+For a development profile, the shelf, application and service use profiled bus
+names (`invalid.sill.Sill.DevB`, `invalid.sill.Sill.Shelf.DevB`,
+`invalid.sill.Sill.Service.DevB`). Write matching activation files for the
+checkout binaries so the extension can start them on demand without a manually
+hidden shelf/service process:
+
+```sh
+./packaging/dev-activation.sh --profile dev-b
+
+# Match a custom service data directory (default is sill-<profile>):
+./packaging/dev-activation.sh --profile dev-b \
+  --data-dir "$XDG_DATA_HOME/sill-dev-a"
+
+# Remove the three dev files again:
+./packaging/dev-activation.sh --profile dev-b --remove
+```
+
+The helper writes `$XDG_DATA_HOME/dbus-1/services/*.DevB.service`, validates the
+profile name and executable paths, and calls `ReloadConfig` on the session bus.
+It never starts Sill or modifies GNOME. The GNOME Shell session hosting the
+extension must run with the same `SILL_PROFILE=dev-b` so it calls the profiled
+bus names.
 
 ## Enable the GNOME Shell extension (opt-in)
 
@@ -103,7 +128,8 @@ The fonts are installed as application assets in `$PREFIX/assets/fonts/` (the re
 
 - The extension's focus shortcut is a static schema default (`<Super><Shift>r`); Sill's Settings shortcut control does not yet update the GNOME keybinding.
 - Live GNOME presentation/stacking/focus checks remain user-gated and are not part of this installer; the installer never modifies the live session.
-- The extension is not enabled automatically, and D-Bus activation files installed while a session is already running may require a logout/login before the session bus and GNOME Shell see them.
+- The extension is not enabled automatically. After installing or updating, the GNOME Shell extension directory and compiled schema still require a logout/login so the shell scans them; session D-Bus activation files are refreshed immediately by the installer.
+- Development profiles are not installed by the product installer (which strips `SILL_PROFILE`); use `packaging/dev-activation.sh` to make their profiled activation names work.
 - There is no distribution package manager integration (no RPM/Flatpak); install/remove is the script-based user install described here.
 - `sill-reader` is a diagnostic front end and is optional if it was not built.
 - Product identifiers remain the placeholders `invalid.sill.Sill` / `invalid.sill.Sill.Service` and `sill-shelf@sill.invalid` until changed by the owner.

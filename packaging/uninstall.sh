@@ -126,7 +126,9 @@ if [ -f "${BACKEND}" ]; then
         backend_args+=(--dry-run)
     fi
     sill_log "backend: ${SILL_PYTHON} ${BACKEND} ${backend_args[*]}"
-    "${SILL_PYTHON}" "${BACKEND}" "${backend_args[@]}"
+    # Desktop removal refreshed activation for app/shelf; this script refreshes
+    # once more after the backend service file is removed.
+    SILL_SKIP_DBUS_RELOAD=1 "${SILL_PYTHON}" "${BACKEND}" "${backend_args[@]}"
 else
     sill_warn "backend uninstall module not found; skipping service removal"
 fi
@@ -135,6 +137,10 @@ if [ "${DRY_RUN}" = 1 ]; then
     sill_log "dry run complete; nothing was changed"
     exit 0
 fi
+
+# Desktop removal refreshed activation for its app/shelf entries; the backend
+# service entry is removed after that, so refresh once more after backend.
+sill_reload_dbus_activation
 
 if [ "${PURGE_DATA}" = 1 ]; then
     if [ -e "${SILL_XDG_DATA_HOME}/sill" ] || [ -L "${SILL_XDG_DATA_HOME}/sill" ]; then

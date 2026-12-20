@@ -9,6 +9,10 @@
 # Flags: --prefix DIR --bin-dir DIR --xdg-data-home DIR --dry-run --help
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../common/lib.sh
+. "${SCRIPT_DIR}/../common/lib.sh"
+
 usage() {
     sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
@@ -157,5 +161,6 @@ done
 if [ "$DRY_RUN" = 1 ]; then
     echo "[dry-run] would remove ${removed} installed file(s); user data untouched"
 else
+    sill_reload_dbus_activation
     echo "removed ${removed} installed desktop file(s); user data under ${XDG_DATA_HOME}/sill preserved"
 fi

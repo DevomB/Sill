@@ -7,10 +7,15 @@ fonts, desktop entries, GNOME Shell extension and shelf activation) lives in
 `packaging/desktop/`; the top-level `packaging/install.sh` and `packaging/uninstall.sh`
 drive both.
 
-Installing or removing the backend never launches Sill, starts/restarts a service, talks to
-the live session bus, downloads anything or calls a model. It only writes/removes files and
-never touches `~/.local/share/sill*` except `uninstall --purge-data`, which removes only the
-installed product's `$XDG_DATA_HOME/sill` directory and never a development profile's data.
+Installing or removing the backend writes/removes files and, when a session bus is
+reachable, asks `org.freedesktop.DBus` to reload its activation configuration
+(`org.freedesktop.DBus.ReloadConfig`) so the service `.service` file is picked up without
+a logout. It never launches Sill, starts/restarts a service, connects to Sill's own bus
+name, downloads anything or calls a model. It never touches `~/.local/share/sill*` except
+`uninstall --purge-data`, which removes only the installed product's
+`$XDG_DATA_HOME/sill` directory and never a development profile's data. Set
+`SILL_SKIP_DBUS_RELOAD=1` to disable the reload call (used by the top-level installer so
+the composed backend+desktop install reloads once).
 
 ## Layout
 
@@ -56,8 +61,9 @@ exported `SILL_REPO_ROOT`, `SILL_PREFIX`, `SILL_BINDIR`, `SILL_LIBDIR`,
 also accepts the same values through flags (the flags win).
 
 - `install` copies the service package, writes wrappers, the D-Bus activation file and the
-  install marker. It is idempotent and leaves existing user data untouched. With `--dry-run`
-  it prints every planned action and changes nothing.
+  install marker, then asks a reachable session bus to reload its activation configuration.
+  It is idempotent and leaves existing user data untouched. With `--dry-run` it prints every
+  planned action and changes nothing (and makes no bus call).
 - `install --start-at-login` additionally writes the autostart entry. An existing entry at
   that path that this package did not write is never overwritten (install fails with an
   error before touching it).
@@ -127,7 +133,10 @@ Behavior of the service process (`service/sill/__main__.py`, `dbus_transport.py`
 Logs go to stderr only (`sill: ...` lines); there is no persistent log file. Under D-Bus
 activation or autostart the session manager or journal captures stderr. The default profile
 is activated by writing the D-Bus service file; development profiles run from the checkout
-with `python3 -m sill --dev` and their own `SILL_PROFILE`/`SILL_DATA_DIR`.
+with `python3 -m sill --dev` and their own `SILL_PROFILE`/`SILL_DATA_DIR`. To activate
+development profiles on demand too, `packaging/dev-activation.sh --profile <dev-name>`
+writes matching `.DevX.service` files for the service, application and shelf and refreshes
+the session bus (never part of the installed product).
 
 ## Persistence, migration, retention, export and reset
 

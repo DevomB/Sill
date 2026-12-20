@@ -10,13 +10,18 @@ them:
 | `packaging/uninstall.sh` | Remove installed files, activation entries and opt-in startup; preserve user data unless `--purge-data`. |
 | `packaging/backend/` | Python service package, `sill-service`/`sill-backend` launchers, service D-Bus activation, opt-in login startup, diagnostics. See [backend/README.md](backend/README.md). |
 | `packaging/desktop/` | Rust binaries, fonts and OFL licenses, application entry, shelf/application activation, GNOME Shell extension. See [desktop/README.md](desktop/README.md). |
+| `packaging/dev-activation.sh` | Write/remove matching D-Bus activation files for a development profile (`dev-*`) from checkout binaries. |
 | `packaging/tests/test-clean-install.sh` | Isolated clean-install, dry-run, preserve-data and purge-data verification in a throwaway `HOME`/XDG tree. |
 
 Installation never launches Sill, never calls `gnome-extensions` or `gsettings`,
-never modifies the live GNOME session, and never downloads models or other
-runtime assets. Nothing is enabled at login unless you pass `--start-at-login`
-(or run `sill-backend autostart enable` later). The GNOME Shell extension is
-installed disabled and stays disabled until you enable it.
+never modifies GNOME settings or extension state, and never downloads models or
+other runtime assets. Install and uninstall ask an already-running session D-Bus
+bus to reload its activation configuration (`org.freedesktop.DBus.ReloadConfig`)
+so the new `.service` files work immediately without a logout; no bus call is
+made when no session bus is reachable or when `SILL_SKIP_DBUS_RELOAD=1`.
+Nothing is enabled at login unless you pass `--start-at-login` (or run
+`sill-backend autostart enable` later). The GNOME Shell extension is installed
+disabled and stays disabled until you enable it.
 
 ## Requirements
 
@@ -56,16 +61,55 @@ From the repository root:
 ./packaging/tests/test-clean-install.sh
 ```
 
-After installing, **log out and log back in once** so GNOME Shell notices the
-new extension directory and compiled schema, then enable it explicitly:
+Session D-Bus activation files are picked up immediately by the running bus
+(the installer refreshes it). **Log out and log back in once** so GNOME Shell
+notices the new extension directory and compiled schema, then enable the
+extension explicitly:
 
 ```sh
 gnome-extensions enable sill-shelf@sill.invalid
 ```
 
 Start Sill from the desktop's application entry (`Sill`) or with `sill`.
-The backend service starts on demand through D-Bus activation; it is not a
-systemd service and installation does not start it.
+The backend service, application and shelf start on demand through D-Bus
+activation; they are not systemd services and installation does not start
+them.
+
+## Development profile activation
+
+Development profiles (`dev-a`, `dev-b`, …) are selected with
+`SILL_PROFILE=dev-b`; their D-Bus names carry a matching suffix
+(`invalid.sill.Sill.DevB`, `invalid.sill.Sill.Shelf.DevB`,
+`invalid.sill.Sill.Service.DevB`). Product installs never write those names.
+To make the extension and shelf activate all three processes on demand from
+checkout binaries, generate matching activation files and refresh the session
+bus:
+
+```sh
+# From the repository root; defaults: app/target/debug/{sill,sill-shelf},
+# ./service, python3, data $XDG_DATA_HOME/sill-<profile>.
+./packaging/dev-activation.sh --profile dev-b
+
+# If the service uses a non-default data directory (for example the live
+# dev-b setup with sill-dev-a), pass it explicitly:
+./packaging/dev-activation.sh --profile dev-b \
+  --data-dir "$XDG_DATA_HOME/sill-dev-a"
+
+# Remove the profile's activation files again:
+./packaging/dev-activation.sh --profile dev-b --remove
+```
+
+The GNOME Shell process that hosts the extension must itself run with the same
+`SILL_PROFILE` (for example a nested Shell launched with `SILL_PROFILE=dev-b`).
+`dev-activation.sh` only writes/removes the three
+`$XDG_DATA_HOME/dbus-1/services/*.DevX.service` files and asks the session bus
+to reload; it never starts a process or changes GNOME. If no session bus is
+available, reload manually after the files exist:
+
+```sh
+busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+  org.freedesktop.DBus ReloadConfig
+```
 
 ## Installer options
 
@@ -168,7 +212,11 @@ Module-level checks:
 ```sh
 PYTHONPATH=service python3 -m unittest discover -s packaging/tests -p 'test_backend_packaging.py' -v
 ./packaging/tests/test-desktop-install.sh
+./packaging/tests/test-dev-activation.sh
 ```
+
+All packaging tests isolate `HOME`/XDG directories and stub any session bus
+call, so they never touch the live session.
 
 If another build/test is running in this checkout, serialize Python suite runs
 with `flock .git/sill-worker.lock`.
@@ -210,6 +258,11 @@ with `flock .git/sill-worker.lock`.
   window or enable the shelf extension, and it is off unless opted into.
 - No model or runtime assets are downloaded by design; Sill remains offline
   with respect to packaging.
+- Session D-Bus activation is refreshed automatically only when the session
+  bus is reachable and supports `ReloadConfig` (session `busctl`/`dbus-send`).
+  GNOME Shell still needs a logout/login to discover a newly installed
+  extension and schema. Development profiles are wired with
+  `packaging/dev-activation.sh` rather than the product installer.
 - The clean-install test verifies files and environment isolation, not a live
   GNOME Shell session; live-session behavior is covered by the phase 5/6
   harnesses under `shelf/tests/`.

@@ -15,6 +15,44 @@ sill_die() {
     exit 1
 }
 
+# Refresh session-bus service definitions after writing or removing D-Bus
+# activation files. dbus-broker-launch may not notice a user service directory
+# that was created after the session bus started, leaving clicks with
+# ServiceUnknown until logout/login. ReloadConfig asks the running bus to
+# rescan its service directories without restarting the session bus.
+# No-op when no session bus is present (for example in a throwaway test or a
+# non-graphical shell); set SILL_SKIP_DBUS_RELOAD=1 to skip explicitly.
+sill_reload_dbus_activation() {
+    [ "${SILL_SKIP_DBUS_RELOAD:-0}" = "1" ] && return 0
+
+    local runtime_bus="${XDG_RUNTIME_DIR:-}/bus"
+    if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && \
+       { [ -z "${XDG_RUNTIME_DIR:-}" ] || [ ! -S "${runtime_bus}" ]; }; then
+        return 0
+    fi
+
+    local method="org.freedesktop.DBus.ReloadConfig"
+    local output=""
+    if command -v busctl >/dev/null 2>&1; then
+        if output="$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+                org.freedesktop.DBus ReloadConfig 2>&1)"; then
+            sill_log "refreshed session D-Bus activation"
+            return 0
+        fi
+    fi
+    if command -v dbus-send >/dev/null 2>&1; then
+        if output="$(dbus-send --session --print-reply --dest=org.freedesktop.DBus \
+                /org/freedesktop/DBus "${method}" 2>&1)"; then
+            sill_log "refreshed session D-Bus activation"
+            return 0
+        fi
+    fi
+    [ -n "${output}" ] || output="no busctl or dbus-send available"
+    output="${output//$'\n'/ }"
+    sill_warn "could not refresh session D-Bus activation (${output}); log out and back in if activation fails"
+    return 0
+}
+
 # Resolve a directory to an absolute, normalised path without requiring it to exist.
 sill_abs_dir() {
     local value="$1"

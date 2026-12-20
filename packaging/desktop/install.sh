@@ -16,6 +16,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEFAULT_REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+# shellcheck source=../common/lib.sh
+. "${SCRIPT_DIR}/../common/lib.sh"
 
 usage() {
     sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
@@ -234,6 +236,10 @@ track "${EXT_DEST}/schemas/gschemas.compiled"
 install -d -m 0755 "${MANIFEST_DIR}"
 printf '%s\n' "${MANIFEST_FILES[@]}" | sort > "${MANIFEST}.tmp"
 mv "${MANIFEST}.tmp" "${MANIFEST}"
+
+# New activation files must be visible to an already-running session bus;
+# otherwise clicks fail with ServiceUnknown until logout/login.
+sill_reload_dbus_activation
 
 echo "installed Sill desktop files:"
 echo "  binaries: ${BINDIR}/{sill,sill-shelf[,sill-reader]}"

@@ -41,8 +41,9 @@ The service's own D-Bus activation file (`invalid.sill.Sill.Service.service`) an
 
 ## Behavior and safety
 
-- The extension is copied disabled. Installation never runs `gsettings`, `gnome-extensions`, or any live-session command; the user opts in separately (see [the desktop user guide](../docs/desktop-user-guide.md)).
+- The extension is copied disabled. Installation never runs `gsettings`, `gnome-extensions`, or any live-session command; the user opts in separately (see [the desktop user guide](../docs/desktop-user-guide.md)). After writing the activation files it calls `org.freedesktop.DBus.ReloadConfig` once on a reachable session bus (skipped by `SILL_SKIP_DBUS_RELOAD=1` or when no bus is present) so the application and shelf activate without a logout.
 - Installation never launches Sill and never creates or edits `$XDG_DATA_HOME/sill` (the service's data directory).
 - Uninstall removes only manifest-listed files and `rmdir`s owned directories only when empty. A non-empty extension or font directory is left intact, and unrelated files in parent directories are preserved.
 - All rendered paths come from environment variables or flags; no user- or machine-specific path is stored in the templates or extension.
 - `--dry-run` prints planned files and changes nothing on both install and uninstall.
+- Uninstall refreshes session D-Bus activation after removing the files so a running bus drops the removed entries; dry-run and `SILL_SKIP_DBUS_RELOAD=1` make no bus call.
