@@ -205,3 +205,69 @@ class MemoryGuardTests(unittest.TestCase):
                 os.environ.pop("SILL_MEMORY_SOFT_MB", None)
             else:
                 os.environ["SILL_MEMORY_SOFT_MB"] = old
+
+
+class ShutdownLifecycleTests(StoreCase):
+    """A30 lifecycle: a running update worker unwinds on shutdown; the store closes cleanly."""
+
+    def test_daemon_cleanup_stops_a_running_worker_before_store_close(self):
+        from types import SimpleNamespace
+        from sill import pipeline
+        from sill.store import Store
+        source = registry_source()
+        table = {
+            "https://example.com/robots.txt": response("https://example.com/robots.txt", "",
+                                                        headers={"content-type": "text/plain"}),
+            FEED: response(FEED, rss([("Rates cut", STORY, "Wed, 18 Nov 2026 10:00:00 GMT")])),
+            STORY: response(STORY, body_page("Rates cut")),
+        }
+        transport = FakeTransport(table)
+        fetcher = http.Fetcher(transport, clock=lambda: NOW)
+        pipe = pipeline.Pipeline(
+            self.store, self.clock, fetcher=fetcher,
+            retriever=retrieval.Retriever(fetcher, provider=None),
+            ranker=pipeline.LocalRanker(), start_thread=True,
+            sources=lambda: (source,),
+            guard=None,
+        )
+        self.service.set_updater(pipe)
+        answer = self.ask("update.request", {})
+        self.assertTrue(answer["ok"], answer)
+        worker = pipe._worker
+        self.assertIsNotNone(worker)
+        # Shutdown happens while the pass is running: the worker must be gone before close.
+        self.assertTrue(dbus_transport.stop_updater(self.service))
+        worker.join(2)
+        self.assertFalse(worker.is_alive())
+        self.assertFalse(pipe.running)
+        self.store.close()
+        reopened = Store(self.directory, self.clock.stamp())
+        try:
+            self.assertIsNone(reopened.note("failed_update_at"))
+        finally:
+            reopened.close()
+
+    def test_stop_updater_handles_missing_or_failing_stop(self):
+        from types import SimpleNamespace
+
+        class Failing:
+            def stop(self):
+                raise RuntimeError("stop broke")
+
+        class Stops:
+            def __init__(self):
+                self.calls = 0
+
+            def stop(self):
+                self.calls += 1
+                return True
+
+        self.assertTrue(dbus_transport.stop_updater(None))
+        import contextlib
+        import io
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertFalse(dbus_transport.stop_updater(SimpleNamespace(updater=Failing())))
+        stub = Stops()
+        self.service.set_updater(stub)
+        self.assertTrue(dbus_transport.stop_updater(self.service))
+        self.assertEqual(stub.calls, 1)

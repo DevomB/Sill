@@ -136,6 +136,18 @@ class Endpoint:
         return GLib.SOURCE_CONTINUE
 
 
+def stop_updater(service) -> bool:
+    """Ask a running update pass to unwind and join its worker; safe when none is running."""
+    stop_pass = getattr(getattr(service, "updater", None), "stop", None)
+    if not callable(stop_pass):
+        return True
+    try:
+        return bool(stop_pass())
+    except Exception as error:
+        core.Service._log_defect(error)
+        return False
+
+
 def _daemon_updater(store, clock) -> "pipeline.Pipeline":
     """The live update pipeline: verified feeds, bounded fetch, bounded request log, model writing."""
     from . import inference, pipeline
@@ -225,6 +237,9 @@ def serve(dev: bool, environ=os.environ) -> int:
     try:
         loop.run()
     finally:
+        # A pass may be running on the update worker thread: ask it to unwind and join it
+        # before the store closes so no worker outlives its store (A30 lifecycle).
+        stop_updater(service)
         if not conn.is_closed():
             conn.unregister_object(registration)
             Gio.bus_unown_name(owner)
