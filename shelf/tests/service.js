@@ -147,12 +147,16 @@ if (ROUTE === 'sill') {
     }, 'the feedback chooser');
     check('More opens the feedback chooser without sending a note yet', events('feedback-asked').length === 0,
         chips?.buttons);
-    check('the feedback chooser has a chip control', Boolean(chips?.buttons && Object.keys(chips.buttons).some(k => /subject|topic|source|difficulty/i.test(k))),
+    const chipLabels = Object.keys(chips?.buttons ?? {});
+    check('the feedback chooser has a chip control',
+        ['Fixture topic', 'Fixture subject', 'Fixture Source', 'This difficulty'].every(label => chipLabels.includes(label)),
         chips?.buttons);
+    check('the feedback chooser shows the source chip without sending it',
+        chipLabels.includes('Fixture Source'), chips?.buttons);
     await screenshot(`${out}-service-06-feedback.png`);
     const firstRow = (await call('shelf.get')).result.selection.rows[0];
     const before = call('feedback.add', {article_id: firstRow.article_id, direction: 'more', scope: 'topic'});
-    const pick = Object.entries(chips?.buttons ?? {}).find(([k]) => /^(Fixture (subject|topic|Source)|This difficulty)$/i.test(k));
+    const pick = Object.entries(chips?.buttons ?? {}).find(([k]) => /^(Fixture topic|Fixture subject|This difficulty)$/i.test(k));
     check('the feedback chooser exposes a clickable chip', Boolean(pick), chips?.buttons);
     if (pick) {
         const currentFrame = frameFor();

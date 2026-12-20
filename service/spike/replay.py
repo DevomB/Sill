@@ -29,7 +29,7 @@ COMMITTED = "the client commits it"
 
 class Replay:
     def __init__(self) -> None:
-        self.exchanges = [ex for name in ("shelf", "article", "library", "settings", "service", "errors")
+        self.exchanges = [ex for name in ("shelf", "article", "library", "settings", "service", "feedback", "errors")
                           for ex in json.loads((VECTORS / f"{name}.json").read_text())["exchanges"]]
         self.shelf = {ex["name"]: ex["response"]["result"] for ex in self.exchanges
                       if ex["request"]["method"] in ("shelf.get", "shelf.commit") and ex["response"]["ok"]}
@@ -76,6 +76,7 @@ class Replay:
             if params.get("name") not in self.shelf:
                 return self._err(rid, "not_found", "Known states: " + "; ".join(sorted(self.shelf)))
             self.state = params["name"]
+            self.overrides.clear()
             self._changed(["shelf", "status"])
             return self._ok(rid, {"name": self.state})
         if method == "shelf.get":
@@ -97,6 +98,8 @@ class Replay:
             self._changed([f"article:{params['id']}", "shelf", "library"])
             base = {"new": False, "seen": True, "read": False, "kept": False, "kept_at": None, "hidden": False}
             return self._ok(rid, {"id": params["id"], "state": {**base, **state}})
+        if method == "shelf.different":
+            self.overrides.clear()
         for ex in self.exchanges:                      # everything else: the vector with the same request
             if ex["request"]["method"] == method and ex["request"].get("params", {}) == params:
                 resp = copy.deepcopy(ex["response"])

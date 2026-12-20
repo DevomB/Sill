@@ -3354,6 +3354,17 @@ fn shown_event(
         "pending": shelf.pending.as_ref().map(|p| p.selection_id.as_str().to_owned()),
         "rows": shelf.selection.as_ref().map(|s| s.rows.len()).unwrap_or(0),
         "first": first_row_text(shelf),
+        "rowTags": shelf
+            .selection
+            .as_ref()
+            .map(|selection| {
+                selection
+                    .rows
+                    .iter()
+                    .map(|row| tags_for(row, shelf.status.summaries == doc::Summaries::On))
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default(),
         "written": written_count(shelf),
         "kept": kept_count(shelf),
         "held": held,
