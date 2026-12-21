@@ -19,6 +19,7 @@ use sill_client::doc::{
     Settings, Summaries, Swap, Weight,
 };
 use sill_client::envelope::{Code, Failure};
+use sill_reader::motion;
 
 use crate::format;
 use crate::service::{self, Service, Subscription};
@@ -128,6 +129,7 @@ struct Ui {
     state: RefCell<State>,
     generation: Cell<u64>,
     status_generation: Cell<u64>,
+    scroller: ScrolledWindow,
     tabs: Vec<(Tab, ToggleButton)>,
     body: GtkBox,
     math_checks: RefCell<Vec<(MathSkill, CheckButton)>>,
@@ -138,6 +140,11 @@ struct Ui {
 }
 
 impl SettingsView {
+    /// Disables inertial scrolling when desktop motion is reduced.
+    pub fn set_reduced_motion(&self, reduced_motion: bool) {
+        motion::apply_scroller(&self.ui.scroller, reduced_motion);
+    }
+
     pub fn build(
         service: Rc<Service>,
         initial_tab: Tab,
@@ -200,6 +207,7 @@ impl SettingsView {
             .vexpand(true)
             .child(&frame)
             .build();
+        let scroller = page.clone();
         let root: gtk::Widget = page.upcast();
 
         let ui = Rc::new(Ui {
@@ -213,6 +221,7 @@ impl SettingsView {
             }),
             generation: Cell::new(0),
             status_generation: Cell::new(0),
+            scroller,
             tabs: tabs.clone(),
             body: body.clone(),
             math_checks: RefCell::new(Vec::new()),

@@ -4,6 +4,7 @@
 pub mod cli;
 pub mod fonts;
 pub mod model;
+pub mod motion;
 pub mod prose;
 pub mod tokens;
 pub mod view;

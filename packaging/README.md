@@ -10,7 +10,7 @@ them:
 | `packaging/uninstall.sh` | Remove installed files, activation entries and opt-in startup; preserve user data unless `--purge-data`. |
 | `packaging/backend/` | Python service package, `sill-service`/`sill-backend` launchers, service D-Bus activation, opt-in login startup, diagnostics. See [backend/README.md](backend/README.md). |
 | `packaging/desktop/` | Rust binaries, fonts and OFL licenses, application entry, shelf/application activation, GNOME Shell extension. See [desktop/README.md](desktop/README.md). |
-| `packaging/dev-activation.sh` | Write/remove matching D-Bus activation files for a development profile (`dev-*`) from checkout binaries. |
+| `packaging/dev-activation.sh` | Write/remove matching D-Bus activation files and a desktop entry for a development profile (`dev-*`) from checkout binaries. |
 | `packaging/tests/test-clean-install.sh` | Isolated clean-install, dry-run, preserve-data and purge-data verification in a throwaway `HOME`/XDG tree. |
 
 Installation never launches Sill, never calls `gnome-extensions` or `gsettings`,
@@ -82,8 +82,8 @@ Development profiles (`dev-a`, `dev-b`, …) are selected with
 (`invalid.sill.Sill.DevB`, `invalid.sill.Sill.Shelf.DevB`,
 `invalid.sill.Sill.Service.DevB`). Product installs never write those names.
 To make the extension and shelf activate all three processes on demand from
-checkout binaries, generate matching activation files and refresh the session
-bus:
+checkout binaries, and give the profiled application a matching desktop entry,
+generate them and refresh the session bus:
 
 ```sh
 # From the repository root; defaults: app/target/debug/{sill,sill-shelf},
@@ -95,14 +95,22 @@ bus:
 ./packaging/dev-activation.sh --profile dev-b \
   --data-dir "$XDG_DATA_HOME/sill-dev-a"
 
-# Remove the profile's activation files again:
+# Remove the profile's activation files and desktop entry again:
 ./packaging/dev-activation.sh --profile dev-b --remove
 ```
+
+For `dev-b` this writes the three service files plus
+`$XDG_DATA_HOME/applications/invalid.sill.Sill.DevB.desktop`. The desktop entry
+uses the same profiled `Exec` environment, `Name=Sill` and
+`StartupWMClass=invalid.sill.Sill.DevB`, so GNOME's running-applications UI
+shows Sill instead of the raw profiled application id. It sets
+`NoDisplay=true` so development profiles stay out of the application grid.
 
 The GNOME Shell process that hosts the extension must itself run with the same
 `SILL_PROFILE` (for example a nested Shell launched with `SILL_PROFILE=dev-b`).
 `dev-activation.sh` only writes/removes the three
-`$XDG_DATA_HOME/dbus-1/services/*.DevX.service` files and asks the session bus
+`$XDG_DATA_HOME/dbus-1/services/*.DevX.service` files and the matching
+`$XDG_DATA_HOME/applications/*.DevX.desktop` entry, then asks the session bus
 to reload; it never starts a process or changes GNOME. If no session bus is
 available, reload manually after the files exist:
 
@@ -262,7 +270,8 @@ with `flock .git/sill-worker.lock`.
   bus is reachable and supports `ReloadConfig` (session `busctl`/`dbus-send`).
   GNOME Shell still needs a logout/login to discover a newly installed
   extension and schema. Development profiles are wired with
-  `packaging/dev-activation.sh` rather than the product installer.
+  `packaging/dev-activation.sh` (profiled activation files and a `NoDisplay`
+  desktop entry) rather than the product installer.
 - The clean-install test verifies files and environment isolation, not a live
   GNOME Shell session; live-session behavior is covered by the phase 5/6
   harnesses under `shelf/tests/`.

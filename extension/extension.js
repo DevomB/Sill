@@ -15,9 +15,15 @@ const SHELF_BUS_BASE = 'invalid.sill.Sill.Shelf';
 const SHELL_APP_BASE = 'invalid.sill.Sill';
 const SHELF_PATH = '/invalid/sill/Sill/Shelf';
 const SHELF_IFACE = 'invalid.sill.Sill.Shelf1';
+const SERVICE_BUS_BASE = `${SHELL_APP_BASE}.Service`;
+const SERVICE_PATH = `/${SHELL_APP_BASE.replaceAll('.', '/')}/Service`;
+const SERVICE_IFACE = `${SHELL_APP_BASE}.Service1`;
 const DBUS = 'org.freedesktop.DBus';
 const DBUS_PATH = '/org/freedesktop/DBus';
 const DBUS_IFACE = 'org.freedesktop.DBus';
+const KEYBINDING = 'focus-shelf';
+const DEFAULT_SHORTCUT = '<Super><Shift>r';
+const SHORTCUT_PATTERN = /^(<[A-Za-z0-9_]+>)*[A-Za-z0-9_]+$/;
 const MARGIN = 24;
 
 function profileSuffix(profile) {
@@ -25,6 +31,11 @@ function profileSuffix(profile) {
         return '';
     return '.' + profile.split('-').map(part =>
         part ? part[0].toUpperCase() + part.slice(1) : '').join('');
+}
+
+function validShortcut(value) {
+    return typeof value === 'string' && value.length <= 60 &&
+        SHORTCUT_PATTERN.test(value);
 }
 
 export default class SillShelfExtension extends Extension {
@@ -35,7 +46,15 @@ export default class SillShelfExtension extends Extension {
         this._settings = this.getSettings();
         this._profile = GLib.getenv('SILL_PROFILE') ?? '';
         this._busName = SHELF_BUS_BASE + profileSuffix(this._profile);
+        this._serviceName = SERVICE_BUS_BASE + profileSuffix(this._profile);
         this._bus = Gio.DBus.session;
+        this._shortcut = null;
+        this._shortcutRequest = 0;
+        this._shortcutId = 0;
+        this._keybindingAdded = false;
+        this._serviceWatch = 0;
+        this._serviceSignal = 0;
+        this._serviceConnection = null;
         this._window = null;
         this._ownerPid = null;
         this._intent = false;
@@ -88,10 +107,9 @@ export default class SillShelfExtension extends Extension {
         Main.layoutManager.connectObject(
             'monitors-changed', () => this._reposition(), this);
 
-        Main.wm.addKeybinding('focus-shelf', this._settings,
-            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
-            Shell.ActionMode.NORMAL,
-            () => this.focusShelf());
+        this._applyShortcut(DEFAULT_SHORTCUT, 'default');
+        this._addKeybinding();
+        this._watchService();
 
         for (const window of global.display.list_all_windows())
             this._consider(window);
@@ -102,7 +120,17 @@ export default class SillShelfExtension extends Extension {
     disable() {
         this._disabled = true;
         this._generation++;
-        Main.wm.removeKeybinding('focus-shelf');
+        if (this._keybindingAdded) {
+            Main.wm.removeKeybinding(KEYBINDING);
+            this._keybindingAdded = false;
+        }
+        if (this._serviceWatch) {
+            Gio.bus_unwatch_name(this._serviceWatch);
+            this._serviceWatch = 0;
+        }
+        this._dropServiceSignal();
+        this._shortcutRequest++;
+        this._shortcut = null;
         if (this._focusLater) {
             global.compositor.get_laters().remove(this._focusLater);
             this._focusLater = 0;
@@ -148,6 +176,128 @@ export default class SillShelfExtension extends Extension {
 
     _record(kind, detail = {}) {
         this.events?.push({kind, ...detail});
+    }
+
+    _addKeybinding() {
+        this._keybindingAdded = true;
+        Main.wm.addKeybinding(KEYBINDING, this._settings,
+            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL,
+            () => this.focusShelf());
+    }
+
+    _applyShortcut(shortcut, source) {
+        if (this._disabled || !this._settings)
+            return;
+        if (!validShortcut(shortcut)) {
+            shortcut = DEFAULT_SHORTCUT;
+            source = 'invalid';
+        }
+        if (this._shortcut === shortcut)
+            return;
+        this._shortcut = shortcut;
+        const current = this._settings.get_strv(KEYBINDING);
+        if (current.length !== 1 || current[0] !== shortcut)
+            this._settings.set_strv(KEYBINDING, [shortcut]);
+        if (this._keybindingAdded) {
+            Main.wm.removeKeybinding(KEYBINDING);
+            this._addKeybinding();
+        }
+        this._record('shortcut', {shortcut, source});
+    }
+
+    _watchService() {
+        if (!this._bus || this._disabled)
+            return;
+        const generation = this._generation;
+        this._serviceWatch = Gio.bus_watch_name_on_connection(
+            this._bus, this._serviceName, Gio.BusNameWatcherFlags.NONE,
+            (connection, _name, owner) => {
+                if (this._disabled || generation !== this._generation || !owner)
+                    return;
+                this._onServiceAppeared(connection, owner, generation);
+            },
+            () => {
+                if (this._disabled || generation !== this._generation)
+                    return;
+                this._onServiceVanished();
+            });
+    }
+
+    _onServiceAppeared(connection, owner, generation) {
+        this._dropServiceSignal();
+        this._serviceConnection = connection;
+        const signal = connection.signal_subscribe(
+            owner, SERVICE_IFACE, 'Changed', SERVICE_PATH, null,
+            Gio.DBusSignalFlags.NONE,
+            (_connection, _sender, _path, _iface, _signal, params) => {
+                if (this._disabled || generation !== this._generation ||
+                    this._serviceSignal !== signal)
+                    return;
+                let event = null;
+                try {
+                    const [, json] = params.deepUnpack();
+                    event = JSON.parse(json);
+                } catch (_error) {
+                    // An unreadable change still means the settings may differ.
+                }
+                if (Array.isArray(event?.topics) && !event.topics.includes('settings'))
+                    return;
+                this._refreshShortcut();
+            });
+        this._serviceSignal = signal;
+        this._refreshShortcut();
+    }
+
+    _onServiceVanished() {
+        this._dropServiceSignal();
+        this._shortcutRequest++;
+        this._applyShortcut(DEFAULT_SHORTCUT, 'unavailable');
+    }
+
+    _dropServiceSignal() {
+        if (this._serviceSignal && this._serviceConnection)
+            this._serviceConnection.signal_unsubscribe(this._serviceSignal);
+        this._serviceSignal = 0;
+        this._serviceConnection = null;
+    }
+
+    _refreshShortcut() {
+        const bus = this._serviceConnection;
+        if (!bus || this._disabled)
+            return;
+        const generation = this._generation;
+        const request = ++this._shortcutRequest;
+        const id = ++this._shortcutId;
+        const payload = JSON.stringify({v: 1, id, method: 'settings.get', params: {}});
+        bus.call(
+            this._serviceName, SERVICE_PATH, SERVICE_IFACE, 'Call',
+            new GLib.Variant('(s)', [payload]),
+            new GLib.VariantType('(s)'),
+            Gio.DBusCallFlags.NO_AUTO_START, 2000, null,
+            (connection, result) => {
+                if (this._disabled || generation !== this._generation ||
+                    request !== this._shortcutRequest)
+                    return;
+                let shortcut = null;
+                try {
+                    const [text] = connection.call_finish(result).deepUnpack();
+                    const response = JSON.parse(text);
+                    if (!response || response.v !== 1 || response.ok !== true)
+                        throw new Error('settings.get failed');
+                    shortcut = response.result?.general?.shortcut ?? null;
+                } catch (error) {
+                    this._record('shortcut-read-failed', {error: String(error)});
+                    this._applyShortcut(DEFAULT_SHORTCUT, 'unavailable');
+                    return;
+                }
+                if (!validShortcut(shortcut)) {
+                    this._record('shortcut-invalid', {shortcut});
+                    this._applyShortcut(DEFAULT_SHORTCUT, 'invalid');
+                    return;
+                }
+                this._applyShortcut(shortcut, 'service');
+            });
     }
 
     _isSillApp(window) {

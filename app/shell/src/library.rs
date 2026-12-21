@@ -13,6 +13,7 @@ use sill_client::Client;
 use sill_client::client::Event;
 use sill_client::doc::{Id, LibraryRow, View};
 use sill_client::envelope::Failure;
+use sill_reader::motion;
 
 use crate::format;
 use crate::service::{self, Service, Subscription};
@@ -50,6 +51,7 @@ struct Ui {
     service: Rc<Service>,
     state: RefCell<State>,
     generation: Cell<u64>,
+    scroller: ScrolledWindow,
     search: SearchEntry,
     all: ToggleButton,
     count: Label,
@@ -63,6 +65,11 @@ struct Ui {
 }
 
 impl LibraryView {
+    /// Disables inertial scrolling when desktop motion is reduced.
+    pub fn set_reduced_motion(&self, reduced_motion: bool) {
+        motion::apply_scroller(&self.ui.scroller, reduced_motion);
+    }
+
     /// Builds the Library view. `on_open` receives an article id to show in
     /// the reader; `on_close` returns to what the window showed before.
     pub fn build(
@@ -171,6 +178,7 @@ impl LibraryView {
                 removed: None,
             }),
             generation: Cell::new(0),
+            scroller: scroller.clone(),
             search: search.clone(),
             all: all.clone(),
             count: count.clone(),

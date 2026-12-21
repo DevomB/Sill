@@ -12,7 +12,7 @@ use sill_client::bus;
 use sill_client::bus::Session;
 use sill_client::client::Client;
 use sill_client::doc::Id;
-use sill_reader::{Callbacks, Open, ReaderPage};
+use sill_reader::{Callbacks, Open, ReaderPage, motion};
 
 use crate::service::{self, Service};
 use crate::settings::Tab;
@@ -21,6 +21,7 @@ use crate::window::{ReaderHost, Shell};
 
 struct AppState {
     theme: Option<Rc<Theme>>,
+    motion: Option<motion::Watcher>,
     service: Option<Rc<Service>>,
     shell: Option<Rc<Shell>>,
     pending: Vec<Intent>,
@@ -62,6 +63,7 @@ pub fn run() -> glib::ExitCode {
     let app = adw::Application::builder().application_id(&id).build();
     let state = Rc::new(RefCell::new(AppState {
         theme: None,
+        motion: None,
         service: None,
         shell: None,
         pending: Vec::new(),
@@ -92,6 +94,17 @@ fn startup(app: &adw::Application, state: &Rc<RefCell<AppState>>, profile: &str)
     }
     let theme = Theme::install();
     state.borrow_mut().theme = Some(theme.clone());
+
+    let weak_state = Rc::downgrade(state);
+    let (watcher, reduced_motion) = motion::Watcher::watch(move |reduced| {
+        let shell = weak_state.upgrade().and_then(|state| state.borrow().shell.clone());
+        match shell {
+            Some(shell) => shell.apply_reduced_motion(reduced),
+            None => motion::sync_toolkit(reduced),
+        }
+    });
+    motion::sync_toolkit(reduced_motion);
+    state.borrow_mut().motion = Some(watcher);
 
     let article = gio::SimpleAction::new("open-article", Some(VariantTy::new("(ss)").unwrap()));
     {

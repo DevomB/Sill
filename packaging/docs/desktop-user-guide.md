@@ -55,9 +55,10 @@ Installed paths:
 
 For a development profile, the shelf, application and service use profiled bus
 names (`invalid.sill.Sill.DevB`, `invalid.sill.Sill.Shelf.DevB`,
-`invalid.sill.Sill.Service.DevB`). Write matching activation files for the
-checkout binaries so the extension can start them on demand without a manually
-hidden shelf/service process:
+`invalid.sill.Sill.Service.DevB`). Write matching activation files and a
+desktop entry for the checkout binaries so the extension can start them on
+demand without a manually hidden shelf/service process, and GNOME can identify
+the application window:
 
 ```sh
 ./packaging/dev-activation.sh --profile dev-b
@@ -66,15 +67,19 @@ hidden shelf/service process:
 ./packaging/dev-activation.sh --profile dev-b \
   --data-dir "$XDG_DATA_HOME/sill-dev-a"
 
-# Remove the three dev files again:
+# Remove the three dev activation files and desktop entry again:
 ./packaging/dev-activation.sh --profile dev-b --remove
 ```
 
-The helper writes `$XDG_DATA_HOME/dbus-1/services/*.DevB.service`, validates the
+The helper writes `$XDG_DATA_HOME/dbus-1/services/*.DevB.service` and
+`$XDG_DATA_HOME/applications/invalid.sill.Sill.DevB.desktop`, validates the
 profile name and executable paths, and calls `ReloadConfig` on the session bus.
-It never starts Sill or modifies GNOME. The GNOME Shell session hosting the
-extension must run with the same `SILL_PROFILE=dev-b` so it calls the profiled
-bus names.
+The desktop entry uses the profiled `Exec` environment, `Name=Sill`,
+`StartupWMClass=invalid.sill.Sill.DevB` and `NoDisplay=true`, so GNOME's
+running-applications UI shows Sill instead of the raw profiled application id
+without adding the profile to the application grid. It never starts Sill or
+modifies GNOME. The GNOME Shell session hosting the extension must run with the
+same `SILL_PROFILE=dev-b` so it calls the profiled bus names.
 
 ## Enable the GNOME Shell extension (opt-in)
 
@@ -129,7 +134,7 @@ The fonts are installed as application assets in `$PREFIX/assets/fonts/` (the re
 - The extension's focus shortcut is a static schema default (`<Super><Shift>r`); Sill's Settings shortcut control does not yet update the GNOME keybinding.
 - Live GNOME presentation/stacking/focus checks remain user-gated and are not part of this installer; the installer never modifies the live session.
 - The extension is not enabled automatically. After installing or updating, the GNOME Shell extension directory and compiled schema still require a logout/login so the shell scans them; session D-Bus activation files are refreshed immediately by the installer.
-- Development profiles are not installed by the product installer (which strips `SILL_PROFILE`); use `packaging/dev-activation.sh` to make their profiled activation names work.
+- Development profiles are not installed by the product installer (which strips `SILL_PROFILE`); use `packaging/dev-activation.sh` to make their profiled activation names work and give them a matching desktop entry.
 - There is no distribution package manager integration (no RPM/Flatpak); install/remove is the script-based user install described here.
 - `sill-reader` is a diagnostic front end and is optional if it was not built.
 - Product identifiers remain the placeholders `invalid.sill.Sill` / `invalid.sill.Sill.Service` and `sill-shelf@sill.invalid` until changed by the owner.

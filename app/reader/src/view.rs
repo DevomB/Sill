@@ -16,6 +16,7 @@ use sill_client::envelope::Code;
 use sill_client::{Client, bus};
 
 use crate::fonts;
+use crate::motion;
 use crate::model::{self, Headline};
 use crate::prose::{self, Palette, Prose, TermEvent, TermMark};
 use crate::tokens::{self, Colors};
@@ -278,6 +279,7 @@ impl ReaderPage {
             closing: Cell::new(false),
             keep_serial: Cell::new(0),
             dark_handler: RefCell::new(None),
+            motion_watcher: RefCell::new(None),
             display: RefCell::new(None),
         });
         *inner.me.borrow_mut() = Rc::downgrade(&inner);
@@ -417,6 +419,7 @@ struct Inner {
     /// (inner, signal-handler id) for display-owned subscriptions. They are
     /// disconnected in `shutdown`, not leaked per reader open/close cycle.
     dark_handler: RefCell<Option<(Weak<Inner>, glib::SignalHandlerId)>>,
+    motion_watcher: RefCell<Option<motion::Watcher>>,
     display: RefCell<Option<gdk::Display>>,
 }
 
@@ -554,6 +557,23 @@ impl Inner {
             }
         });
         *self.dark_handler.borrow_mut() = Some((handler, id));
+
+        let weak = self.weak();
+        let (watcher, reduced_motion) = motion::Watcher::watch(move |reduced| {
+            if let Some(inner) = weak.upgrade() {
+                inner.apply_motion(reduced);
+            }
+        });
+        *self.motion_watcher.borrow_mut() = Some(watcher);
+        self.apply_motion(reduced_motion);
+    }
+
+    /// Mirror the desktop's reduced-motion setting into the toolkit (so
+    /// popover, switch and CSS animations stay instant) and into the reader's
+    /// own inertial scrolling.
+    fn apply_motion(&self, reduced_motion: bool) {
+        motion::sync_toolkit(reduced_motion);
+        motion::apply_scroller(&self.scroller, reduced_motion);
     }
 
     /// Release display- and process-level resources when the reader widget
@@ -582,6 +602,9 @@ impl Inner {
         *self.article.borrow_mut() = None;
         if let Some((_, id)) = self.dark_handler.borrow_mut().take() {
             adw::StyleManager::default().disconnect(id);
+        }
+        if let Some(watcher) = self.motion_watcher.borrow_mut().take() {
+            drop(watcher);
         }
         let display = self.display.borrow_mut().take().or_else(gdk::Display::default);
         if let (Some(display), Some(old)) = (display, self.style.borrow_mut().take()) {

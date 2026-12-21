@@ -6,6 +6,7 @@ use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
 use gtk::{Box as GtkBox, Orientation, Stack, StackTransitionType};
+use sill_reader::motion;
 
 use crate::library::LibraryView;
 use crate::service::Service;
@@ -54,6 +55,7 @@ impl Shell {
         reader: Option<Rc<dyn ReaderHost>>,
     ) -> Rc<Shell> {
         let stack = Stack::new();
+        // Pages replace each other without a transition in both motion modes.
         stack.set_transition_type(StackTransitionType::None);
         stack.set_hexpand(true);
         stack.set_vexpand(true);
@@ -177,8 +179,17 @@ impl Shell {
                 }
             });
         }
+        shell.apply_reduced_motion(motion::desktop_reduced_motion(motion::desktop_settings().as_ref()));
         shell.show_reader_or_library();
         shell
+    }
+
+    /// Applies desktop reduced motion to GTK's toolkit switch and to the
+    /// shell pages that own scrolled windows.
+    pub fn apply_reduced_motion(&self, reduced_motion: bool) {
+        motion::sync_toolkit(reduced_motion);
+        self.library.set_reduced_motion(reduced_motion);
+        self.settings.set_reduced_motion(reduced_motion);
     }
 
     pub fn is_closed(&self) -> bool {
