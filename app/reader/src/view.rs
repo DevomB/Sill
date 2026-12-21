@@ -162,7 +162,7 @@ impl ReaderPage {
         let keep_btn = gtk::ToggleButton::new();
         keep_btn.add_css_class("rd-toggle");
         keep_btn.add_css_class("rd-keep");
-        keep_btn.set_child(Some(&labeled_icon("bookmark-new-symbolic", "Keep")));
+        keep_btn.set_child(Some(&labeled_icon("non-starred-symbolic", "Keep")));
         keep_btn.set_tooltip_text(Some("Keep or remove from Kept (B)"));
         keep_btn.update_property(&[gtk::accessible::Property::Label("Keep or remove from Kept (B)")]);
         keep_btn.set_sensitive(false);
@@ -810,7 +810,8 @@ impl Inner {
         let label = if kept { "Kept" } else { "Keep" };
         self.syncing.set(true);
         self.keep_btn.set_active(kept);
-        self.keep_btn.set_child(Some(&self.toggle_child("bookmark-new-symbolic", label)));
+        let icon = if kept { "starred-symbolic" } else { "non-starred-symbolic" };
+        self.keep_btn.set_child(Some(&self.toggle_child(icon, label)));
         self.keep_btn.set_tooltip_text(Some(if kept { "Remove from Kept (B)" } else { "Keep (B)" }));
         self.syncing.set(false);
     }

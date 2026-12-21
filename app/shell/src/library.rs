@@ -719,7 +719,11 @@ impl Ui {
         keep.set_valign(Align::Start);
         let keep_child = GtkBox::new(Orientation::Horizontal, 6);
         keep_child.set_halign(Align::Center);
-        let keep_icon = gtk::Image::from_icon_name("user-bookmarks-symbolic");
+        let keep_icon = gtk::Image::from_icon_name(if row.kept {
+            "starred-symbolic"
+        } else {
+            "non-starred-symbolic"
+        });
         let keep_text = Label::new(Some(if row.kept { "Kept" } else { "Keep" }));
         keep_child.append(&keep_icon);
         keep_child.append(&keep_text);
@@ -745,6 +749,11 @@ impl Ui {
             keep.connect_toggled(move |button| {
                 let keep = button.is_active();
                 keep_text.set_label(if keep { "Kept" } else { "Keep" });
+                keep_icon.set_icon_name(Some(if keep {
+                    "starred-symbolic"
+                } else {
+                    "non-starred-symbolic"
+                }));
                 button.set_tooltip_text(Some(if keep { "Remove from Kept" } else { "Keep this article" }));
                 let label = if keep {
                     format!("Remove “{keep_label}” from Kept")
