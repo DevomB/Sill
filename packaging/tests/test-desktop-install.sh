@@ -32,6 +32,9 @@ PREFIX="${HOME}/.local"
 BINDIR="${PREFIX}/bin"
 EXT_DEST="${XDG_DATA_HOME}/gnome-shell/extensions/sill-shelf@sill.invalid"
 DESKTOP_FILE="${XDG_DATA_HOME}/applications/invalid.sill.Sill.desktop"
+ICON_THEME="${XDG_DATA_HOME}/icons/hicolor"
+ICON_SVG="${ICON_THEME}/scalable/apps/invalid.sill.Sill.svg"
+ICON_PNG="${ICON_THEME}/128x128/apps/invalid.sill.Sill.png"
 DBUS_APP="${XDG_DATA_HOME}/dbus-1/services/invalid.sill.Sill.service"
 DBUS_SHELF="${XDG_DATA_HOME}/dbus-1/services/invalid.sill.Sill.Shelf.service"
 MANIFEST="${XDG_DATA_HOME}/sill-desktop/install-manifest.txt"
@@ -91,6 +94,9 @@ if [ -x "${RELEASE_DIR}/sill-reader" ]; then
 fi
 check '[ -f "${DESKTOP_FILE}" ]' "desktop entry installed under application id name"
 check 'grep -qx "Exec=${BINDIR}/sill" "${DESKTOP_FILE}" && grep -qx "TryExec=${BINDIR}/sill" "${DESKTOP_FILE}"' "desktop Exec/TryExec use absolute PREFIX path"
+check 'grep -qx "Icon=invalid.sill.Sill" "${DESKTOP_FILE}"' "desktop entry uses the installed Sill icon name"
+check '[ -f "${ICON_SVG}" ] && [ -f "${ICON_PNG}" ]' "scalable and PNG Sill icons installed in the user hicolor theme"
+check 'cmp -s "${ROOT}/packaging/desktop/icons/invalid.sill.Sill.svg" "${ICON_SVG}"' "installed icon matches source asset"
 if command -v desktop-file-validate >/dev/null 2>&1; then
     check 'desktop-file-validate "${DESKTOP_FILE}"' "desktop-file-validate passes"
 fi
@@ -130,6 +136,7 @@ check '[ "$(wc -l < "${SILL_STUB_BUSCTL_LOG}")" -eq 1 ]' "uninstall --dry-run do
 SILL_DRY_RUN=0 bash "${ROOT}/packaging/desktop/uninstall.sh" >"${TMP}/uninstall.log"
 check '[ ! -e "${BINDIR}/sill" ] && [ ! -e "${BINDIR}/sill-shelf" ] && [ ! -e "${BINDIR}/sill-reader" ]' "uninstall removes installed binaries"
 check '[ ! -e "${DESKTOP_FILE}" ] && [ ! -e "${DBUS_APP}" ] && [ ! -e "${DBUS_SHELF}" ]' "uninstall removes desktop entry and D-Bus activation files"
+check '[ ! -e "${ICON_SVG}" ] && [ ! -e "${ICON_PNG}" ] && [ ! -e "${ICON_THEME}" ]' "uninstall removes installed icons and empty hicolor directories"
 check '[ ! -e "${EXT_DEST}" ]' "uninstall removes the installed extension directory"
 check 'for f in ${FONT_FILES}; do [ ! -e "${PREFIX}/assets/fonts/${f}" ] && [ ! -e "${XDG_DATA_HOME}/fonts/sill/${f}" ] || exit 1; done' "uninstall removes installed fonts and license copies"
 check '[ ! -e "${PREFIX}/assets/fonts" ] && [ ! -e "${XDG_DATA_HOME}/fonts/sill" ]' "uninstall removes now-empty owned font directories"

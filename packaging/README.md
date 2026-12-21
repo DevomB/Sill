@@ -100,10 +100,12 @@ generate them and refresh the session bus:
 ```
 
 For `dev-b` this writes the three service files plus
-`$XDG_DATA_HOME/applications/invalid.sill.Sill.DevB.desktop`. The desktop entry
-uses the same profiled `Exec` environment, `Name=Sill` and
+`$XDG_DATA_HOME/applications/invalid.sill.Sill.DevB.desktop` and installs the
+shared Sill icon under `$XDG_DATA_HOME/icons/hicolor/` (removed when the last
+Sill desktop entry is removed). The desktop entry uses the same profiled `Exec`
+environment, `Name=Sill`, `Icon=invalid.sill.Sill` and
 `StartupWMClass=invalid.sill.Sill.DevB`, so GNOME's running-applications UI
-shows Sill instead of the raw profiled application id. It sets
+shows Sill's icon and name instead of the raw profiled application id. It sets
 `NoDisplay=true` so development profiles stay out of the application grid.
 
 The GNOME Shell process that hosts the extension must itself run with the same
@@ -175,7 +177,8 @@ With default `PREFIX=$HOME/.local` and `XDG_DATA_HOME=$HOME/.local/share`:
 - `$XDG_DATA_HOME/fonts/sill/` — the same fonts and licenses for fontconfig
   family lookups (the desktop module refreshes the user cache when `fc-cache`
   is available).
-- `$XDG_DATA_HOME/applications/invalid.sill.Sill.desktop` — application entry.
+- `$XDG_DATA_HOME/applications/invalid.sill.Sill.desktop` — application entry, with `Icon=invalid.sill.Sill`.
+- `$XDG_DATA_HOME/icons/hicolor/scalable/apps/invalid.sill.Sill.svg` and `$XDG_DATA_HOME/icons/hicolor/<size>x<size>/apps/invalid.sill.Sill.png` — scalable application icon and PNG fallbacks.
 - `$XDG_DATA_HOME/dbus-1/services/invalid.sill.Sill.Service.service` — service
   activation (`$PREFIX/bin/sill-service`).
 - `$XDG_DATA_HOME/dbus-1/services/invalid.sill.Sill.service` — application

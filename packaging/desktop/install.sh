@@ -82,6 +82,10 @@ EXT_DEST="${XDG_DATA_HOME}/gnome-shell/extensions/sill-shelf@sill.invalid"
 DESKTOP_DEST="${XDG_DATA_HOME}/applications/invalid.sill.Sill.desktop"
 DBUS_APP_DEST="${XDG_DATA_HOME}/dbus-1/services/invalid.sill.Sill.service"
 DBUS_SHELF_DEST="${XDG_DATA_HOME}/dbus-1/services/invalid.sill.Sill.Shelf.service"
+ICON_SIZES=(16 22 24 32 48 64 128 256 512)
+ICON_THEME_DIR="${XDG_DATA_HOME}/icons/hicolor"
+ICON_SVG_SRC="${SCRIPT_DIR}/icons/invalid.sill.Sill.svg"
+ICON_SVG_DEST="${ICON_THEME_DIR}/scalable/apps/invalid.sill.Sill.svg"
 MANIFEST_DIR="${XDG_DATA_HOME}/sill-desktop"
 MANIFEST="${MANIFEST_DIR}/install-manifest.txt"
 
@@ -114,6 +118,7 @@ if [ "$DRY_RUN" = 1 ]; then
     echo "[dry-run] binaries: ${RELEASE_DIR}/sill ${RELEASE_DIR}/sill-shelf [${RELEASE_DIR}/sill-reader] -> ${BINDIR}/"
     echo "[dry-run] fonts + OFL licenses: ${REPO_ROOT}/app/assets/fonts -> ${FONT_DIRS[*]}"
     echo "[dry-run] application entry: ${DESKTOP_DEST} (Exec=${BINDIR}/sill)"
+    echo "[dry-run] application icon: ${ICON_THEME_DIR}/{scalable,<size>}/apps/invalid.sill.Sill.{svg,png}"
     echo "[dry-run] extension: ${REPO_ROOT}/extension -> ${EXT_DEST} (schemas compiled from XML)"
     echo "[dry-run] D-Bus activation: ${DBUS_APP_DEST}, ${DBUS_SHELF_DEST}"
     echo "[dry-run] manifest: ${MANIFEST}"
@@ -133,6 +138,11 @@ for required in sill sill-shelf; do
 done
 for template in sill.desktop.in invalid.sill.Sill.service.in invalid.sill.Sill.Shelf.service.in; do
     [ -f "${SCRIPT_DIR}/${template}" ] || fail "missing template ${SCRIPT_DIR}/${template}"
+done
+[ -f "${ICON_SVG_SRC}" ] || fail "missing icon asset ${ICON_SVG_SRC}"
+for size in "${ICON_SIZES[@]}"; do
+    icon="${SCRIPT_DIR}/icons/hicolor/${size}x${size}/apps/invalid.sill.Sill.png"
+    [ -f "${icon}" ] || fail "missing icon asset ${icon}"
 done
 [ -f "${REPO_ROOT}/extension/extension.js" ] || fail "missing ${REPO_ROOT}/extension/extension.js"
 [ -f "${REPO_ROOT}/extension/metadata.json" ] || fail "missing ${REPO_ROOT}/extension/metadata.json"
@@ -204,6 +214,21 @@ render_template "${SCRIPT_DIR}/invalid.sill.Sill.Shelf.service.in" "${SHELF_EXEC
 chmod 0644 "${DBUS_SHELF_DEST}"
 track "${DBUS_SHELF_DEST}"
 
+# Application icon in the user's hicolor theme. The scalable SVG keeps GNOME's
+# running-applications and dash views crisp at every shell scale; PNGs are
+# included for desktop environments that do not rasterize SVG icons.
+install -d -m 0755 "${ICON_THEME_DIR}/scalable/apps"
+install -m 0644 "${ICON_SVG_SRC}" "${ICON_SVG_DEST}"
+track "${ICON_SVG_DEST}"
+for size in "${ICON_SIZES[@]}"; do
+    icon_dir="${ICON_THEME_DIR}/${size}x${size}/apps"
+    icon_src="${SCRIPT_DIR}/icons/hicolor/${size}x${size}/apps/invalid.sill.Sill.png"
+    icon_dest="${icon_dir}/invalid.sill.Sill.png"
+    install -d -m 0755 "${icon_dir}"
+    install -m 0644 "${icon_src}" "${icon_dest}"
+    track "${icon_dest}"
+done
+
 # 4. GNOME Shell extension, staged in the same parent directory and moved in
 # whole. Its schema is compiled from the XML source, never taken from a
 # possibly stale compiled file in the checkout.
@@ -243,7 +268,8 @@ sill_reload_dbus_activation
 
 echo "installed Sill desktop files:"
 echo "  binaries: ${BINDIR}/{sill,sill-shelf[,sill-reader]}"
-echo "  application entry: ${DESKTOP_DEST}"
+echo " application entry: ${DESKTOP_DEST}"
+echo " application icon: ${ICON_SVG_DEST}"
 echo "  extension (disabled): ${EXT_DEST}"
 echo "  fonts and OFL licenses: ${FONT_DIRS[*]}"
 echo "  D-Bus activation: ${DBUS_APP_DEST}, ${DBUS_SHELF_DEST}"

@@ -31,7 +31,8 @@ The module accepts the coordinator's `SILL_*` variables and the standard XDG var
 - `$BINDIR/sill`, `$BINDIR/sill-shelf`, and `$BINDIR/sill-reader` when present in the release directory.
 - `$PREFIX/assets/fonts/` — the seven IBM Plex / Newsreader TTF files and `IBM-Plex-OFL.txt`, `Newsreader-OFL.txt` (OFL 1.1).
 - `$XDG_DATA_HOME/fonts/sill/` — the same font files and licenses for fontconfig family-name lookups (`fc-cache` runs when available).
-- `$XDG_DATA_HOME/applications/invalid.sill.Sill.desktop` — rendered from `sill.desktop.in`; `Exec`/`TryExec` point at `$BINDIR/sill`.
+- `$XDG_DATA_HOME/applications/invalid.sill.Sill.desktop` — rendered from `sill.desktop.in`; `Exec`/`TryExec` point at `$BINDIR/sill`, and `Icon=invalid.sill.Sill` refers to the installed hicolor theme icon.
+- `$XDG_DATA_HOME/icons/hicolor/scalable/apps/invalid.sill.Sill.svg` and `$XDG_DATA_HOME/icons/hicolor/<size>x<size>/apps/invalid.sill.Sill.png` — the scalable Sill application icon plus PNG fallbacks (16–512 px).
 - `$XDG_DATA_HOME/dbus-1/services/invalid.sill.Sill.service` — application activation (`$BINDIR/sill --gapplication-service`).
 - `$XDG_DATA_HOME/dbus-1/services/invalid.sill.Sill.Shelf.service` — shelf activation (`$BINDIR/sill-shelf`).
 - `$XDG_DATA_HOME/gnome-shell/extensions/sill-shelf@sill.invalid/` — `extension.js`, `metadata.json`, the schema XML, and a freshly compiled `schemas/gschemas.compiled` built from that XML with `glib-compile-schemas --strict`. The directory carries `.installed-by-sill-desktop` so the installer refuses to overwrite a directory it did not create.

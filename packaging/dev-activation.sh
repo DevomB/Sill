@@ -8,9 +8,9 @@
 # or the shelf should start the shelf, application and service on demand. The
 # desktop entry lets GNOME's running-applications UI show Sill instead of the
 # raw profiled application id, without adding the profile to the app grid.
-# This helper only writes/removes those three activation files and the
-# desktop entry, and refreshes the running session bus; it never launches a
-# process or changes GNOME.
+# This helper only writes/removes those three activation files, the desktop
+# entry and the shared Sill icon assets, and refreshes the running session bus;
+# it never launches a process or changes GNOME.
 #
 # Defaults target a debug checkout build:
 # app/target/debug/sill, app/target/debug/sill-shelf, ./service
@@ -88,9 +88,46 @@ APP_FILE="${SERVICES_DIR}/${APP_NAME}.service"
 SHELF_FILE="${SERVICES_DIR}/${SHELF_NAME}.service"
 SERVICE_FILE="${SERVICES_DIR}/${SERVICE_NAME}.service"
 DESKTOP_FILE="${APPLICATIONS_DIR}/${APP_NAME}.desktop"
+ICON_SIZES=(16 22 24 32 48 64 128 256 512)
+ICON_THEME_DIR="${DATA_HOME}/icons/hicolor"
+ICON_SVG_SRC="${SCRIPT_DIR}/desktop/icons/invalid.sill.Sill.svg"
+ICON_SVG_DEST="${ICON_THEME_DIR}/scalable/apps/invalid.sill.Sill.svg"
 
 reload_bus() {
     sill_reload_dbus_activation
+}
+
+remove_icons_if_unused() {
+    local entry
+    for entry in "${APPLICATIONS_DIR}"/invalid.sill.Sill*.desktop; do
+        [ -e "${entry}" ] && return 0
+    done
+    local icon
+    if [ -e "${ICON_SVG_DEST}" ]; then
+        rm -f -- "${ICON_SVG_DEST}"
+        echo "removed ${ICON_SVG_DEST}"
+    fi
+    for size in "${ICON_SIZES[@]}"; do
+        icon="${ICON_THEME_DIR}/${size}x${size}/apps/invalid.sill.Sill.png"
+        if [ -e "${icon}" ]; then
+            rm -f -- "${icon}"
+            echo "removed ${icon}"
+        fi
+    done
+    for dir in \
+        "${ICON_THEME_DIR}/scalable/apps" "${ICON_THEME_DIR}/scalable" \
+        "${ICON_THEME_DIR}/16x16/apps" "${ICON_THEME_DIR}/16x16" \
+        "${ICON_THEME_DIR}/22x22/apps" "${ICON_THEME_DIR}/22x22" \
+        "${ICON_THEME_DIR}/24x24/apps" "${ICON_THEME_DIR}/24x24" \
+        "${ICON_THEME_DIR}/32x32/apps" "${ICON_THEME_DIR}/32x32" \
+        "${ICON_THEME_DIR}/48x48/apps" "${ICON_THEME_DIR}/48x48" \
+        "${ICON_THEME_DIR}/64x64/apps" "${ICON_THEME_DIR}/64x64" \
+        "${ICON_THEME_DIR}/128x128/apps" "${ICON_THEME_DIR}/128x128" \
+        "${ICON_THEME_DIR}/256x256/apps" "${ICON_THEME_DIR}/256x256" \
+        "${ICON_THEME_DIR}/512x512/apps" "${ICON_THEME_DIR}/512x512" \
+        "${ICON_THEME_DIR}"; do
+        rmdir --ignore-fail-on-non-empty -- "${dir}" 2>/dev/null || true
+    done
 }
 
 if [ "${REMOVE}" = 1 ]; then
@@ -100,6 +137,7 @@ if [ "${REMOVE}" = 1 ]; then
             echo "removed ${file}"
         fi
     done
+    remove_icons_if_unused
     reload_bus
     exit 0
 fi
@@ -115,6 +153,11 @@ for required in "${APP_BINARY}" "${SHELF_BINARY}"; do
 done
 [ -d "${SERVICE_DIR}" ] || { echo "dev-activation: missing service directory ${SERVICE_DIR}" >&2; exit 2; }
 [ -n "${PYTHON_BIN}" ] && [ -x "${PYTHON_BIN}" ] || { echo "dev-activation: missing python3 interpreter" >&2; exit 2; }
+[ -f "${ICON_SVG_SRC}" ] || { echo "dev-activation: missing icon asset ${ICON_SVG_SRC}" >&2; exit 2; }
+for size in "${ICON_SIZES[@]}"; do
+    icon="${SCRIPT_DIR}/desktop/icons/hicolor/${size}x${size}/apps/invalid.sill.Sill.png"
+    [ -f "${icon}" ] || { echo "dev-activation: missing icon asset ${icon}" >&2; exit 2; }
+done
 
 # Quote one Exec argument for a D-Bus service file when needed.
 exec_arg() {
@@ -172,7 +215,7 @@ write_desktop() {
         'Comment=Personal reading shelf, library and reader' \
         "Exec=${exec_line}" \
         "TryExec=${tryexec}" \
-        'Icon=accessories-text-editor' \
+        'Icon=invalid.sill.Sill' \
         'Terminal=false' \
         'StartupNotify=true' \
         "StartupWMClass=${APP_NAME}" \
@@ -188,4 +231,12 @@ write_service "${APP_FILE}" "${APP_NAME}" "${app_exec}"
 write_service "${SHELF_FILE}" "${SHELF_NAME}" "${shelf_exec}"
 write_service "${SERVICE_FILE}" "${SERVICE_NAME}" "${service_exec}"
 write_desktop "${DESKTOP_FILE}" "${app_launch_exec}" "${APP_BINARY}"
+install -d -m 0755 "${ICON_THEME_DIR}/scalable/apps"
+install -m 0644 "${ICON_SVG_SRC}" "${ICON_SVG_DEST}"
+for size in "${ICON_SIZES[@]}"; do
+    icon_dir="${ICON_THEME_DIR}/${size}x${size}/apps"
+    icon_src="${SCRIPT_DIR}/desktop/icons/hicolor/${size}x${size}/apps/invalid.sill.Sill.png"
+    install -d -m 0755 "${icon_dir}"
+    install -m 0644 "${icon_src}" "${icon_dir}/invalid.sill.Sill.png"
+done
 reload_bus

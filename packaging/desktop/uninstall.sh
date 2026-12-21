@@ -65,6 +65,9 @@ EXT_DEST="${XDG_DATA_HOME}/gnome-shell/extensions/sill-shelf@sill.invalid"
 DESKTOP_DEST="${XDG_DATA_HOME}/applications/invalid.sill.Sill.desktop"
 DBUS_APP_DEST="${XDG_DATA_HOME}/dbus-1/services/invalid.sill.Sill.service"
 DBUS_SHELF_DEST="${XDG_DATA_HOME}/dbus-1/services/invalid.sill.Sill.Shelf.service"
+ICON_SIZES=(16 22 24 32 48 64 128 256 512)
+ICON_THEME_DIR="${XDG_DATA_HOME}/icons/hicolor"
+ICON_SVG_DEST="${ICON_THEME_DIR}/scalable/apps/invalid.sill.Sill.svg"
 MANIFEST_DIR="${XDG_DATA_HOME}/sill-desktop"
 MANIFEST="${MANIFEST_DIR}/install-manifest.txt"
 
@@ -86,8 +89,9 @@ allowed_path() {
     esac
     case "$p" in
         "${BINDIR}/sill"|"${BINDIR}/sill-shelf"|"${BINDIR}/sill-reader") return 0 ;;
-        "${DESKTOP_DEST}"|"${DBUS_APP_DEST}"|"${DBUS_SHELF_DEST}") return 0 ;;
-        "${SILL_PREFIX}/assets/fonts/"*) return 0 ;;
+    "${DESKTOP_DEST}"|"${DBUS_APP_DEST}"|"${DBUS_SHELF_DEST}") return 0 ;;
+    "${ICON_SVG_DEST}"|"${ICON_THEME_DIR}/"*/apps/invalid.sill.Sill.png) return 0 ;;
+    "${SILL_PREFIX}/assets/fonts/"*) return 0 ;;
         "${XDG_DATA_HOME}/fonts/sill/"*) return 0 ;;
         "${EXT_DEST}/"*) return 0 ;;
         *) return 1 ;;
@@ -105,6 +109,7 @@ elif [ -e "${EXT_DEST}/.installed-by-sill-desktop" ] || [ -e "${BINDIR}/sill" ] 
     FILES+=(
         "${BINDIR}/sill" "${BINDIR}/sill-shelf" "${BINDIR}/sill-reader"
         "${DESKTOP_DEST}" "${DBUS_APP_DEST}" "${DBUS_SHELF_DEST}"
+        "${ICON_SVG_DEST}"
         "${EXT_DEST}/.installed-by-sill-desktop"
         "${EXT_DEST}/extension.js" "${EXT_DEST}/metadata.json"
         "${EXT_DEST}/schemas/org.gnome.shell.extensions.sill-shelf.gschema.xml"
@@ -114,6 +119,9 @@ elif [ -e "${EXT_DEST}/.installed-by-sill-desktop" ] || [ -e "${BINDIR}/sill" ] 
         for font in "${FONT_FILES[@]}" "${LICENSE_FILES[@]}"; do
             FILES+=("${dest}/${font}")
         done
+    done
+    for size in "${ICON_SIZES[@]}"; do
+        FILES+=("${ICON_THEME_DIR}/${size}x${size}/apps/invalid.sill.Sill.png")
     done
 fi
 
@@ -142,9 +150,15 @@ if [ -f "${MANIFEST}" ]; then
 fi
 
 # Remove only directories that are now empty; parent XDG dirs stay.
+ICON_DIRS=()
+for size in "${ICON_SIZES[@]}"; do
+    ICON_DIRS+=("${ICON_THEME_DIR}/${size}x${size}/apps" "${ICON_THEME_DIR}/${size}x${size}")
+done
+ICON_DIRS+=("${ICON_THEME_DIR}/scalable/apps" "${ICON_THEME_DIR}/scalable" "${ICON_THEME_DIR}")
 for dir in \
     "${EXT_DEST}/schemas" \
     "${EXT_DEST}" \
+    "${ICON_DIRS[@]}" \
     "${SILL_PREFIX}/assets/fonts" \
     "${SILL_PREFIX}/assets" \
     "${XDG_DATA_HOME}/fonts/sill" \

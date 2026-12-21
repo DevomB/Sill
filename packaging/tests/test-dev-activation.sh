@@ -63,7 +63,7 @@ grep -Fxq 'Name=Sill' "${desktop}"
 grep -Fxq 'Comment=Personal reading shelf, library and reader' "${desktop}"
 grep -Fxq "Exec=/usr/bin/env WAYLAND_DISPLAY=wayland-test GDK_BACKEND=wayland SILL_PROFILE=dev-b ${TMP}/service/sill" "${desktop}"
 grep -Fxq "TryExec=${TMP}/service/sill" "${desktop}"
-grep -Fxq 'Icon=accessories-text-editor' "${desktop}"
+grep -Fxq 'Icon=invalid.sill.Sill' "${desktop}"
 grep -Fxq 'Terminal=false' "${desktop}"
 grep -Fxq 'StartupNotify=true' "${desktop}"
 grep -Fxq 'StartupWMClass=invalid.sill.Sill.DevB' "${desktop}"
@@ -78,6 +78,10 @@ fi
 if command -v desktop-file-validate >/dev/null 2>&1; then
     desktop-file-validate "${desktop}" || { echo "invalid desktop entry: ${desktop}" >&2; exit 1; }
 fi
+icon_svg="${XDG_DATA_HOME}/icons/hicolor/scalable/apps/invalid.sill.Sill.svg"
+icon_png="${XDG_DATA_HOME}/icons/hicolor/128x128/apps/invalid.sill.Sill.png"
+[ -f "${icon_svg}" ] || { echo "missing scalable icon ${icon_svg}" >&2; exit 1; }
+[ -f "${icon_png}" ] || { echo "missing PNG icon ${icon_png}" >&2; exit 1; }
 
 grep -q 'ReloadConfig' "${SILL_STUB_BUSCTL_LOG}"
 reloads="$(wc -l < "${SILL_STUB_BUSCTL_LOG}")"
@@ -98,6 +102,8 @@ for name in invalid.sill.Sill.DevB invalid.sill.Sill.Shelf.DevB invalid.sill.Sil
     [ ! -e "${services}/${name}.service" ] || { echo "not removed: ${name}.service" >&2; exit 1; }
 done
 [ ! -e "${desktop}" ] || { echo "not removed: invalid.sill.Sill.DevB.desktop" >&2; exit 1; }
+[ ! -e "${icon_svg}" ] || { echo "not removed: ${icon_svg}" >&2; exit 1; }
+[ ! -e "${icon_png}" ] || { echo "not removed: ${icon_png}" >&2; exit 1; }
 reloads="$(wc -l < "${SILL_STUB_BUSCTL_LOG}")"
 [ "${reloads}" = "2" ] || { echo "expected 2 reloads after remove, got ${reloads}" >&2; exit 1; }
 # Removing again without any files present still succeeds and reloads.
@@ -137,8 +143,9 @@ for name in invalid.sill.Sill.DevQuote invalid.sill.Sill.Shelf.DevQuote invalid.
     [ ! -e "${services}/${name}.service" ] || { echo "not removed: ${name}.service" >&2; exit 1; }
 done
 [ ! -e "${quote_desktop}" ] || { echo "not removed: invalid.sill.Sill.DevQuote.desktop" >&2; exit 1; }
-stray="$(find "${services}" "${applications}" -type f -print -quit 2>/dev/null || true)"
+stray="$(find "${services}" "${applications}" "${XDG_DATA_HOME}/icons" -type f -print -quit 2>/dev/null || true)"
 [ -z "${stray}" ] || { echo "stray file left behind: ${stray}" >&2; exit 1; }
+[ ! -e "${XDG_DATA_HOME}/icons/hicolor" ] || { echo "icon directory left behind" >&2; exit 1; }
 reloads="$(wc -l < "${SILL_STUB_BUSCTL_LOG}")"
 [ "${reloads}" = "5" ] || { echo "expected 5 reloads after cleanup, got ${reloads}" >&2; exit 1; }
 

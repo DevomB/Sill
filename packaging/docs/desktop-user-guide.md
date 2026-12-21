@@ -38,6 +38,7 @@ Installed paths:
 | `$PREFIX/assets/fonts/` | IBM Plex / Newsreader fonts and their OFL 1.1 license texts |
 | `$XDG_DATA_HOME/fonts/sill/` | Same fonts and licenses for fontconfig family lookups |
 | `$XDG_DATA_HOME/applications/invalid.sill.Sill.desktop` | Application entry for Sill |
+| `$XDG_DATA_HOME/icons/hicolor/` | Scalable Sill application icon and PNG fallbacks |
 | `$XDG_DATA_HOME/dbus-1/services/invalid.sill.Sill.service` | Session-bus activation for the application |
 | `$XDG_DATA_HOME/dbus-1/services/invalid.sill.Sill.Shelf.service` | Session-bus activation for the shelf |
 | `$XDG_DATA_HOME/gnome-shell/extensions/sill-shelf@sill.invalid/` | GNOME Shell extension and compiled schema |
@@ -71,11 +72,13 @@ the application window:
 ./packaging/dev-activation.sh --profile dev-b --remove
 ```
 
-The helper writes `$XDG_DATA_HOME/dbus-1/services/*.DevB.service` and
-`$XDG_DATA_HOME/applications/invalid.sill.Sill.DevB.desktop`, validates the
-profile name and executable paths, and calls `ReloadConfig` on the session bus.
+The helper writes `$XDG_DATA_HOME/dbus-1/services/*.DevB.service`,
+`$XDG_DATA_HOME/applications/invalid.sill.Sill.DevB.desktop`, and the shared
+Sill icon under `$XDG_DATA_HOME/icons/hicolor/`, validates the profile name
+and executable paths, and calls `ReloadConfig` on the session bus.
 The desktop entry uses the profiled `Exec` environment, `Name=Sill`,
-`StartupWMClass=invalid.sill.Sill.DevB` and `NoDisplay=true`, so GNOME's
+`Icon=invalid.sill.Sill`, `StartupWMClass=invalid.sill.Sill.DevB` and
+`NoDisplay=true`, so GNOME's
 running-applications UI shows Sill instead of the raw profiled application id
 without adding the profile to the application grid. It never starts Sill or
 modifies GNOME. The GNOME Shell session hosting the extension must run with the
